@@ -1,6 +1,6 @@
 # Status
 
-2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core and the host for one process. It has no release.
+2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. It has no release.
 
 ## Specification
 
@@ -38,12 +38,15 @@ The module has two commands:
 
 The first release has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 
+## Example
+
+[examples/library-desk/](../examples/library-desk) is the example of the [quickstart](QUICKSTART.md) (#12). It runs four passes in one process and replays each pass. It calls no model, and it opens no network connection. Its four data files are the fixtures of the conformance vectors. `make check` runs the example and compares its output with `expected.txt`.
+
 ## Next
 
-Issue #12: the quickstart and the library desk example.
+The preparation of the release `v0.1.0`.
 
 ## Not yet done
 
-- The quickstart with the library desk example (#12).
 - An application outside this repository cannot get the module of the host with `go get` before the first release, because the module uses the core of the checkout.
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.
