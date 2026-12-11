@@ -5,12 +5,24 @@ import (
 	"slices"
 )
 
-// Application is the application of P-8. The core calls it only through Call. name is decide (A-8),
-// authorize (U-3) or the ID of a task for its script (T-6). input is one JSON object, and the result
-// is the output bytes. Each call must be a pure function of its input.
+// Application is the application of P-8. The core calls it only through these three calls. Each input
+// is one JSON object, and each result is the output bytes. Each call must be a pure function of its
+// input: it reads no clock, no random source, no file and no network, and it changes nothing.
 type Application interface {
-	Call(name string, input []byte) []byte
+	// Decide is the decision on the admission of one value (A-8).
+	Decide(input []byte) []byte
+	// Authorize is the decision on the actor and the tenant of an action (U-3).
+	Authorize(input []byte) []byte
+	// Script is the script call of the task with this ID (T-6, K-4).
+	Script(task string, input []byte) []byte
 }
+
+// The kinds of a call. The record names a call of the kind script by the ID of its task (L-1).
+const (
+	callDecide    = "decide"
+	callAuthorize = "authorize"
+	callScript    = "script"
+)
 
 // output is the output of one call: the bytes, or a JSON value from the JSON form of pass (P-8).
 type output struct {
@@ -19,19 +31,25 @@ type output struct {
 	bytes  []byte
 }
 
-// caller gives the output of each call. position counts the calls of the pass from 1. The second
-// result is false when the caller has no output for this call.
+// caller gives the output of each call. position counts the calls of the pass from 1. name is the name
+// of the call in the record. The second result is false when the caller has no output for this call.
 type caller interface {
-	next(position int, name string, input value) (output, bool)
+	next(position int, kind, name string, input value) (output, bool)
 }
 
 type applicationCaller struct{ application Application }
 
-func (c applicationCaller) next(_ int, name string, input value) (output, bool) {
-	if c.application == nil {
+func (c applicationCaller) next(_ int, kind, name string, input value) (output, bool) {
+	switch {
+	case c.application == nil:
+		// With no application, each call has an empty output, and the core refuses that output.
 		return output{}, true
+	case kind == callDecide:
+		return output{bytes: c.application.Decide(input.json())}, true
+	case kind == callAuthorize:
+		return output{bytes: c.application.Authorize(input.json())}, true
 	}
-	return output{bytes: c.application.Call(name, input.json())}, true
+	return output{bytes: c.application.Script(name, input.json())}, true
 }
 
 // listCaller uses entry n of the input calls for call n (P-8). In a replay, the entries are the
@@ -41,7 +59,7 @@ type listCaller struct {
 	replay  bool
 }
 
-func (c listCaller) next(position int, name string, input value) (output, bool) {
+func (c listCaller) next(position int, _, name string, input value) (output, bool) {
 	if position > len(c.entries) {
 		return output{}, false
 	}
@@ -113,9 +131,9 @@ type pass struct {
 
 // call makes one call of the application (P-8). accept tells if the core accepts the output. The
 // second result is false when the core refused the output, or when the pass halted.
-func (p *pass) call(name string, input value, accept func(value) bool) (value, bool) {
+func (p *pass) call(kind, name string, input value, accept func(value) bool) (value, bool) {
 	position := len(p.calls) + 1
-	out, ok := p.source.next(position, name, input)
+	out, ok := p.source.next(position, kind, name, input)
 	if !ok {
 		p.halted = true
 		if p.replay {
@@ -188,7 +206,7 @@ func (p *pass) gate(path, offered, source string) string {
 func (p *pass) decide(path, offered, source string) (string, string) {
 	factType, _, _ := splitPath(path)
 	input := obj("field", path, "value", offered, "source", source, "event", p.e.id, "facts", p.s.factList(factType))
-	out, ok := p.call("decide", input, decisionShape("admit", "refuse"))
+	out, ok := p.call(callDecide, callDecide, input, decisionShape("admit", "refuse"))
 	switch {
 	case !ok:
 		return "invalid-decision-output", ""
@@ -355,7 +373,7 @@ func (p *pass) scriptShape(v value) bool {
 func (p *pass) script(at int) {
 	t := p.s.tasks[at]
 	input := obj("task", t.task, "instance", t.json(), "facts", p.s.factList(""), "event", p.e.full)
-	out, ok := p.call(t.task, input, p.scriptShape)
+	out, ok := p.call(callScript, t.task, input, p.scriptShape)
 	if p.halted {
 		return
 	}
@@ -386,7 +404,7 @@ func (p *pass) act() (string, bool) {
 	step := p.e.data.text("step")
 	refused := func(code string) value { return obj("step", step, "result", "refused", "code", code) }
 	input := obj("event", p.e.id, "step", step, "actor", p.e.data.text("actor"), "tenant", p.e.data.text("tenant"))
-	out, ok := p.call("authorize", input, decisionShape("allow", "deny"))
+	out, ok := p.call(callAuthorize, callAuthorize, input, decisionShape("allow", "deny"))
 	if p.halted {
 		return "", false
 	}

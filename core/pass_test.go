@@ -29,17 +29,21 @@ type desk struct {
 	decide string // The output of decide, if it is not empty.
 }
 
-func (d *desk) Call(name string, _ []byte) []byte {
-	d.calls = append(d.calls, name)
-	switch name {
-	case "decide":
-		if d.decide != "" {
-			return []byte(d.decide)
-		}
-		return []byte(`{"decision": "admit"}`)
-	case "authorize":
-		return []byte(`{"decision": "allow"}`)
+func (d *desk) Decide([]byte) []byte {
+	d.calls = append(d.calls, "decide")
+	if d.decide != "" {
+		return []byte(d.decide)
 	}
+	return []byte(`{"decision": "admit"}`)
+}
+
+func (d *desk) Authorize([]byte) []byte {
+	d.calls = append(d.calls, "authorize")
+	return []byte(`{"decision": "allow"}`)
+}
+
+func (d *desk) Script(task string, _ []byte) []byte {
+	d.calls = append(d.calls, "script "+task)
 	return []byte(`{"status": "active", "timers": [], "cancel": [], "notifications": []}`)
 }
 
@@ -102,7 +106,7 @@ func TestPassAndReplay(t *testing.T) {
 	if member(t, fourth.Record, "action", "code") != "vazhi-refused" || len(member(t, fourth.State, "tasks").([]any)) != 1 {
 		t.Fatalf("the fourth pass did not refuse the action: %s", fourth.Record)
 	}
-	if got := strings.Join(app.calls, " "); got != "decide decide authorize renew authorize" {
+	if got := strings.Join(app.calls, " "); got != "decide decide authorize script renew authorize" {
 		t.Errorf("the calls are %q", got)
 	}
 	replay := core.Replay([][]byte{declaration, graph, table}, events, records)
