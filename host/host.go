@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,6 +85,11 @@ func Start(c Config) (*Host, error) {
 	if c.Store == nil || c.Clock == nil {
 		return nil, errors.New("ottam: the host needs a store and a clock")
 	}
+	// The host keeps its own copy of each file and of the scripts. Thus a change of a buffer of the caller
+	// after the start cannot change the declaration that the activation record names (H-2).
+	c.Activation, c.Declaration = bytes.Clone(c.Activation), bytes.Clone(c.Declaration)
+	c.Graph, c.Table = bytes.Clone(c.Graph), bytes.Clone(c.Table)
+	c.Scripts = maps.Clone(c.Scripts)
 	scripts := make([]string, 0, len(c.Scripts))
 	for name, script := range c.Scripts {
 		if script != nil {

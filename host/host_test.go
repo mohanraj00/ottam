@@ -210,6 +210,36 @@ func TestStartRefused(t *testing.T) {
 }
 
 // E-4 and E-5: a refused event and a second event with one ID do not go into the queue.
+// A change of a buffer or of the scripts of the caller after the start does not change the host (H-2).
+func TestStartCopiesTheConfiguration(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	c := desk(t, &Memory{}, &now)
+	h := start(t, c)
+	for _, buffer := range [][]byte{c.Activation, c.Declaration, c.Graph, c.Table} {
+		clear(buffer)
+	}
+	clear(c.Scripts)
+	submit(t, h, form, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	submit(t, h, action, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	state, err := h.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(state), `"task":"renew","status":"active"`) {
+		t.Fatalf("the action did not start the task: %s", state)
+	}
+	replay, err := h.Replay()
+	if err != nil || replay.Status != "ok" {
+		t.Fatalf("the replay has the status %q, %v", replay.Status, err)
+	}
+}
+
 func TestSubmitStatus(t *testing.T) {
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	store := &Memory{}
