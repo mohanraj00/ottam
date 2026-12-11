@@ -230,7 +230,9 @@ func (p *pass) settle(entry value, code, applicationCode string, admitted fact) 
 	at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == admitted.field })
 	switch {
 	case at < 0:
-		p.s.facts = append(p.s.facts, admitted)
+		// A-11: the facts stay in the byte order of the paths. A later call of this pass reads them.
+		at, _ = slices.BinarySearchFunc(p.s.facts, admitted.field, func(f fact, field string) int { return compare(f.field, field) })
+		p.s.facts = slices.Insert(p.s.facts, at, admitted)
 		p.revised = true
 	case p.s.facts[at].value == admitted.value:
 		// A-12: an equal value makes no new revision and does not change the fact.
