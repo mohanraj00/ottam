@@ -717,21 +717,23 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 | `declaration` | An object with exactly two members: `version` and `digest`, of the declaration of the pass | Always |
 | `reads` | The inputs that the pass read: an array with one object for each fact of the state before the pass, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
 | `router` | The `effect` of the member `router` of the state before the pass | Only when that state has the member `router` |
-| `calls` | One object for each call of the application, in the order of the calls (P-8), with exactly three members: `call`, the name of the call (`decide`, `authorize` or the task ID of a script), `input`, and `output` or `output_bytes` (P-8) | Always |
+| `calls` | An array with one object for each call of the application, in the order of the calls (P-8), with exactly three members: `call`, the name of the call (`decide`, `authorize` or the task ID of a script), `input`, and `output` or `output_bytes` (P-8) | Always |
 | `admission` | The entries of A-14 | Only for an event of the kind `submission` |
 | `action` | The result of the action check (U-8) | Only for an event of the kind `action` |
 | `suggestion` | The result of the suggestion check (U-8) | Only for an event of the kind `suggestion` |
-| `result` | The ID of the effect whose recorded result the pass read | Only for an event of the kind `result` |
+| `result` | The member `effect` of the data of the result event (E-6), also when F-7 discards the result | Only for an event of the kind `result` |
 | `ranked` | An object with exactly two members: `list`, the list of the vazhi result, and `limited`, the list after the list limit (R-7) | Only for a pass of a `rank` result that vazhi accepted |
 | `vazhi_reason` | The reason code of a vazhi refusal of a `rank` request | Only for a pass of a `rank` result that vazhi refused |
-| `effects` | The IDs of the effect records that the pass made, in their order | Always |
+| `effects` | An array with one object for each effect record that the pass made, in their order, with exactly two members: `id` and `kind` | Always |
+| `tasks` | The task instances after the pass: an array with one object for each instance of the state (K-1), with exactly three members, `id`, `task` and `status`, in the byte order of the IDs | Always |
+| `router_after` | The `effect` of the member `router` of the state after the pass | Only when that state has the member `router` |
 | `facts` | The facts after the pass: an array with one object for each fact, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
-| `needs` | The outcomes of the needs with the status `met` after the pass, in byte order (S-1) | Always |
+| `needs` | An array of the outcomes of the needs with the status `met` after the pass, in byte order (S-1) | Always |
 | `codes` | The codes of X-7 of the pass that are not in `admission`, `action` or `suggestion`, in their order. Examples are `declaration-changed`, `unknown-timer` and `invalid-script-output`. | Always. The array can be empty. |
 
-**L-2.** The record names its event by the members of `event`. It MUST NOT have a second copy of the data of the event. The store keeps each event with its data, also the recorded result of an effect in a result event (F-6). The record of a result event names that result by the ID of its effect in `result`.
+**L-2.** The record names its event by the members of `event`. The member `event` MUST NOT have a second copy of the data of the event. The store keeps each event with its data, also the recorded result of an effect in a result event (F-6). The record of a result event names that result by the ID of its effect in `result`. The inputs of the calls in `calls` are a different matter: L-3 permits them, and the replay compares them (Y-3).
 
-**L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A keyed digest over a value of a user is for a later form.
+**L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A keyed digest over a value of a user is for a later form. The member `effects` does not have the request of an effect, because a request can have a value of a user. Thus the replay does not compare the requests of the effects in the first form.
 
 ## 14. Replay
 
@@ -743,7 +745,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 - the events of the store that have a committed pass, in the order of their `sequence`, from the sequence `1`;
 - the pass record of each event.
 
-The result events in this list are the recorded results of the effects. Each event MUST have exactly one pass record, and the member `event` of that record MUST have the `id`, the `type` and the `sequence` of the event. If an event does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap (N-5), or the events and the pass records do not match one to one, or a pass record does not have the shape of L-1, `replay` MUST refuse with `invalid-replay-input`. An empty list of events and an empty list of pass records give the result `ok` with an empty array `passes`. An empty list of events with a pass record does not match one to one.
+The result events in this list are the recorded results of the effects. Each event MUST have exactly one pass record, and the member `event` of that record MUST have the `id`, the `type` and the `sequence` of the event. If an event does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap (N-5), or the events and the pass records do not match one to one, or a pass record does not have the shape of L-1, `replay` MUST refuse with `invalid-replay-input`. The shape is the marker, the members and the form of each value. The column "Present" of L-1 is not a part of the shape: the part `record` of Y-4 compares it. An empty list of events and an empty list of pass records give the result `ok` with an empty array `passes`. An empty list of events with a pass record does not match one to one.
 
 **Y-3.** The replay MUST start from the state of P-6 with the sequence `0` and no other entry. For each event, in the order of the sequence, the replay MUST first find the files of the pass, in this order. It finds the declaration by the `digest` of the record (N-6). Then it reads the members `graph` and `table` of that declaration (D-2), and it finds the graph and the table by these digests. If a file is not in the inputs, or the declaration is not a JSON object with these two members in the form of a digest, the pass has the result `inputs-unavailable` (Y-6), and the replay does not run `pass`. Otherwise it MUST run the operation `pass` again with the declaration that the record names, and with the graph and the table that this declaration names. For each call of the application, the replay MUST first compare the call with the entry of `calls` of the record at the same position. If no entry has that position, or the entry has a different name or a different input, the replay stops the pass. Otherwise it MUST use the `output` or the `output_bytes` of that entry in place of a new call (P-8). If the files do not pass the check of C-2, the operation `pass` refuses with the code of that check, and Y-4 gives the part `pass`. The state after a pass is the state before the next pass.
 
@@ -758,7 +760,7 @@ The result events in this list are the recorded results of the effects. Each eve
 | 5 | `needs` | The two arrays `needs` are equal. |
 | 6 | `ranked-list` | The two members `list` of `ranked` are equal, and the vazhi `replay` operation of Y-5 accepts. Or each record has no member `ranked`. |
 | 7 | `limited-list` | The two members `limited` of `ranked` are equal, or each record has no member `ranked`. |
-| 8 | `record` | Each other member of L-1 is equal in the two records, or is not present in each record. Examples are `admission`, `action`, `suggestion`, `vazhi_reason`, `effects` and `codes`. |
+| 8 | `record` | Each other member of L-1 is equal in the two records, or is not present in each record. Examples are `admission`, `action`, `suggestion`, `vazhi_reason`, `effects`, `tasks`, `router_after` and `codes`. |
 
 Two values are equal when they are equal as JSON values. The first part that is not equal gives the result `different`.
 
@@ -775,7 +777,7 @@ Two values are equal when they are equal as JSON values. The first part that is 
 
 The withdrawal of a fact is for a later form. Thus no replay of the first form gives `erased`. This specification defines the result now, so that its place in the order does not change.
 
-**Y-7.** The result of `replay` MUST be `ok` with these members and no other: `status` and `passes`, an array with one object for each event, in the order of the sequence. Each object MUST have the members `sequence`, the sequence of the event as a count (N-5), and `result`. An object with the result `different` also has `part`, the name of the first part that is not equal (Y-4). With the part `pass`, it also has `code`, the reason code of the refusal of `pass`. With the part `ranked-list`, it also has `vazhi_reason`, the reason code of vazhi, when the two lists are equal and vazhi refused (Y-5).
+**Y-7.** The result of `replay` MUST be `ok` with these members and no other: `status` and `passes`, an array with one object for each event, in the order of the sequence. Each object MUST have the members `sequence`, the sequence of the event as a count (N-5), and `result`. An object with the result `different` also has `part`, the name of the first part that is not equal (Y-4). With the part `call-stopped`, it also has `position`, the position of the call in `calls` from 1, as a count (N-5). With the part `record`, it also has `member`, the name of the first member of L-1, in the order of the table, that is not equal. With the part `pass`, it also has `code`, the reason code of the refusal of `pass`. With the part `ranked-list`, it also has `vazhi_reason`, the reason code of vazhi, when the two lists are equal and vazhi refused (Y-5).
 
 **Y-8.** If the replay stopped a pass (Y-3), or the operation `pass` refused, or the result of the pass is `inputs-unavailable`, the replay has no state after that pass. Then each later pass MUST have the result `inputs-unavailable`, except a pass to which row 1 of Y-6 applies. After each other pass, the replay MUST continue with the state that its own pass calculated, also when the result is `different`.
 
