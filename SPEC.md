@@ -85,7 +85,7 @@ In this specification, these terms have one meaning:
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
-| `invalid-replay-input` | The events of a replay do not have the sequences 1, 2, 3 and so on with no gap, or an event has no pass record, or a pass record does not have the shape of L-1. | | Y-2 |
+| `invalid-replay-input` | The events of a replay do not have the sequences `1`, `2`, `3` and so on with no gap, or the events and the pass records do not match one to one, or a pass record does not have the shape of L-1. | | Y-2 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -743,7 +743,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 - the events of the store that have a committed pass, in the order of their `sequence`, from the sequence `1`;
 - the pass record of each event.
 
-The result events in this list are the recorded results of the effects. If the events do not have the sequences 1, 2, 3 and so on with no gap, or an event has no pass record, or a pass record does not have the shape of L-1, `replay` MUST refuse with `invalid-replay-input`. An empty list of events gives the result `ok` with an empty array `passes`.
+The result events in this list are the recorded results of the effects. Each event MUST have exactly one pass record, and the member `event` of that record MUST be equal to the event. If the events do not have the sequences `1`, `2`, `3` and so on with no gap (N-5), or the events and the pass records do not match one to one, or a pass record does not have the shape of L-1, `replay` MUST refuse with `invalid-replay-input`. The replay finds a declaration file by the `digest` of the record (N-6). If that file does not pass the check of C-2, the operation `pass` refuses, and Y-4 gives the part `pass`. An empty list of events gives the result `ok` with an empty array `passes`.
 
 **Y-3.** The replay MUST start from the state of P-6 with the sequence `0` and no other entry. For each event, in the order of the sequence, it MUST run the operation `pass` again with the declaration that the record names, and with the graph and the table that this declaration names. For each call of the application, the replay MUST first compare the call with the entry of `calls` of the record at the same position. If no entry has that position, or the entry has a different name or a different input, the replay stops the pass. Otherwise it MUST use the `output` or the `output_bytes` of that entry in place of a new call (P-8). The state after a pass is the state before the next pass.
 
@@ -751,30 +751,31 @@ The result events in this list are the recorded results of the effects. If the e
 
 | Order | Part | Equal when |
 |---|---|---|
-| 1 | `calls` | The replay did not stop the pass (Y-3), and the new pass makes the same number of calls as the stored record. |
+| 1 | `calls` | The replay did not stop the pass (Y-3). |
 | 2 | `pass` | The operation `pass` does not refuse. |
-| 3 | `facts` | The two arrays `facts` are equal. |
-| 4 | `needs` | The two arrays `needs` are equal. |
-| 5 | `ranked-list` | The two members `list` of `ranked` are equal, or each record has no member `ranked`. |
-| 6 | `limited-list` | The two members `limited` of `ranked` are equal, or each record has no member `ranked`. |
-| 7 | `record` | Each other member of L-1 is equal in the two records, or is not present in each record. Examples are `admission`, `action`, `suggestion`, `vazhi_reason`, `effects` and `codes`. |
+| 3 | `calls` | The new pass makes the same number of calls as the stored record. |
+| 4 | `facts` | The two arrays `facts` are equal. |
+| 5 | `needs` | The two arrays `needs` are equal. |
+| 6 | `ranked-list` | The two members `list` of `ranked` are equal, or each record has no member `ranked`. |
+| 7 | `limited-list` | The two members `limited` of `ranked` are equal, or each record has no member `ranked`. |
+| 8 | `record` | Each other member of L-1 is equal in the two records, or is not present in each record. Examples are `admission`, `action`, `suggestion`, `vazhi_reason`, `effects` and `codes`. |
 
 Two values are equal when they are equal as JSON values. The first part that is not equal gives the result `different`.
 
-**Y-5.** For a pass of a result event of a `rank` effect whose stored record has the member `ranked`, the replay MUST also call the vazhi `replay` operation with the graph bytes, the table bytes and the pending receipt of the recorded result. If vazhi refuses, or the new record has no member `ranked`, the part `ranked-list` is not equal. The vazhi core is a part of the core (constitution, principle 14), so this call is not a call outside the core. The result of Y-5 does not change the state that the new pass calculated (Y-8).
+**Y-5.** For a pass of a result event of a `rank` effect whose stored record has the member `ranked`, the replay MUST also call the vazhi `replay` operation with the graph bytes and the table bytes of the declaration of the effect record (F-2), and with the pending receipt of the recorded result. F-7 refuses a result with `declaration-changed` when the declaration changed after the effect, so this declaration is also the declaration of the pass. If vazhi refuses, or the new record has no member `ranked`, the part `ranked-list` is not equal. The vazhi core is a part of the core (constitution, principle 14), so this call is not a call outside the core. The result of Y-5 does not change the state that the new pass calculated (Y-8).
 
 **Y-6.** A replay of one pass has exactly one of four results. The first row that applies gives the result.
 
 | Order | Result | The result applies when |
 |---|---|---|
 | 1 | `erased` | A withdrawal removed a value that the pass used. |
-| 2 | `inputs-unavailable` | The replay cannot read a pinned input of the pass from the store or from the files: the declaration that the record names, the graph or the table that this declaration names, or a recorded result. |
+| 2 | `inputs-unavailable` | The replay cannot read a pinned input of the pass from the store or from the files: the declaration that the record names, the graph or the table that this declaration names, or a recorded result. The result also applies when the replay has no state before the pass (Y-8). |
 | 3 | `different` | A part of Y-4 is not equal. |
 | 4 | `equal` | Each part of Y-4 is equal. |
 
 The withdrawal of a fact is for a later form. Thus no replay of the first form gives `erased`. This specification defines the result now, so that its place in the order does not change.
 
-**Y-7.** The result of `replay` MUST be `ok` with these members and no other: `status` and `passes`, an array with one object for each event, in the order of the sequence. Each object MUST have the members `sequence` and `result`. An object with the result `different` also has `part`, the name of the first part that is not equal (Y-4).
+**Y-7.** The result of `replay` MUST be `ok` with these members and no other: `status` and `passes`, an array with one object for each event, in the order of the sequence. Each object MUST have the members `sequence`, the sequence of the event as a count (N-5), and `result`. An object with the result `different` also has `part`, the name of the first part that is not equal (Y-4).
 
 **Y-8.** If the replay stopped a pass (Y-3), or the operation `pass` refused, or the result of the pass is `inputs-unavailable`, the replay has no state after that pass. Then each later pass has the result `inputs-unavailable`, except a pass to which row 1 of Y-6 applies. After each other pass, the replay continues with the state that its own pass calculated, also when the result is `different`.
 
