@@ -73,6 +73,7 @@ In this specification, these terms have one meaning:
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
 | `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6). | | E-3, P-5 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
+| `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
@@ -87,7 +88,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `effect-not-sent` | A result event names an effect that is not `sent`. | F-7 |
 | `declaration-changed` | The effect of a result event has the digest of a different declaration. | F-7 |
 | `invalid-result` | The result of an effect does not have the shape of its kind. | F-7, T-5 |
-| `unknown-timer` | A timer event names a timer that the state does not have. | T-3 |
+| `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 
 ## 3. Names, values and JSON
@@ -331,10 +332,10 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `submission` | The application, for a submission of the user | `proposals` and `confirms` | E-6 |
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
-| `timer` | The host, for a due timer | `timer` | E-6, T-3 |
+| `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
 
-**E-3.** An event from the application MUST pass the operation `intake` before it goes into the queue. `intake` takes the bytes of the activated declaration and the bytes of the event, with no `time` and no `sequence`. The core MUST do the checks of C-2 on the declaration first, and then these checks in this order:
+**E-3.** An event from the application MUST pass the operation `intake` before it goes into the queue. `intake` takes the bytes of the activated declaration, of its graph file and of its table file, and the bytes of the event, with no `time` and no `sequence`. The core MUST do the checks of C-2 on the declaration, the graph and the table first, and then these checks in this order:
 
 | Order | Check | Reason code |
 |---|---|---|
@@ -342,15 +343,16 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 2 | The event is JSON that N-1 permits. | `invalid-json` |
 | 3 | The event is an object with exactly the members `id`, `source`, `type` and `data`. `id`, `source` and `type` are strings, and `data` is an object. | `invalid-event` |
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
-| 5 | The declaration names the type. | `unknown-event-type` |
-| 6 | The kind of the type is `submission`, `action` or `suggestion`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
-| 7 | `data` has the shape of its kind (E-6). | `invalid-event` |
+| 5 | `id` does not start with `timer-` or `result-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
+| 6 | The declaration names the type. | `unknown-event-type` |
+| 7 | The kind of the type is `submission`, `action` or `suggestion`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
-A refusal of `intake` has the input `declaration` for a check of C-2 and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
+A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
 
 **E-4.** An event that `intake` refuses MUST NOT go into the queue, and no pass occurs for it. The host gives the refusal to the sender as the status of the event.
 
-**E-5.** The host MUST NOT put an event in the queue when the store of the user already has an event with the same `id`. The status of that event is `duplicate`, and nothing changes. The host gives each event that it makes an ID by a fixed rule. A timer event has the ID `timer-`, the ID of the timer, `-` and `set` of the timer (T-1). A result event has the ID `result-` and the ID of the effect (F-6). Thus a second result of one effect is a duplicate.
+**E-5.** The host MUST NOT put an event in the queue when the store of the user already has an event with the same `id`. The status of that event is `duplicate`, and nothing changes. The host gives each event that it makes an ID by a fixed rule. A timer event has the ID `timer-`, the ID of the timer, `-` and `set` of the timer (T-1). A result event has the ID `result-` and the ID of the effect (F-6). The limits of T-1, N-5 and F-3 keep each of these IDs in 64 bytes. Thus a second result of one effect is a duplicate.
 
 **E-6.** `data` MUST have exactly the members of its kind, with these values:
 
@@ -359,7 +361,7 @@ A refusal of `intake` has the input `declaration` for a check of C-2 and the inp
 | `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. |
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
-| `timer` | `timer`, an ID |
+| `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
 The meaning of the members of a submission, an action and a suggestion is for the sections of the admission gate and of the router call.
@@ -473,17 +475,17 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 
 ## 10. Timers and notifications
 
-**T-1.** A timer is data in the state. A timer MUST be an object with exactly four members: `id`, an ID, `type`, the type of an event of the kind `timer`, `due`, a time (N-7), and `set`, the sequence of the event of the pass that set it. Two timers of one user MUST NOT have the same ID.
+**T-1.** A timer is data in the state. A timer MUST be an object with exactly four members: `id`, an ID of 32 bytes maximum, `type`, the type of an event of the kind `timer`, `due`, a time (N-7), and `set`, the sequence of the event of the pass that set it. Two timers of one user MUST NOT have the same ID.
 
 **T-2.** A task sets a timer or cancels a timer with the output of its script call (T-6). A timer with the ID of a timer that is set replaces it.
 
-**T-3.** When the time of the host is equal to `due` or later, the host MUST put an event of the timer in the queue: its type is the `type` of the timer, its source is `host`, and `data` has the member `timer`, the ID of the timer. The pass of that event removes the timer from the state and gives the event to the listeners of its type. If the state has no timer with that ID, because a task cancelled it, the pass discards the event with the code `unknown-timer`.
+**T-3.** When the time of the host is equal to `due` or later, the host MUST put an event of the timer in the queue: its type is the `type` of the timer, its source is `host`, and `data` has the members `timer`, the ID of the timer, and `set`, the `set` of the timer. The pass of that event MUST check that the state has a timer with that ID and that `set`. If the check passes, the pass removes the timer from the state and gives the event to the listeners of its type. If the check fails, the pass discards the event with the code `unknown-timer`, and the state of the timers does not change. Thus the event of a cancelled timer, or of a timer that a later pass replaced, has no effect.
 
 **T-4.** A notification is data in the state. A task asks for a notification with the output of its script call. A notification MUST be an object with exactly three members: `id`, an ID, `task`, the ID of the task that asked for it, and `body`, an object of strings for the delivery. The pass writes the notification and an effect of the kind `deliver`, whose request has the members `notification`, the ID, and `body`. The pass of the result of that effect removes the notification from the state.
 
 **T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
 
-**T-6.** The script call gives an event to a task. Its input is an object with the members `task`, the ID of the task, and `event`, the event. Its output MUST be an object with exactly three members, each an array that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the type of each timer is a type of the kind `timer`, no ID is two times in one array, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
+**T-6.** The script call gives an event to a task. Its input is an object with the members `task`, the ID of the task, and `event`, the event. Its output MUST be an object with exactly three members, each an array that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
 
 **T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
 
