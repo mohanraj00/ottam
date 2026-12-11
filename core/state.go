@@ -1,0 +1,383 @@
+package core
+
+import "slices"
+
+// The state of a user (P-6). Each list keeps the order of P-6.
+
+type timer struct {
+	id, typ, due string
+	set          int
+}
+
+type notification struct {
+	id, task string
+	body     value
+}
+
+type effect struct {
+	id, kind    string
+	request     value
+	declaration string
+	state       string
+	event       string
+	task        string // Only for the kind deliver (F-2).
+	reason      string // Only for the state failed (F-2).
+	sequence    int    // The sequence of the event of its pass, from the ID (F-3).
+}
+
+type fact struct {
+	field, value string
+	revision     int
+	source       string
+	event        string
+	confirmed    string // Only for a fact from a confirmation (A-11).
+}
+
+type proposal struct {
+	event, id, field, value, source string
+}
+
+type instance struct {
+	id, task, status, event string
+}
+
+type router struct {
+	effect  string
+	state   value
+	receipt value
+	list    value
+}
+
+type state struct {
+	sequence      int
+	timers        []timer
+	notifications []notification
+	effects       []effect
+	facts         []fact
+	proposals     []proposal
+	tasks         []instance
+	router        *router // nil before the first rank result that vazhi accepted (R-8).
+}
+
+// numbered reads an ID of F-3 or K-2: the letter, the sequence of the event, "-" and a number from 1.
+func numbered(id string, letter byte) (int, bool) {
+	if len(id) == 0 || id[0] != letter {
+		return 0, false
+	}
+	for i := 1; i < len(id); i++ {
+		if id[i] == '-' {
+			sequence, ok1 := count(id[1:i])
+			number, ok2 := count(id[i+1:])
+			return sequence, ok1 && ok2 && number >= 1
+		}
+	}
+	return 0, false
+}
+
+// vazhiState tells if v has the form of the vazhi state of S-3: the two arrays of IDs.
+func vazhiState(v value) bool {
+	met, _ := v.get("met")
+	out, _ := v.get("ruled_out")
+	if !isObject(v, "met", "ruled_out") || !allStrings(met) || !allStrings(out) {
+		return false
+	}
+	for _, id := range append(texts(met), texts(out)...) {
+		if !isID(id) {
+			return false
+		}
+	}
+	return true
+}
+
+// bodyShape tells if v is an object of strings (T-4).
+func bodyShape(v value) bool {
+	if v.kind != kindObject {
+		return false
+	}
+	for _, m := range v.members {
+		if m.value.kind != kindString {
+			return false
+		}
+	}
+	return true
+}
+
+// requestShape tells if the request of an effect has the form of its kind (R-2, T-4).
+func requestShape(kind string, request value) bool {
+	if kind == "deliver" {
+		body, _ := request.get("body")
+		return isObject(request, "notification", "body") && isIDMember(request, "notification") && bodyShape(body)
+	}
+	inner, _ := request.get("request")
+	inState, _ := inner.get("state")
+	return isObject(request, "graph", "table", "request") && isString(request, "graph") && isDigest(request.text("graph")) &&
+		isString(request, "table") && isDigest(request.text("table")) && isObject(inner, "state", "policy") && vazhiState(inState) &&
+		isString(inner, "policy") && (inner.text("policy") == "best" || inner.text("policy") == "listed")
+}
+
+var effectStates = map[string]bool{"pending": true, "sent": true, "done": true, "failed": true}
+
+var taskStates = map[string]bool{"active": true, "completed": true, "terminated": true}
+
+// inOrder tells if the keys are in byte order with no key two times.
+func inOrder(keys []string) bool {
+	for i := 1; i < len(keys); i++ {
+		if keys[i-1] >= keys[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// readState reads a state and checks the shape of P-6. Each member has its form, each list has its
+// order, and no list has one ID two times.
+func readState(data []byte) (*state, bool) {
+	v, err := readJSON(data)
+	if err != nil || v.kind != kindObject || !onlyText(v) || !isString(v, "ottam") || v.text("ottam") != "state/1" || !isString(v, "sequence") {
+		return nil, false
+	}
+	names := []string{"ottam", "sequence", "timers", "notifications", "effects", "facts", "proposals", "tasks"}
+	for _, name := range names[2:] {
+		if !isArray(v, name) {
+			return nil, false
+		}
+	}
+	held, hasRouter := v.get("router")
+	if hasRouter {
+		names = append(names, "router")
+	}
+	if !isObject(v, names...) {
+		return nil, false
+	}
+	s := &state{}
+	var ok bool
+	if s.sequence, ok = count(v.text("sequence")); !ok {
+		return nil, false
+	}
+	var keys []string
+	for _, t := range v.list("timers") {
+		set, valid := count(t.text("set"))
+		if !isObject(t, "id", "type", "due", "set") || !isIDMember(t, "id") || len(t.text("id")) > maxTimerID || !isIDMember(t, "type") ||
+			!isString(t, "due") || !isTime(t.text("due")) || !isString(t, "set") || !valid {
+			return nil, false
+		}
+		s.timers = append(s.timers, timer{id: t.text("id"), typ: t.text("type"), due: t.text("due"), set: set})
+		keys = append(keys, t.text("id"))
+	}
+	if !inOrder(keys) {
+		return nil, false
+	}
+	keys = nil
+	for _, n := range v.list("notifications") {
+		body, _ := n.get("body")
+		if !isObject(n, "id", "task", "body") || !isIDMember(n, "id") || !isIDMember(n, "task") || !bodyShape(body) {
+			return nil, false
+		}
+		s.notifications = append(s.notifications, notification{id: n.text("id"), task: n.text("task"), body: body})
+		keys = append(keys, n.text("id"))
+	}
+	if !inOrder(keys) {
+		return nil, false
+	}
+	keys = nil
+	for _, e := range v.list("effects") {
+		item := effect{id: e.text("id"), kind: e.text("kind"), declaration: e.text("declaration"), state: e.text("state"),
+			event: e.text("event"), task: e.text("task"), reason: e.text("reason")}
+		item.request, _ = e.get("request")
+		members := []string{"id", "kind", "request", "declaration", "state", "event"}
+		if item.kind == "deliver" {
+			members = append(members, "task")
+		}
+		if item.state == "failed" {
+			members = append(members, "reason")
+		}
+		if !isObject(e, members...) {
+			return nil, false
+		}
+		for _, name := range members {
+			if name != "request" && !isString(e, name) {
+				return nil, false
+			}
+		}
+		var valid bool
+		item.sequence, valid = numbered(item.id, 'e')
+		if !valid || !isID(item.id) || (item.kind != "rank" && item.kind != "deliver") || !requestShape(item.kind, item.request) ||
+			!isDigest(item.declaration) || !effectStates[item.state] || !isID(item.event) ||
+			(item.kind == "deliver" && !isID(item.task)) || (item.state == "failed" && !isID(item.reason)) {
+			return nil, false
+		}
+		s.effects = append(s.effects, item)
+		keys = append(keys, item.id)
+	}
+	if !inOrder(keys) {
+		return nil, false
+	}
+	keys = nil
+	for _, f := range v.list("facts") {
+		item := fact{field: f.text("field"), value: f.text("value"), source: f.text("source"), event: f.text("event"), confirmed: f.text("confirmed")}
+		members := []string{"field", "value", "revision", "source", "event"}
+		if _, confirmed := f.get("confirmed"); confirmed {
+			members = append(members, "confirmed")
+		}
+		if !isObject(f, members...) {
+			return nil, false
+		}
+		for _, name := range members {
+			if !isString(f, name) {
+				return nil, false
+			}
+		}
+		var valid bool
+		item.revision, valid = count(f.text("revision"))
+		if !valid || item.revision < 1 || !isFieldPath(item.field) || (item.source != "user" && item.source != "model") || !isID(item.event) ||
+			(len(members) == 6 && !isID(item.confirmed)) {
+			return nil, false
+		}
+		s.facts = append(s.facts, item)
+		keys = append(keys, item.field)
+	}
+	if !inOrder(keys) {
+		return nil, false
+	}
+	for i, p := range v.list("proposals") {
+		if !isObject(p, "event", "id", "field", "value", "source") || !isIDMember(p, "event") || !isIDMember(p, "id") ||
+			!isString(p, "field") || !isFieldPath(p.text("field")) || !isString(p, "value") || !isString(p, "source") {
+			return nil, false
+		}
+		item := proposal{event: p.text("event"), id: p.text("id"), field: p.text("field"), value: p.text("value"), source: p.text("source")}
+		if i > 0 && !proposalBefore(s.proposals[i-1], item) {
+			return nil, false
+		}
+		s.proposals = append(s.proposals, item)
+	}
+	keys = nil
+	for _, t := range v.list("tasks") {
+		item := instance{id: t.text("id"), task: t.text("task"), status: t.text("status"), event: t.text("event")}
+		_, valid := numbered(item.id, 't')
+		if !isObject(t, "id", "task", "status", "event") || !isIDMember(t, "id") || !valid || !isIDMember(t, "task") ||
+			!isString(t, "status") || !taskStates[item.status] || !isIDMember(t, "event") {
+			return nil, false
+		}
+		s.tasks = append(s.tasks, item)
+		keys = append(keys, item.id)
+	}
+	if !inOrder(keys) {
+		return nil, false
+	}
+	if hasRouter {
+		r := &router{effect: held.text("effect")}
+		r.state, _ = held.get("state")
+		r.receipt, _ = held.get("receipt")
+		r.list, _ = held.get("list")
+		_, valid := numbered(r.effect, 'e')
+		if !isObject(held, "effect", "state", "receipt", "list") || !isIDMember(held, "effect") || !valid || !vazhiState(r.state) ||
+			r.receipt.kind != kindObject || r.list.kind != kindArray {
+			return nil, false
+		}
+		s.router = r
+	}
+	return s, true
+}
+
+// maxTimerID is the limit of the ID of a timer (T-1).
+const maxTimerID = 32
+
+// proposalBefore gives the order of A-13: the event IDs, then the proposal IDs.
+func proposalBefore(a, b proposal) bool {
+	return a.event < b.event || (a.event == b.event && a.id < b.id)
+}
+
+func (f fact) json() value {
+	v := obj("field", f.field, "value", f.value, "revision", countText(f.revision), "source", f.source, "event", f.event)
+	if f.confirmed != "" {
+		v = v.with("confirmed", str(f.confirmed))
+	}
+	return v
+}
+
+func (e effect) json() value {
+	v := obj("id", e.id, "kind", e.kind, "request", e.request, "declaration", e.declaration, "state", e.state, "event", e.event)
+	if e.kind == "deliver" {
+		v = v.with("task", str(e.task))
+	}
+	if e.state == "failed" {
+		v = v.with("reason", str(e.reason))
+	}
+	return v
+}
+
+func (t instance) json() value {
+	return obj("id", t.id, "task", t.task, "status", t.status, "event", t.event)
+}
+
+// facts gives the facts as full objects (A-11). With a fact type, it gives only the facts of that type.
+func (s *state) factList(factType string) value {
+	out := arr()
+	for _, f := range s.facts {
+		if t, _, _ := splitPath(f.field); factType == "" || t == factType {
+			out.items = append(out.items, f.json())
+		}
+	}
+	return out
+}
+
+// revisions gives each fact by its field and its revision (L-3).
+func (s *state) revisions() value {
+	out := arr()
+	for _, f := range s.facts {
+		out.items = append(out.items, obj("field", f.field, "revision", countText(f.revision)))
+	}
+	return out
+}
+
+// sort puts each list in the order of P-6.
+func (s *state) sort() {
+	slices.SortFunc(s.timers, func(a, b timer) int { return compare(a.id, b.id) })
+	slices.SortFunc(s.notifications, func(a, b notification) int { return compare(a.id, b.id) })
+	slices.SortFunc(s.effects, func(a, b effect) int { return compare(a.id, b.id) })
+	slices.SortFunc(s.facts, func(a, b fact) int { return compare(a.field, b.field) })
+	slices.SortFunc(s.proposals, func(a, b proposal) int {
+		if a.event != b.event {
+			return compare(a.event, b.event)
+		}
+		return compare(a.id, b.id)
+	})
+	slices.SortFunc(s.tasks, func(a, b instance) int { return compare(a.id, b.id) })
+}
+
+// compare gives the byte order of two strings (N-2, vazhi N-6).
+func compare(a, b string) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+// json gives the state as a JSON value (P-6).
+func (s *state) json() value {
+	timers, notifications, effects, proposals, tasks := arr(), arr(), arr(), arr(), arr()
+	for _, t := range s.timers {
+		timers.items = append(timers.items, obj("id", t.id, "type", t.typ, "due", t.due, "set", countText(t.set)))
+	}
+	for _, n := range s.notifications {
+		notifications.items = append(notifications.items, obj("id", n.id, "task", n.task, "body", n.body))
+	}
+	for _, e := range s.effects {
+		effects.items = append(effects.items, e.json())
+	}
+	for _, p := range s.proposals {
+		proposals.items = append(proposals.items, obj("event", p.event, "id", p.id, "field", p.field, "value", p.value, "source", p.source))
+	}
+	for _, t := range s.tasks {
+		tasks.items = append(tasks.items, t.json())
+	}
+	v := obj("ottam", "state/1", "sequence", countText(s.sequence), "timers", timers, "notifications", notifications,
+		"effects", effects, "facts", s.factList(""), "proposals", proposals, "tasks", tasks)
+	if s.router != nil {
+		v = v.with("router", obj("effect", s.router.effect, "state", s.router.state, "receipt", s.router.receipt, "list", s.router.list))
+	}
+	return v
+}

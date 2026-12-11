@@ -1,0 +1,693 @@
+package core
+
+import (
+	"encoding/base64"
+	"slices"
+)
+
+// Application is the application of P-8. The core calls it only through Call. name is decide (A-8),
+// authorize (U-3) or the ID of a task for its script (T-6). input is one JSON object, and the result
+// is the output bytes. Each call must be a pure function of its input.
+type Application interface {
+	Call(name string, input []byte) []byte
+}
+
+// output is the output of one call: the bytes, or a JSON value from the JSON form of pass (P-8).
+type output struct {
+	parsed bool
+	value  value
+	bytes  []byte
+}
+
+// caller gives the output of each call. position counts the calls of the pass from 1. The second
+// result is false when the caller has no output for this call.
+type caller interface {
+	next(position int, name string, input value) (output, bool)
+}
+
+type applicationCaller struct{ application Application }
+
+func (c applicationCaller) next(_ int, name string, input value) (output, bool) {
+	if c.application == nil {
+		return output{}, true
+	}
+	return output{bytes: c.application.Call(name, input.json())}, true
+}
+
+// listCaller uses entry n of the input calls for call n (P-8). In a replay, the entries are the
+// member calls of the stored record, and each entry also has the name and the input of its call (Y-3).
+type listCaller struct {
+	entries []value
+	replay  bool
+}
+
+func (c listCaller) next(position int, name string, input value) (output, bool) {
+	if position > len(c.entries) {
+		return output{}, false
+	}
+	entry := c.entries[position-1]
+	if recorded, _ := entry.get("input"); c.replay && (entry.text("call") != name || !same(recorded, input)) {
+		return output{}, false
+	}
+	if v, ok := entry.get("output"); ok {
+		return output{parsed: true, value: v}, true
+	}
+	data, _ := decodeBase64(entry.text("output_bytes"))
+	return output{bytes: data}, true
+}
+
+// decodeBase64 reads base64 with padding (RFC 4648, section 4). It permits no other byte.
+func decodeBase64(s string) ([]byte, bool) {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\r' || s[i] == '\n' {
+			return nil, false
+		}
+	}
+	data, err := base64.StdEncoding.Strict().DecodeString(s)
+	return data, err == nil
+}
+
+// callsShape reads the input calls and checks the shape of P-8 (P-5, check 5).
+func callsShape(data []byte) ([]value, bool) {
+	v, err := readJSON(data)
+	if err != nil || v.kind != kindArray {
+		return nil, false
+	}
+	for _, entry := range v.items {
+		if isObject(entry, "output") {
+			continue
+		}
+		_, ok := decodeBase64(entry.text("output_bytes"))
+		if !isObject(entry, "output_bytes") || !isString(entry, "output_bytes") || !ok {
+			return nil, false
+		}
+	}
+	return v.items, true
+}
+
+// pass is the work of one pass. Each change goes to its own copy of the state.
+type pass struct {
+	d      *declaration
+	graph  []byte
+	table  []byte
+	s      *state
+	e      *event
+	source caller
+	replay bool
+
+	calls   []value // The entries of the member calls of the record (L-1).
+	halted  bool    // A fault of the calls ended the pass (P-8, Y-3).
+	stopped int     // In a replay: the position of the call that stopped the pass.
+
+	open        []proposal // The open proposals of the state before the pass (A-9).
+	made        []effect
+	started     int
+	revised     bool
+	codes       []string
+	admission   []value
+	action      *value
+	suggestion  *value
+	ranked      *value
+	vazhiReason string
+}
+
+// call makes one call of the application (P-8). accept tells if the core accepts the output. The
+// second result is false when the core refused the output, or when the pass halted.
+func (p *pass) call(name string, input value, accept func(value) bool) (value, bool) {
+	position := len(p.calls) + 1
+	out, ok := p.source.next(position, name, input)
+	if !ok {
+		p.halted = true
+		if p.replay {
+			p.stopped = position
+		}
+		return value{}, false
+	}
+	if out.parsed {
+		// A JSON value has no exact bytes for the record, so a refused value is a fault of the input.
+		if !accept(out.value) {
+			p.halted = true
+			return value{}, false
+		}
+		p.calls = append(p.calls, obj("call", name, "input", input, "output", out.value))
+		return out.value, true
+	}
+	v, err := readJSON(out.bytes)
+	if err != nil || !accept(v) {
+		p.calls = append(p.calls, obj("call", name, "input", input, "output_bytes", base64.StdEncoding.EncodeToString(out.bytes)))
+		return value{}, false
+	}
+	p.calls = append(p.calls, obj("call", name, "input", input, "output", v))
+	return v, true
+}
+
+// decisionShape gives the check of the output of decide (A-8) or of authorize (U-3).
+func decisionShape(yes, no string) func(value) bool {
+	return func(v value) bool {
+		if !isString(v, "decision") {
+			return false
+		}
+		if isObject(v, "decision") {
+			return v.text("decision") == yes
+		}
+		return isObject(v, "decision", "code") && v.text("decision") == no && isIDMember(v, "code")
+	}
+}
+
+// gate does the checks 1 to 4 of A-5. It gives the code of the first check that fails.
+func (p *pass) gate(path, offered, source string) string {
+	f := p.d.fields[path]
+	if f == nil {
+		return "unknown-field"
+	}
+	switch f.kind {
+	case "decimal":
+		n, ok := decimal(offered)
+		if !ok {
+			return "wrong-type"
+		}
+		if n < f.min || n > f.max {
+			return "out-of-range"
+		}
+	case "text":
+		if len(offered) < f.minLength || len(offered) > f.maxLength {
+			return "out-of-range"
+		}
+	case "choice":
+		if !slices.Contains(f.values, offered) {
+			return "out-of-range"
+		}
+	}
+	if !slices.Contains(f.sources, source) {
+		return "source-not-permitted"
+	}
+	return ""
+}
+
+// decide makes the call decide (A-8). It gives the code of a refusal and the code of the application.
+func (p *pass) decide(path, offered, source string) (string, string) {
+	factType, _, _ := splitPath(path)
+	input := obj("field", path, "value", offered, "source", source, "event", p.e.id, "facts", p.s.factList(factType))
+	out, ok := p.call("decide", input, decisionShape("admit", "refuse"))
+	switch {
+	case !ok:
+		return "invalid-decision-output", ""
+	case out.text("decision") == "refuse":
+		return "refused-by-application", out.text("code")
+	}
+	return "", ""
+}
+
+// settle writes the result of one proposal or one confirmation to its entry (A-10, A-12, A-14).
+func (p *pass) settle(entry value, code, applicationCode string, admitted fact) {
+	if code != "" {
+		entry = entry.with("result", str("refused")).with("code", str(code))
+		if code == "refused-by-application" {
+			entry = entry.with("application_code", str(applicationCode))
+		}
+		p.admission = append(p.admission, entry)
+		return
+	}
+	admitted.revision = 1
+	at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == admitted.field })
+	switch {
+	case at < 0:
+		p.s.facts = append(p.s.facts, admitted)
+		p.revised = true
+	case p.s.facts[at].value == admitted.value:
+		// A-12: an equal value makes no new revision and does not change the fact.
+		admitted.revision = p.s.facts[at].revision
+	default:
+		admitted.revision = p.s.facts[at].revision + 1
+		p.s.facts[at] = admitted
+		p.revised = true
+	}
+	p.admission = append(p.admission, entry.with("result", str("admitted")).with("revision", str(countText(admitted.revision))))
+}
+
+// admit is the admission gate for a submission (A-4): each proposal, then each confirmation.
+func (p *pass) admit() {
+	p.admission = []value{}
+	for _, item := range p.e.data.list("proposals") {
+		id, path, offered, source := item.text("id"), item.text("field"), item.text("value"), item.text("source")
+		entry := obj("event", p.e.id, "proposal", id, "field", path)
+		code, applicationCode := p.gate(path, offered, source), ""
+		if code == "" && source == "model" {
+			// A-7: the proposal of a model stays open until the user confirms it.
+			p.s.proposals = append(p.s.proposals, proposal{event: p.e.id, id: id, field: path, value: offered, source: source})
+			p.admission = append(p.admission, entry.with("result", str("proposed")))
+			continue
+		}
+		if code == "" {
+			if code, applicationCode = p.decide(path, offered, source); p.halted {
+				return
+			}
+		}
+		p.settle(entry, code, applicationCode, fact{field: path, value: offered, source: source, event: p.e.id})
+	}
+	for _, item := range p.e.data.list("confirms") {
+		named := func(o proposal) bool { return o.event == item.text("event") && o.id == item.text("proposal") }
+		at := slices.IndexFunc(p.open, named)
+		entry := obj("event", item.text("event"), "proposal", item.text("proposal"))
+		if at < 0 {
+			p.admission = append(p.admission, entry.with("result", str("refused")).with("code", str("unknown-proposal")))
+			continue
+		}
+		// A-9: the proposal closes when check 1 passes, also when a later check fails.
+		p.s.proposals = slices.DeleteFunc(p.s.proposals, named)
+		o := p.open[at]
+		code, applicationCode := p.gate(o.field, o.value, o.source), ""
+		if code == "" {
+			if code, applicationCode = p.decide(o.field, o.value, "model"); p.halted {
+				return
+			}
+		}
+		p.settle(entry.with("field", str(o.field)), code, applicationCode,
+			fact{field: o.field, value: o.value, source: "model", event: o.event, confirmed: p.e.id})
+	}
+}
+
+// met gives the outcomes of the needs with the status met, in byte order (S-1, S-2).
+func (p *pass) met() []string {
+	have := map[string]bool{}
+	for _, f := range p.s.facts {
+		have[f.field] = true
+	}
+	out := []string{}
+	for _, rule := range p.d.needs {
+		if !slices.ContainsFunc(rule.fields, func(path string) bool { return !have[path] }) {
+			out = append(out, rule.outcome)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// vazhiState gives the vazhi state of S-3.
+func (p *pass) vazhiState() value { return obj("met", strs(p.met()), "ruled_out", arr()) }
+
+// effect writes one effect record with the state pending (F-2, F-3, F-4).
+func (p *pass) effect(e effect) {
+	e.id = "e" + countText(p.e.sequence) + "-" + countText(len(p.made)+1)
+	e.declaration, e.state, e.event, e.sequence = p.d.digest, "pending", p.e.id, p.e.sequence
+	p.made = append(p.made, e)
+	p.s.effects = append(p.s.effects, e)
+}
+
+// start starts an instance of a task (K-2, K-3). It gives the position of the instance.
+func (p *pass) start(task string) int {
+	p.started++
+	id := "t" + countText(p.e.sequence) + "-" + countText(p.started)
+	p.s.tasks = append(p.s.tasks, instance{id: id, task: task, status: "active", event: p.e.id})
+	return len(p.s.tasks) - 1
+}
+
+func (p *pass) active(task string) int {
+	return slices.IndexFunc(p.s.tasks, func(t instance) bool { return t.task == task && t.status == "active" })
+}
+
+// listen gives the event to each listener of its type, in the order of the declaration (P-10, K-5).
+func (p *pass) listen(except string) {
+	for _, task := range p.d.events[p.e.typ].listeners {
+		if task == except {
+			continue
+		}
+		at := p.active(task)
+		if at < 0 {
+			at = p.start(task)
+		}
+		if p.script(at); p.halted {
+			return
+		}
+	}
+}
+
+// scriptShape is the check of the output of a script call (T-6).
+func (p *pass) scriptShape(v value) bool {
+	if !isObject(v, "status", "timers", "cancel", "notifications") || !isString(v, "status") || !taskStates[v.text("status")] ||
+		!isArray(v, "timers") || !isArray(v, "cancel") || !isArray(v, "notifications") {
+		return false
+	}
+	var timers, notifications []string
+	for _, t := range v.list("timers") {
+		if !isObject(t, "id", "type", "due") || !isIDMember(t, "id") || len(t.text("id")) > maxTimerID || !isString(t, "type") ||
+			p.d.events[t.text("type")].kind != "timer" || !isString(t, "due") || !isTime(t.text("due")) {
+			return false
+		}
+		timers = append(timers, t.text("id"))
+	}
+	cancel, _ := v.get("cancel")
+	if !allStrings(cancel) || slices.ContainsFunc(texts(cancel), func(id string) bool { return !isID(id) || slices.Contains(timers, id) }) {
+		return false
+	}
+	for _, n := range v.list("notifications") {
+		body, _ := n.get("body")
+		if !isObject(n, "id", "body") || !isIDMember(n, "id") || !bodyShape(body) ||
+			slices.ContainsFunc(p.s.notifications, func(held notification) bool { return held.id == n.text("id") }) {
+			return false
+		}
+		notifications = append(notifications, n.text("id"))
+	}
+	return !hasTwice(timers) && !hasTwice(texts(cancel)) && !hasTwice(notifications)
+}
+
+// script makes the script call of a task instance and applies its output (T-6, K-4).
+func (p *pass) script(at int) {
+	t := p.s.tasks[at]
+	input := obj("task", t.task, "instance", t.json(), "facts", p.s.factList(""), "event", p.e.full)
+	out, ok := p.call(t.task, input, p.scriptShape)
+	if p.halted {
+		return
+	}
+	if !ok {
+		// The output has no effect, and the status of the instance does not change (K-4).
+		p.codes = append(p.codes, "invalid-script-output")
+		return
+	}
+	p.s.tasks[at].status = out.text("status")
+	gone := texts(value{items: out.list("cancel")})
+	for _, item := range out.list("timers") {
+		gone = append(gone, item.text("id"))
+	}
+	// T-2: a timer with the ID of a timer that is set replaces it.
+	p.s.timers = slices.DeleteFunc(p.s.timers, func(held timer) bool { return slices.Contains(gone, held.id) })
+	for _, item := range out.list("timers") {
+		p.s.timers = append(p.s.timers, timer{id: item.text("id"), typ: item.text("type"), due: item.text("due"), set: p.e.sequence})
+	}
+	for _, item := range out.list("notifications") {
+		body, _ := item.get("body")
+		p.s.notifications = append(p.s.notifications, notification{id: item.text("id"), task: t.id, body: body})
+		p.effect(effect{kind: "deliver", request: obj("notification", item.text("id"), "body", body), task: t.id})
+	}
+}
+
+// act is the action check (U-2). It gives the task that has the event already.
+func (p *pass) act() (string, bool) {
+	step := p.e.data.text("step")
+	refused := func(code string) value { return obj("step", step, "result", "refused", "code", code) }
+	input := obj("event", p.e.id, "step", step, "actor", p.e.data.text("actor"), "tenant", p.e.data.text("tenant"))
+	out, ok := p.call("authorize", input, decisionShape("allow", "deny"))
+	if p.halted {
+		return "", false
+	}
+	var result value
+	task := ""
+	switch {
+	case !ok:
+		result = refused("invalid-authorize-output")
+	case out.text("decision") == "deny":
+		result = refused("actor-refused").with("application_code", str(out.text("code")))
+	default:
+		if routed := routerAct(p.graph, p.table, obj("state", p.vazhiState(), "step", step)); !routed.ok {
+			result = refused("vazhi-refused").with("vazhi", routed.full)
+		} else if task = p.d.stepTask[step]; p.active(task) >= 0 {
+			result, task = refused("task-active"), ""
+		} else {
+			at := p.start(task)
+			result = obj("step", step, "result", "accepted", "instance", p.s.tasks[at].id)
+			p.action = &result
+			p.script(at)
+			return task, true
+		}
+	}
+	p.action = &result
+	return "", false
+}
+
+// newerRank tells if an effect of the kind rank has a larger sequence of its event (R-5).
+func (p *pass) newerRank(sequence int) bool {
+	return slices.ContainsFunc(p.s.effects, func(e effect) bool { return e.kind == "rank" && e.sequence > sequence })
+}
+
+// suggest is the check of a suggested step (U-6).
+func (p *pass) suggest() {
+	suggested, _ := p.e.data.get("suggested")
+	result := obj("suggested", suggested, "result", "refused")
+	held := p.s.router
+	stale := held == nil || held.effect != p.e.data.text("rank")
+	if !stale {
+		sequence, _ := numbered(held.effect, 'e')
+		stale = p.newerRank(sequence)
+	}
+	inList := func(entry value) bool { return isString(entry, "step") && entry.text("step") == suggested.items[0].str }
+	switch {
+	case stale:
+		result = result.with("code", str("stale-suggestion"))
+	case len(suggested.items) == 1 && !slices.ContainsFunc(held.list.items, inList):
+		result = result.with("code", str("not-in-list"))
+	default:
+		routed := routerSuggest(p.graph, p.table, obj("receipt", held.receipt, "suggested", suggested))
+		if !routed.ok {
+			result = result.with("code", str("vazhi-refused")).with("vazhi", routed.full)
+			break
+		}
+		// The receipt of router becomes the completed receipt of the vazhi result.
+		held.receipt, _ = routed.full.get("receipt")
+		result = obj("suggested", suggested, "result", "accepted")
+	}
+	p.suggestion = &result
+}
+
+// timer is the pass of a timer event (T-3). It tells if the state has the timer.
+func (p *pass) timer() bool {
+	set, _ := count(p.e.data.text("set"))
+	at := slices.IndexFunc(p.s.timers, func(t timer) bool { return t.id == p.e.data.text("timer") && t.set == set })
+	if at < 0 {
+		p.codes = append(p.codes, "unknown-timer")
+		return false
+	}
+	p.s.timers = slices.Delete(p.s.timers, at, at+1)
+	return true
+}
+
+// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, R-4).
+func resultShape(kind string, result value) bool {
+	if kind == "deliver" {
+		return isObject(result, "delivery") && isString(result, "delivery") &&
+			(result.text("delivery") == "delivered" || result.text("delivery") == "failed")
+	}
+	list, _ := result.get("list")
+	receipt, _ := result.get("receipt")
+	switch {
+	case !isString(result, "status"):
+		return false
+	case result.text("status") == "ok":
+		return list.kind == kindArray && receipt.kind == kindObject
+	case result.text("status") == "refused":
+		return isString(result, "reason")
+	}
+	return false
+}
+
+// result is the pass of a result event (F-7, R-5, R-6, T-4, K-6).
+func (p *pass) result() {
+	result, _ := p.e.data.get("result")
+	at := slices.IndexFunc(p.s.effects, func(e effect) bool { return e.id == p.e.data.text("effect") })
+	if at < 0 {
+		p.codes = append(p.codes, "unknown-effect")
+		return
+	}
+	e := &p.s.effects[at]
+	if e.state != "sent" {
+		p.codes = append(p.codes, "effect-not-sent")
+		return
+	}
+	code := ""
+	switch {
+	case e.declaration != p.d.digest:
+		code = "declaration-changed"
+	case !resultShape(e.kind, result):
+		code = "invalid-result"
+	case e.kind == "rank" && p.newerRank(e.sequence):
+		code = "superseded"
+	}
+	if code != "" {
+		e.state, e.reason = "failed", code
+		p.codes = append(p.codes, code)
+		return
+	}
+	e.state = "done"
+	if e.kind == "rank" {
+		if result.text("status") != "ok" {
+			// R-6: the pass does not change the member router.
+			p.vazhiReason = result.text("reason")
+			return
+		}
+		list, _ := result.get("list")
+		limited := arr(list.items[:min(len(list.items), p.d.listLimit)]...)
+		request, _ := e.request.get("request")
+		held := &router{effect: e.id, list: limited}
+		held.state, _ = request.get("state")
+		held.receipt, _ = result.get("receipt")
+		p.s.router = held
+		ranked := obj("list", list, "limited", limited)
+		p.ranked = &ranked
+		return
+	}
+	id, task := e.request.text("notification"), e.task
+	p.s.notifications = slices.DeleteFunc(p.s.notifications, func(n notification) bool { return n.id == id })
+	to := slices.IndexFunc(p.s.tasks, func(t instance) bool { return t.id == task && t.status == "active" })
+	if to < 0 {
+		p.codes = append(p.codes, "task-not-active")
+		return
+	}
+	p.script(to)
+}
+
+// run does the pass of the event by its kind.
+func (p *pass) run() {
+	switch p.e.kind {
+	case "submission":
+		// A-15: the admission comes first. U-7: the rank effect comes before the effects of the scripts.
+		if p.admit(); p.halted {
+			return
+		}
+		if p.revised {
+			policy := "listed"
+			if p.d.listLimit == 1 {
+				policy = "best"
+			}
+			p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table,
+				"request", obj("state", p.vazhiState(), "policy", policy))})
+		}
+		p.listen("")
+	case "action":
+		// A refused action has no effect (U-2), so no listener gets its event.
+		if task, accepted := p.act(); accepted && !p.halted {
+			p.listen(task)
+		}
+	case "suggestion":
+		p.suggest()
+		p.listen("")
+	case "timer":
+		if p.timer() {
+			p.listen("")
+		}
+	case "result":
+		p.result()
+	}
+}
+
+// record gives the pass record (L-1).
+func (p *pass) record(reads value, routerBefore string) value {
+	effects, tasks := arr(), arr()
+	for _, e := range p.made {
+		effects.items = append(effects.items, obj("id", e.id, "kind", e.kind))
+	}
+	for _, t := range p.s.tasks {
+		tasks.items = append(tasks.items, obj("id", t.id, "task", t.task, "status", t.status))
+	}
+	r := obj("ottam", "record/1",
+		"event", obj("id", p.e.id, "type", p.e.typ, "sequence", countText(p.e.sequence)),
+		"declaration", obj("version", p.d.version, "digest", p.d.digest),
+		"reads", reads)
+	if routerBefore != "" {
+		r = r.with("router", str(routerBefore))
+	}
+	r = r.with("calls", arr(p.calls...))
+	if p.admission != nil {
+		r = r.with("admission", arr(p.admission...))
+	}
+	if p.action != nil {
+		r = r.with("action", *p.action)
+	}
+	if p.suggestion != nil {
+		r = r.with("suggestion", *p.suggestion)
+	}
+	if p.e.kind == "result" {
+		r = r.with("result", str(p.e.data.text("effect")))
+	}
+	if p.ranked != nil {
+		r = r.with("ranked", *p.ranked)
+	}
+	if p.vazhiReason != "" {
+		r = r.with("vazhi_reason", str(p.vazhiReason))
+	}
+	r = r.with("effects", effects).with("tasks", tasks)
+	if p.s.router != nil {
+		r = r.with("router_after", str(p.s.router.effect))
+	}
+	return r.with("facts", p.s.revisions()).with("needs", strs(p.met())).with("codes", strs(p.codes))
+}
+
+// transition is the result of a pass that did not refuse (P-7).
+type transition struct {
+	state   *state
+	effects []value
+	record  value
+	stopped int // In a replay: the position of the call that stopped the pass (Y-3). 0 in each other case.
+}
+
+// runPass does the checks of P-5 and then the pass. open gives the caller after check 4. In the JSON
+// form of pass, it does check 5.
+func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool) (*transition, *refusal) {
+	d, fault := checkFiles(declaration, graph, table)
+	if fault != nil {
+		return nil, fault
+	}
+	s, ok := readState(held)
+	if !ok {
+		return nil, refuse("invalid-state", "state")
+	}
+	e, ok := readEvent(d, queued)
+	if !ok {
+		return nil, refuse("invalid-event", "event")
+	}
+	if e.sequence != s.sequence+1 {
+		return nil, refuse("out-of-order", "event")
+	}
+	source, entries, ok := open()
+	if !ok {
+		return nil, refuse("invalid-calls", "calls")
+	}
+	p := &pass{d: d, graph: graph, table: table, s: s, e: e, source: source, replay: replay, open: slices.Clone(s.proposals)}
+	reads, routerBefore := s.revisions(), ""
+	if s.router != nil {
+		routerBefore = s.router.effect
+	}
+	p.run()
+	if p.stopped > 0 {
+		return &transition{stopped: p.stopped}, nil
+	}
+	// P-8: a call with no entry, a refused value as output and an entry with no call are faults of the input.
+	if p.halted || (entries >= 0 && !replay && entries != len(p.calls)) {
+		return nil, refuse("invalid-calls", "calls")
+	}
+	s.sequence = e.sequence
+	s.sort()
+	t := &transition{state: s, record: p.record(reads, routerBefore)}
+	for _, made := range p.made {
+		t.effects = append(t.effects, made.json())
+	}
+	return t, nil
+}
+
+func passResult(t *transition, fault *refusal) Result {
+	if fault != nil {
+		return fault.result()
+	}
+	next := t.state.json()
+	r := Result{Status: "ok", State: next.json(), Record: t.record.json(), Effects: [][]byte{}}
+	for _, e := range t.effects {
+		r.Effects = append(r.Effects, e.json())
+	}
+	r.json = obj("status", "ok", "state", next, "effects", arr(t.effects...), "record", t.record)
+	return r
+}
+
+// Pass does the operation pass (P-4 to P-8) with the application for the calls. The inputs are the
+// bytes of the activated declaration, of its graph file and of its table file, the state of the user
+// before the pass and the event with its full envelope.
+func Pass(declaration, graph, table, state, event []byte, application Application) Result {
+	open := func() (caller, int, bool) { return applicationCaller{application}, -1, true }
+	return passResult(runPass(declaration, graph, table, state, event, open, false))
+}
+
+// PassJSON does the operation pass in its JSON form: the input calls gives the output of each call (P-8).
+func PassJSON(declaration, graph, table, state, event, calls []byte) Result {
+	open := func() (caller, int, bool) {
+		entries, ok := callsShape(calls)
+		return listCaller{entries: entries}, len(entries), ok
+	}
+	return passResult(runPass(declaration, graph, table, state, event, open, false))
+}

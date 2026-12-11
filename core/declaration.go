@@ -1,0 +1,555 @@
+package core
+
+// field is one field of a fact type (D-4, D-5).
+type field struct {
+	path      string // The field path (N-3).
+	factType  string
+	kind      string // "text", "decimal" or "choice".
+	minLength int
+	maxLength int
+	min       int64 // In units of 0.000001.
+	max       int64
+	values    []string
+	sources   []string
+}
+
+type needRule struct {
+	outcome string
+	fields  []string
+}
+
+type eventType struct {
+	kind      string
+	listeners []string
+}
+
+// declaration is a declaration that passed each check of C-2.
+type declaration struct {
+	version   string
+	digest    string
+	graph     string
+	table     string
+	listLimit int
+	fields    map[string]*field
+	needs     []needRule
+	tasks     []string          // The task IDs.
+	stepTask  map[string]string // The task of each step (D-7).
+	events    map[string]eventType
+	warnings  value // The array warnings of the vazhi check (C-5).
+}
+
+var topParts = map[string]bool{"ottam": true, "version": true, "graph": true, "table": true,
+	"fact_types": true, "needs": true, "tasks": true, "events": true, "policies": true}
+
+var eventKinds = map[string]bool{"submission": true, "action": true, "suggestion": true, "timer": true}
+
+// The limits of C-4.
+const (
+	maxFactTypes      = 256
+	maxTypeFields     = 64
+	maxFields         = 1024
+	maxNeedRules      = 1024
+	maxNeedFields     = 64
+	maxTasks          = 1024
+	maxEventTypes     = 256
+	maxListeners      = 64
+	maxChoiceValues   = 256
+	maxChoiceBytes    = 256
+	maxTextLength     = 65536
+	defaultListLimit  = 3 // D-9: the default of principle 9 of the constitution.
+	smallestListLimit = 1
+	largestListLimit  = 3
+)
+
+// allStrings tells if v is an array in which each item is a string.
+func allStrings(v value) bool {
+	if v.kind != kindArray {
+		return false
+	}
+	for _, item := range v.items {
+		if item.kind != kindString {
+			return false
+		}
+	}
+	return true
+}
+
+func texts(v value) []string {
+	out := make([]string, 0, len(v.items))
+	for _, item := range v.items {
+		out = append(out, item.str)
+	}
+	return out
+}
+
+// hasTwice tells if one string is in the list two times.
+func hasTwice(items []string) bool {
+	seen := map[string]bool{}
+	for _, s := range items {
+		if seen[s] {
+			return true
+		}
+		seen[s] = true
+	}
+	return false
+}
+
+// rangeNames gives the member names of range for a type (D-4). An unknown type has no row.
+func rangeNames(kind string) ([]string, bool) {
+	switch kind {
+	case "text":
+		return []string{"min_length", "max_length"}, true
+	case "decimal":
+		return []string{"min", "max"}, true
+	case "choice":
+		return []string{"values"}, true
+	}
+	return nil, false
+}
+
+// fieldShape is the part of check 5 of C-2 for one field (D-4, D-5).
+func fieldShape(f value) bool {
+	if !isObject(f, "name", "type", "range", "sources", "identifier") || !isString(f, "name") ||
+		!isString(f, "type") || !isString(f, "identifier") {
+		return false
+	}
+	if id := f.text("identifier"); id != "yes" && id != "no" {
+		return false
+	}
+	sources, _ := f.get("sources")
+	if !allStrings(sources) || len(sources.items) < 1 || len(sources.items) > 2 || hasTwice(texts(sources)) {
+		return false
+	}
+	limits, _ := f.get("range")
+	if limits.kind != kindObject {
+		return false
+	}
+	// Check 7 gives the code of an unknown type. For a known type, range has exactly the members of its row.
+	names, known := rangeNames(f.text("type"))
+	if !known {
+		return true
+	}
+	if !isObject(limits, names...) {
+		return false
+	}
+	if f.text("type") == "choice" {
+		values, _ := limits.get("values")
+		return allStrings(values)
+	}
+	return isString(limits, names[0]) && isString(limits, names[1])
+}
+
+// declarationShape is check 5 of C-2 (D-1 to D-9).
+func declarationShape(top value) bool {
+	if !onlyText(top) {
+		return false
+	}
+	for _, name := range []string{"fact_types", "needs", "tasks", "events"} {
+		if !isArray(top, name) {
+			return false
+		}
+	}
+	if !isString(top, "version") || !isString(top, "graph") || !isString(top, "table") ||
+		!isDigest(top.text("graph")) || !isDigest(top.text("table")) {
+		return false
+	}
+	for _, t := range top.list("fact_types") {
+		if !isObject(t, "id", "fields") || !isString(t, "id") || !isArray(t, "fields") || len(t.list("fields")) == 0 {
+			return false
+		}
+		for _, f := range t.list("fields") {
+			if !fieldShape(f) {
+				return false
+			}
+		}
+	}
+	for _, n := range top.list("needs") {
+		fields, _ := n.get("fields")
+		if !isObject(n, "outcome", "fields") || !isString(n, "outcome") || !allStrings(fields) || len(fields.items) == 0 {
+			return false
+		}
+	}
+	for _, t := range top.list("tasks") {
+		if !isObject(t, "id", "kind", "step") || !isString(t, "id") || !isString(t, "kind") || !isString(t, "step") {
+			return false
+		}
+	}
+	for _, e := range top.list("events") {
+		listeners, _ := e.get("listeners")
+		if !isObject(e, "type", "kind", "listeners") || !isString(e, "type") || !isString(e, "kind") || !allStrings(listeners) {
+			return false
+		}
+		// E-2: the declaration does not name the type of a result event.
+		if e.text("type") == resultType {
+			return false
+		}
+	}
+	if policies, ok := top.get("policies"); ok {
+		if policies.kind != kindObject {
+			return false
+		}
+		for _, m := range policies.members {
+			if m.name != "list_limit" || m.value.kind != kindString {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func fieldPath(factType, f value) string { return factType.text("id") + "." + f.text("name") }
+
+// declarationIDs is check 6 of C-2: each ID, field name and field path is a full match of its grammar.
+func declarationIDs(top value) bool {
+	if !isID(top.text("version")) {
+		return false
+	}
+	for _, t := range top.list("fact_types") {
+		if !isID(t.text("id")) {
+			return false
+		}
+		for _, f := range t.list("fields") {
+			if !isFieldName(f.text("name")) {
+				return false
+			}
+		}
+	}
+	for _, n := range top.list("needs") {
+		if !isID(n.text("outcome")) {
+			return false
+		}
+		for _, path := range n.list("fields") {
+			if !isFieldPath(path.str) {
+				return false
+			}
+		}
+	}
+	for _, t := range top.list("tasks") {
+		if !isID(t.text("id")) || !isID(t.text("step")) {
+			return false
+		}
+	}
+	for _, e := range top.list("events") {
+		if !isID(e.text("type")) {
+			return false
+		}
+		for _, listener := range e.list("listeners") {
+			if !isID(listener.str) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// unknownKind is check 7 of C-2. It reads the kind field first, then task, then event-type (C-6).
+func unknownKind(top value) *refusal {
+	var id smallest
+	for _, t := range top.list("fact_types") {
+		for _, f := range t.list("fields") {
+			_, known := rangeNames(f.text("type"))
+			for _, source := range f.list("sources") {
+				known = known && (source.str == "user" || source.str == "model")
+			}
+			if !known {
+				id.add(fieldPath(t, f))
+			}
+		}
+	}
+	if id.found {
+		return refuseSubject("unknown-kind", "declaration", "field", id.id)
+	}
+	for _, t := range top.list("tasks") {
+		if t.text("kind") != "script" {
+			id.add(t.text("id"))
+		}
+	}
+	if id.found {
+		return refuseSubject("unknown-kind", "declaration", "task", id.id)
+	}
+	for _, e := range top.list("events") {
+		if !eventKinds[e.text("kind")] {
+			id.add(e.text("type"))
+		}
+	}
+	if id.found {
+		return refuseSubject("unknown-kind", "declaration", "event-type", id.id)
+	}
+	return nil
+}
+
+// readField reads one field after check 7. The second result is false when a decimal or a count is
+// not a full match of its grammar (check 8).
+func readField(t, f value) (*field, bool) {
+	out := &field{path: fieldPath(t, f), factType: t.text("id"), kind: f.text("type"), sources: texts(value{items: f.list("sources")})}
+	limits, _ := f.get("range")
+	ok1, ok2 := true, true
+	switch out.kind {
+	case "text":
+		out.minLength, ok1 = count(limits.text("min_length"))
+		out.maxLength, ok2 = count(limits.text("max_length"))
+	case "decimal":
+		out.min, ok1 = decimal(limits.text("min"))
+		out.max, ok2 = decimal(limits.text("max"))
+	case "choice":
+		out.values = texts(value{items: limits.list("values")})
+	}
+	return out, ok1 && ok2
+}
+
+// rangeValid is check 10 of C-2 for one field (D-4).
+func rangeValid(f *field) bool {
+	switch f.kind {
+	case "text":
+		return f.minLength <= f.maxLength && f.maxLength >= 1 && f.maxLength <= maxTextLength
+	case "decimal":
+		return f.min <= f.max
+	}
+	if len(f.values) < 1 || len(f.values) > maxChoiceValues || hasTwice(f.values) {
+		return false
+	}
+	for _, s := range f.values {
+		if len(s) < 1 || len(s) > maxChoiceBytes {
+			return false
+		}
+	}
+	return true
+}
+
+// twice gives the smallest string that is in the list two times.
+func twice(items []string, id *smallest) {
+	seen := map[string]bool{}
+	for _, s := range items {
+		if seen[s] {
+			id.add(s)
+		}
+		seen[s] = true
+	}
+}
+
+// duplicate is check 11 of C-2. The kinds have the order of the list after C-2 (C-6).
+func duplicate(top value) *refusal {
+	var typeIDs, taskIDs, steps, outcomes, eventTypes []string
+	var fields, tasks smallest
+	for _, t := range top.list("fact_types") {
+		typeIDs = append(typeIDs, t.text("id"))
+		var paths []string
+		for _, f := range t.list("fields") {
+			paths = append(paths, fieldPath(t, f))
+		}
+		twice(paths, &fields)
+	}
+	for _, n := range top.list("needs") {
+		outcomes = append(outcomes, n.text("outcome"))
+		twice(texts(value{items: n.list("fields")}), &fields)
+	}
+	for _, t := range top.list("tasks") {
+		taskIDs = append(taskIDs, t.text("id"))
+		steps = append(steps, t.text("step"))
+	}
+	twice(taskIDs, &tasks)
+	for _, e := range top.list("events") {
+		eventTypes = append(eventTypes, e.text("type"))
+		twice(texts(value{items: e.list("listeners")}), &tasks)
+	}
+	var first, outcome, step, eventType smallest
+	twice(typeIDs, &first)
+	twice(outcomes, &outcome)
+	twice(steps, &step)
+	twice(eventTypes, &eventType)
+	for _, found := range []struct {
+		kind string
+		id   smallest
+	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}} {
+		if found.id.found {
+			return refuseSubject("duplicate-id", "declaration", found.kind, found.id.id)
+		}
+	}
+	return nil
+}
+
+// inLimits is check 12 of C-2 (C-4).
+func inLimits(top value) bool {
+	total := 0
+	for _, t := range top.list("fact_types") {
+		n := len(t.list("fields"))
+		total += n
+		if n > maxTypeFields {
+			return false
+		}
+	}
+	for _, n := range top.list("needs") {
+		if len(n.list("fields")) > maxNeedFields {
+			return false
+		}
+	}
+	for _, e := range top.list("events") {
+		if len(e.list("listeners")) > maxListeners {
+			return false
+		}
+	}
+	return len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
+		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
+}
+
+// graphIDs gives the outcome IDs and the step IDs of a graph that vazhi accepted.
+func graphIDs(graph []byte) (map[string]bool, map[string]bool) {
+	outcomes, steps := map[string]bool{}, map[string]bool{}
+	top, _ := readJSON(graph)
+	for _, o := range top.list("outcomes") {
+		outcomes[o.text("id")] = true
+	}
+	for _, s := range top.list("steps") {
+		steps[s.text("id")] = true
+	}
+	return outcomes, steps
+}
+
+// checkFiles does the checks of C-2 in their order. Each check reads the full input before the next
+// check starts.
+func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
+	const in = "declaration"
+	if len(data) > maxBytes {
+		return nil, refuse("file-too-large", in)
+	}
+	top, err := readJSON(data)
+	if err != nil {
+		return nil, refuse("invalid-json", in)
+	}
+	if marker, ok := top.get("ottam"); top.kind != kindObject || !ok || marker.kind != kindString || marker.str != "declaration/1" {
+		return nil, refuse("unknown-format", in)
+	}
+	for _, m := range top.members {
+		if !topParts[m.name] {
+			return nil, refuse("unknown-part", in)
+		}
+	}
+	if !declarationShape(top) {
+		return nil, refuse("invalid-shape", in)
+	}
+	if !declarationIDs(top) {
+		return nil, refuse("invalid-id", in)
+	}
+	if f := unknownKind(top); f != nil {
+		return nil, f
+	}
+	d := &declaration{version: top.text("version"), digest: digest(data), graph: top.text("graph"), table: top.text("table"),
+		listLimit: defaultListLimit, fields: map[string]*field{}, stepTask: map[string]string{}, events: map[string]eventType{}}
+	numbers := true
+	var fields []*field
+	for _, t := range top.list("fact_types") {
+		for _, f := range t.list("fields") {
+			item, ok := readField(t, f)
+			numbers = numbers && ok
+			fields = append(fields, item)
+		}
+	}
+	policies, _ := top.get("policies")
+	if limit, ok := policies.get("list_limit"); ok {
+		n, valid := count(limit.str)
+		numbers = numbers && valid
+		d.listLimit = n
+	}
+	if !numbers {
+		return nil, refuse("invalid-number", in)
+	}
+	if d.listLimit < smallestListLimit || d.listLimit > largestListLimit {
+		return nil, refuse("list-limit-out-of-range", in)
+	}
+	var id smallest
+	for _, f := range fields {
+		if !rangeValid(f) {
+			id.add(f.path)
+		}
+	}
+	if id.found {
+		return nil, refuseSubject("invalid-range", in, "field", id.id)
+	}
+	if f := duplicate(top); f != nil {
+		return nil, f
+	}
+	if !inLimits(top) {
+		return nil, refuse("too-many-items", in)
+	}
+	if digest(graph) != d.graph {
+		return nil, refuse("graph-mismatch", "graph")
+	}
+	if digest(table) != d.table {
+		return nil, refuse("table-mismatch", "table")
+	}
+	checked := routerCheck(graph, table)
+	if !checked.ok {
+		return nil, &refusal{reason: "vazhi-refused", input: checked.input, vazhi: &checked.full}
+	}
+	d.warnings, _ = checked.full.get("warnings")
+	for _, f := range fields {
+		d.fields[f.path] = f
+	}
+	outcomes, steps := graphIDs(graph)
+	var unknownOutcome, unknownField, unknownStep, unknownTask smallest
+	ruled := map[string]bool{}
+	for _, n := range top.list("needs") {
+		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
+		d.needs = append(d.needs, rule)
+		ruled[rule.outcome] = true
+		if !outcomes[rule.outcome] {
+			unknownOutcome.add(rule.outcome)
+		}
+		for _, path := range rule.fields {
+			if d.fields[path] == nil {
+				unknownField.add(path)
+			}
+		}
+	}
+	known := map[string]bool{}
+	for _, t := range top.list("tasks") {
+		d.tasks = append(d.tasks, t.text("id"))
+		d.stepTask[t.text("step")] = t.text("id")
+		known[t.text("id")] = true
+		if !steps[t.text("step")] {
+			unknownStep.add(t.text("step"))
+		}
+	}
+	for _, e := range top.list("events") {
+		listeners := texts(value{items: e.list("listeners")})
+		d.events[e.text("type")] = eventType{kind: e.text("kind"), listeners: listeners}
+		for _, listener := range listeners {
+			if !known[listener] {
+				unknownTask.add(listener)
+			}
+		}
+	}
+	var noRule, noTask smallest
+	for outcome := range outcomes {
+		if !ruled[outcome] {
+			noRule.add(outcome)
+		}
+	}
+	for step := range steps {
+		if _, ok := d.stepTask[step]; !ok {
+			noTask.add(step)
+		}
+	}
+	for _, found := range []struct {
+		reason, kind string
+		id           smallest
+	}{{"unknown-outcome", "outcome", unknownOutcome}, {"unknown-field", "field", unknownField}, {"unknown-step", "step", unknownStep},
+		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}} {
+		if found.id.found {
+			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
+		}
+	}
+	return d, nil
+}
+
+// Check does the operation check (C-1 to C-7) on the bytes of a declaration, of a vazhi graph file
+// and of a vazhi table file.
+func Check(declaration, graph, table []byte) Result {
+	d, fault := checkFiles(declaration, graph, table)
+	if fault != nil {
+		return fault.result()
+	}
+	limit := countText(d.listLimit)
+	return Result{Status: "ok", Version: d.version, Digest: d.digest, ListLimit: limit,
+		json: obj("status", "ok", "version", d.version, "digest", d.digest, "list_limit", limit, "warnings", d.warnings)}
+}

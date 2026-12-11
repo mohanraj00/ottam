@@ -10,11 +10,11 @@ For spec, vector or core work, read [.agents/skills/spec-workflow/SKILL.md](.age
 
 ## Layout
 
-The repository has the specification, a draft in `SPEC.md`, and the conformance vectors with their runner. It has no source code and no release. This is the layout. The folders `docs/contracts/`, `core/`, `host/` and `examples/` are planned:
+The repository has the specification, a draft in `SPEC.md`, the conformance vectors with their runner, and the Go core. It has no release. This is the layout. The folders `docs/contracts/`, `host/` and `examples/` are planned:
 
 - `SPEC.md` and `docs/contracts/`: the normative specification, with clause IDs.
 - `conformance/`: the JSON vectors, their runner, the check of the set and the null implementation. [conformance/README.md](conformance/README.md) gives the vector format.
-- `core/`: the Go module of the core. The core is a pure function from a state and an event to a transition.
+- `core/`: the Go module of the core. The core is a pure function from a state and an event to a transition. `core/router.go` is the one file that calls vazhi. `core/cmd/` has the commands `ottam-conform` and `ottam-check`.
 - `host/`: the host. It commits each transition and does each effect.
 - `examples/`: neutral synthetic examples.
 - `tests/`: the tests that the vectors cannot express.

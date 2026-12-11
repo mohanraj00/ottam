@@ -1,6 +1,6 @@
 # Status
 
-2026-12-11. The repository has the governance files, the project standard, the first specification and its conformance vectors. It has no source code and no release.
+2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors and the Go core. It has no host and no release.
 
 ## Specification
 
@@ -15,13 +15,22 @@
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications and the replay. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications and the replay. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+
+## Core
+
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass` and `replay`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
+
+The module has two commands:
+
+- `ottam-conform` reads one call of the conformance runner and writes the result.
+- `ottam-check` does the operation `check` on a declaration file, a graph file and a table file.
 
 ## Next
 
-Issue #11: the Go core. It must pass each vector.
+Issue #11, second part: the host for one process and the store in memory.
 
 ## Not yet done
 
-- The core and the host (#11 and #12).
+- The host and the store (#11), and the quickstart with the library desk example (#12).
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.
