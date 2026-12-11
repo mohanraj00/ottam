@@ -207,8 +207,8 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1. | `declaration` | `unknown-part` |
 | 5 | The shape is correct (D-1 to D-9). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
-| 6 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8). | `declaration` | `unknown-kind` |
-| 7 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
+| 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
+| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8). | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field is valid for its type (D-4). | `declaration` | `invalid-range` |
@@ -224,9 +224,9 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
 | 21 | Each step of the graph has a task. | `declaration` | `missing-task` |
 
-The subject of each check with a subject (X-6) is as follows:
+The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
-- Check 6: the field with the fault (kind `field`), the task (kind `task`) or the event type (kind `event-type`).
+- Check 7: the field with the fault (kind `field`), the task (kind `task`) or the event type (kind `event-type`).
 - Check 10: the field, with the kind `field`.
 - Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, and `event-type` for two event types.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
