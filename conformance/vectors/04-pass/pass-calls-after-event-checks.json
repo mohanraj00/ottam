@@ -1,0 +1,18 @@
+{
+  "id": "pass-calls-after-event-checks",
+  "clauses": ["P-5"],
+  "title": "The state has the sequence 0, and the event has the sequence 2. The input calls is an object, not an array. Check 4 of P-5 comes before check 5, so the reason code is out-of-order.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2026-12-11T09:00:00Z", "sequence": "2", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}},
+  "calls": {"json": {}},
+  "expected": {
+    "status": "refused",
+    "reason": "out-of-order",
+    "input": "event"
+  },
+  "pair": "pass-branch-north"
+}

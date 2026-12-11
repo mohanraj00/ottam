@@ -1,0 +1,18 @@
+{
+  "id": "pass-calls-entry-no-call",
+  "clauses": ["P-8"],
+  "title": "The branch Moon is refused with out-of-range before the decision of the application, so the pass makes no call. The input calls has one entry, and that entry has no call.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2026-12-11T09:00:00Z", "sequence": "1", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "Moon", "source": "user"}], "confirms": []}}},
+  "calls": {"json": [{"output": {"decision": "admit"}}]},
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-calls",
+    "input": "calls"
+  },
+  "pair": "pass-branch-moon"
+}
