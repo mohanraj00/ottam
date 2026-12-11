@@ -1,0 +1,16 @@
+{
+  "id": "check-default-list-limit",
+  "clauses": ["D-9", "C-5", "C-7"],
+  "title": "The declaration has no member policies. The list limit is the default 3 of D-9.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/desk-default.declaration.json", "sha256": "6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {
+    "status": "ok",
+    "version": "1",
+    "digest": "sha256:6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8",
+    "list_limit": "3",
+    "warnings": []
+  }
+}

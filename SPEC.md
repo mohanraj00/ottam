@@ -44,7 +44,7 @@ In this specification, these terms have one meaning:
 
 **X-2.** A result with the status `refused` is a refusal. A refusal MUST have exactly one reason code of X-6, in the member `reason`. A refusal MUST have the member `input`, which names the input that has the fault.
 
-**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task` and `event-type`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). The core MUST NOT copy text that failed a grammar into a result.
+**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task` and `event-type`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
 
 **X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it.
 
@@ -327,7 +327,7 @@ Example: the same declaration with no task for the step `collect-book` is refuse
 
 **H-1.** An activation record is one JSON file. Its top object MUST have exactly three members: `ottam`, the marker `activation/1`, `version`, the version of a declaration, and `declaration`, the digest of that declaration (N-6). The record says that the declaration with this version and this digest is activated.
 
-**H-2.** The loop runs only from an activated declaration (constitution, principle 8). In the first release, the host reads the activation record from a file. If the host has no activation record, it MUST NOT start the loop, and the start is refused with `activation-missing`.
+**H-2.** The loop runs only from an activated declaration (constitution, principle 8). In the first release, the host reads the activation record from a file. If the host has no activation record, it MUST NOT start the loop, and the start is refused with `activation-missing`. In the JSON form of `start`, a start with no activation record has no input `activation`. The core MUST give this refusal, with the input `activation`, before the checks of H-3.
 
 **H-3.** The operation `start` takes the bytes of an activation record, a declaration, a graph file and a table file. The core MUST do the checks of this table in this order. If a check fails, the host MUST NOT start the loop.
 

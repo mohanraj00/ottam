@@ -1,0 +1,16 @@
+{
+  "id": "intake-declaration-refused",
+  "clauses": ["E-3", "C-2"],
+  "title": "The table file is not the table of the declaration. The checks of C-2 come first.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk-no-collect.table.json", "sha256": "a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6"},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}], "confirms": []}}},
+  "expected": {
+    "status": "refused",
+    "reason": "table-mismatch",
+    "input": "table"
+  },
+  "pair": "intake-submission-ok"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "pass-declaration-refused",
+  "clauses": ["P-5", "C-2"],
+  "title": "The table is not the table of the declaration. The checks of C-2 come first.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk-no-collect.table.json", "sha256": "a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2026-12-11T09:00:00Z", "sequence": "1", "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}, {"id": "p2", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}},
+  "calls": {"json": []},
+  "expected": {
+    "status": "refused",
+    "reason": "table-mismatch",
+    "input": "table"
+  },
+  "pair": "pass-member-known"
+}

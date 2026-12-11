@@ -27,7 +27,24 @@ jobs:
         uses: mohanraj00/.github/gates@dbbd1d360cf70ee161b98875034e74327ae1b093 # mohanraj00/.github at 05c2fba
         with:
           check: classify
-  # The project check always runs. Add a suite job for the core when it has source code.
+  # The suite runs make check for each change that is not docs-only: the tests, the set check and the null run.
+  suite:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14.6
+      - name: Run the checks of the project
+        run: make check
+  # The project check always runs.
   shared-project:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -83,7 +100,7 @@ jobs:
         run: python3 -B -I -m unittest discover -s tests -p test_gate.py
   # The required check. Add each project job to needs. A skipped job passes. A failed or cancelled job fails.
   ci-ok:
-    needs: [changes, shared-project, actionlint, shared-gates]
+    needs: [changes, shared-project, suite, actionlint, shared-gates]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2

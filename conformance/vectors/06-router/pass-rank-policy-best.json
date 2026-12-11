@@ -1,0 +1,41 @@
+{
+  "id": "pass-rank-policy-best",
+  "clauses": ["R-2", "R-3"],
+  "title": "The pass of the first submission with the list limit 1. The rank effect has the policy best.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk-limit-1.declaration.json", "sha256": "977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2026-12-11T09:00:00Z", "sequence": "1", "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}, {"id": "p2", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}},
+  "calls": {"json": [{"output": {"decision": "admit"}}, {"output": {"decision": "admit"}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "1",
+      "timers": [],
+      "notifications": [],
+      "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "best"}}, "declaration": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34", "state": "pending", "event": "form-1"}],
+      "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}],
+      "proposals": [],
+      "tasks": []
+    },
+    "effects": [
+      {"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "best"}}, "declaration": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34", "state": "pending", "event": "form-1"}
+    ],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "form-1", "type": "member-form", "sequence": "1"},
+      "declaration": {"version": "1", "digest": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34"},
+      "reads": [],
+      "calls": [{"call": "decide", "input": {"field": "member.card_number", "value": "LIB0042", "source": "user", "event": "form-1", "facts": []}, "output": {"decision": "admit"}}, {"call": "decide", "input": {"field": "member.branch", "value": "North", "source": "user", "event": "form-1", "facts": [{"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}]}, "output": {"decision": "admit"}}],
+      "effects": [{"id": "e1-1", "kind": "rank"}],
+      "tasks": [],
+      "facts": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}],
+      "needs": ["member-known"],
+      "codes": [],
+      "admission": [{"event": "form-1", "proposal": "p1", "field": "member.card_number", "result": "admitted", "revision": "1"}, {"event": "form-1", "proposal": "p2", "field": "member.branch", "result": "admitted", "revision": "1"}]
+    }
+  }
+}

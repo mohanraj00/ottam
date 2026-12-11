@@ -1,0 +1,41 @@
+{
+  "id": "pass-branch-north",
+  "clauses": ["A-5", "A-6", "A-8", "A-12", "S-1", "R-2"],
+  "title": "The positive pair of the example of issue 10. The branch North is in the range, and the application decides admit. The fact member.branch gets revision 1. The need member-known is not met, because member.card_number has no fact.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2026-12-11T09:00:00Z", "sequence": "1", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}},
+  "calls": {"json": [{"output": {"decision": "admit"}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "1",
+      "timers": [],
+      "notifications": [],
+      "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "form-1"}],
+      "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}],
+      "proposals": [],
+      "tasks": []
+    },
+    "effects": [
+      {"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "form-1"}
+    ],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "form-1", "type": "member-form", "sequence": "1"},
+      "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+      "reads": [],
+      "calls": [{"call": "decide", "input": {"field": "member.branch", "value": "North", "source": "user", "event": "form-1", "facts": []}, "output": {"decision": "admit"}}],
+      "effects": [{"id": "e1-1", "kind": "rank"}],
+      "tasks": [],
+      "facts": [{"field": "member.branch", "revision": "1"}],
+      "needs": [],
+      "codes": [],
+      "admission": [{"event": "form-1", "proposal": "p1", "field": "member.branch", "result": "admitted", "revision": "1"}]
+    }
+  }
+}

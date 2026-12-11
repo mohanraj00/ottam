@@ -1,0 +1,39 @@
+{
+  "id": "pass-delivery-result",
+  "clauses": ["T-4", "T-5", "K-6", "F-7", "P-10"],
+  "title": "The example of section 10. The result of e5-1 is delivered. e5-1 becomes done, the pass removes n1 and gives the event to t5-1, and the script sets the timer r1 again with set 6.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "5", "timers": [], "notifications": [{"id": "n1", "task": "t5-1", "body": {"text": "Your loan ends in 3 days."}}], "effects": [{"id": "e5-1", "kind": "deliver", "request": {"notification": "n1", "body": {"text": "Your loan ends in 3 days."}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "timer-r1-3", "task": "t5-1"}], "facts": [], "proposals": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}]}},
+  "event": {"json": {"id": "result-e5-1", "source": "host", "type": "effect-result", "time": "2026-12-15T09:00:02Z", "sequence": "6", "data": {"effect": "e5-1", "result": {"delivery": "delivered"}}}},
+  "calls": {"json": [{"output": {"status": "active", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-18T09:00:00Z"}], "cancel": [], "notifications": []}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "6",
+      "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-18T09:00:00Z", "set": "6"}],
+      "notifications": [],
+      "effects": [{"id": "e5-1", "kind": "deliver", "request": {"notification": "n1", "body": {"text": "Your loan ends in 3 days."}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "done", "event": "timer-r1-3", "task": "t5-1"}],
+      "facts": [],
+      "proposals": [],
+      "tasks": [{"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}]
+    },
+    "effects": [],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "result-e5-1", "type": "effect-result", "sequence": "6"},
+      "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+      "reads": [],
+      "calls": [{"call": "renew", "input": {"task": "renew", "instance": {"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}, "facts": [], "event": {"id": "result-e5-1", "source": "host", "type": "effect-result", "time": "2026-12-15T09:00:02Z", "sequence": "6", "data": {"effect": "e5-1", "result": {"delivery": "delivered"}}}}, "output": {"status": "active", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-18T09:00:00Z"}], "cancel": [], "notifications": []}}],
+      "effects": [],
+      "tasks": [{"id": "t5-1", "task": "renew", "status": "active"}],
+      "facts": [],
+      "needs": [],
+      "codes": [],
+      "result": "e5-1"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "intake-action-ok",
+  "clauses": ["E-3", "E-6", "U-1"],
+  "title": "An action for the step renew-loan.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "act-1", "source": "desk-app", "type": "desk-action", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}},
+  "expected": {
+    "status": "ok",
+    "kind": "action"
+  }
+}

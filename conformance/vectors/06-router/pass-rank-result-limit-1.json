@@ -1,0 +1,42 @@
+{
+  "id": "pass-rank-result-limit-1",
+  "clauses": ["R-6", "R-7", "D-9"],
+  "title": "The list limit is 1. The list of vazhi has two entries, and the list after the list limit has only renew-loan. The pass record has the two lists. Vazhi calculates the list by hand as section 12 shows: P(loan-renewed) = 0.5, P(book-reserved) = 0.5 and P(book-collected) = 0.25, so EW = 3.5. The gain of loan-renewed is 5 - 3.5 = 1.5, and the score of renew-loan is 0.8 x 1.5 - 0.1 = 1.1. The gain of book-reserved is 5.5 - 3.5 = 2, and the score of reserve-book is 0.5 x 2 - 0.1 = 0.9. collect-book is not possible.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk-limit-1.declaration.json", "sha256": "977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "1", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "best"}}, "declaration": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34", "state": "sent", "event": "form-1"}], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "result-e1-1", "source": "host", "type": "effect-result", "time": "2026-12-11T09:00:01Z", "sequence": "2", "data": {"effect": "e1-1", "result": {"status": "ok", "warnings": [], "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}], "summary": {"met": ["member-known"], "ruled_out": [], "direct": [{"outcome": "book-collected", "probability": "0.250000"}, {"outcome": "book-reserved", "probability": "0.500000"}, {"outcome": "loan-renewed", "probability": "0.500000"}]}, "receipt": {"vazhi": "receipt/1", "rule": "1", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "state": {"met": ["member-known"], "ruled_out": []}, "unavailable": [], "policy": "best", "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}}}}},
+  "calls": {"json": []},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "2",
+      "timers": [],
+      "notifications": [],
+      "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "best"}}, "declaration": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34", "state": "done", "event": "form-1"}],
+      "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}],
+      "proposals": [],
+      "tasks": [],
+      "router": {"effect": "e1-1", "state": {"met": ["member-known"], "ruled_out": []}, "receipt": {"vazhi": "receipt/1", "rule": "1", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "state": {"met": ["member-known"], "ruled_out": []}, "unavailable": [], "policy": "best", "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}, "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}]}
+    },
+    "effects": [],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "result-e1-1", "type": "effect-result", "sequence": "2"},
+      "declaration": {"version": "1", "digest": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34"},
+      "reads": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}],
+      "calls": [],
+      "effects": [],
+      "tasks": [],
+      "facts": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}],
+      "needs": ["member-known"],
+      "codes": [],
+      "result": "e1-1",
+      "ranked": {"list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}], "limited": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}]},
+      "router_after": "e1-1"
+    }
+  }
+}

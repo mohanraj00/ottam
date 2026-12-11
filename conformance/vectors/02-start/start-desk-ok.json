@@ -1,0 +1,16 @@
+{
+  "id": "start-desk-ok",
+  "clauses": ["H-1", "H-3", "H-5"],
+  "title": "The activation record names version 1 and the digest of the declaration. Each check passes, and each task has a script.",
+  "operation": "start",
+  "activation": {"file": "fixtures/desk.activation.json", "sha256": "aa820a88d04e33897de3fc503b0caac7b89ced928437f5f16f9fee32a1930053"},
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "scripts": {"json": ["collect", "renew", "reserve"]},
+  "expected": {
+    "status": "ok",
+    "version": "1",
+    "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"
+  }
+}
