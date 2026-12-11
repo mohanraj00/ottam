@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the first form of the declaration (`declaration/1`), its check and the activation record. Later sections add the event, the pass, the admission gate, the router call and the replay.
+This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers and the notifications. Later sections add the admission gate, the router call and the replay.
 
 ## 1. Conventions
 
@@ -17,6 +17,10 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `D` | Declaration |
 | `C` | Check of a declaration |
 | `H` | Activation and the start of the host |
+| `E` | Events |
+| `P` | Queue and pass |
+| `F` | Effects |
+| `T` | Timers and notifications |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -67,10 +71,29 @@ In this specification, these terms have one meaning:
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6). | | E-3, P-5 |
+| `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
+| `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
+| `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
+
+The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
+
+**X-7.** A pass record uses a code of this table for a result that the pass discards or for an output of a call that the pass refuses. These codes are not refusals of an operation.
+
+| Code | The pass record has this code when | Clauses |
+|---|---|---|
+| `unknown-effect` | A result event names an effect that the state does not have. | F-7 |
+| `effect-not-sent` | A result event names an effect that is not `sent`. | F-7 |
+| `declaration-changed` | The effect of a result event has the digest of a different declaration. | F-7 |
+| `invalid-result` | The result of an effect does not have the shape of its kind. | F-7, T-5 |
+| `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
+| `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 
 ## 3. Names, values and JSON
 
-**N-1.** Each JSON input of ottam MUST follow the JSON rules of vazhi F-1, F-2 and F-4: strict JSON in UTF-8, no object with one member name two times, and a nesting depth of 8 maximum. Each value in a declaration and in an activation record MUST be a string, an array or an object. A JSON number, `true`, `false` and `null` fail the shape check.
+**N-1.** Each JSON input of ottam MUST follow the JSON rules of vazhi F-1, F-2 and F-4: strict JSON in UTF-8, no object with one member name two times, and a nesting depth of 8 maximum. Each value in a declaration, an activation record, an event, a state and a pass record MUST be a string, an array or an object. A JSON number, `true`, `false` and `null` fail the shape check.
 
 **N-2.** An ID MUST be a full match of the ID grammar of vazhi N-4: `[a-z0-9]+(-[a-z0-9]+)*`, with 64 bytes maximum. The IDs of fact types, outcomes, steps, tasks and event types, and the version of a declaration, use this grammar. Byte order is the order of vazhi N-6.
 
@@ -81,6 +104,8 @@ In this specification, these terms have one meaning:
 **N-5.** A count MUST be a full match of `0|[1-9][0-9]{0,8}`. Its value is a whole number.
 
 **N-6.** A digest MUST be the string `sha256:` and the SHA-256 value of the exact bytes of a file, as 64 lowercase hex digits. This is the digest of vazhi D-6. The core MUST NOT change the bytes to a canonical form before it calculates a digest.
+
+**N-7.** A time MUST be a full match of `[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z`, and it MUST be a valid time in UTC by RFC 3339. Thus the byte order of two times is their order in time.
 
 ## 4. Declaration
 
@@ -206,7 +231,7 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8). | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
@@ -295,3 +320,173 @@ If each check passes, the result MUST be `ok` with these members and no other: `
 **H-4.** An adapter for a store with approval and activation, for example entelos, is for a later form. It gives the host the same record. The record of the first release does not say who approved the declaration.
 
 Example: a record names the digest of version `1` of the library desk declaration. The owner changes one space byte of the declaration and does not make a new record. The digest is different, and the start is refused with `declaration-mismatch`. The loop does not start.
+
+## 7. Events
+
+**E-1.** An event is one input to the loop of one user. Each event MUST have an envelope with these members: `id`, an ID, `source`, an ID that names the sender, `type`, the type of the event, `time`, a time (N-7), `sequence`, a count, and `data`, an object. The members `id`, `source`, `type` and `data` come from the sender. The host adds `time` and `sequence` when it puts the event in the queue (P-2).
+
+**E-2.** Each event has one kind. The kind of an event with a declared type is the kind of that type (D-8). The type `effect-result` is the one type that the declaration does not name, and its kind is `result`. A declaration MUST NOT have an event type `effect-result`, and the shape check of C-2 (check 5) refuses it. These inputs are events:
+
+| Kind | Sender | Members of `data` | Clauses |
+|---|---|---|---|
+| `submission` | The application, for a submission of the user | `proposals` and `confirms` | E-6 |
+| `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
+| `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
+| `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
+| `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
+
+**E-3.** An event from the application MUST pass the operation `intake` before it goes into the queue. `intake` takes the bytes of the activated declaration, of its graph file and of its table file, and the bytes of the event, with no `time` and no `sequence`. The core MUST do the checks of C-2 on the declaration, the graph and the table first, and then these checks in this order:
+
+| Order | Check | Reason code |
+|---|---|---|
+| 1 | The event has 1,048,576 bytes maximum. | `file-too-large` |
+| 2 | The event is JSON that N-1 permits. | `invalid-json` |
+| 3 | The event is an object with exactly the members `id`, `source`, `type` and `data`. `id`, `source` and `type` are strings, and `data` is an object. | `invalid-event` |
+| 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
+| 5 | `id` does not start with `timer-` or `result-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
+| 6 | The declaration names the type. | `unknown-event-type` |
+| 7 | The kind of the type is `submission`, `action` or `suggestion`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
+
+A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
+
+**E-4.** An event that `intake` refuses MUST NOT go into the queue, and no pass occurs for it. The host gives the refusal to the sender as the status of the event.
+
+**E-5.** The host MUST NOT put an event in the queue when the store of the user already has an event with the same `id`. The status of that event is `duplicate`, and nothing changes. The host gives each event that it makes an ID by a fixed rule. A timer event has the ID `timer-`, the ID of the timer, `-` and `set` of the timer (T-1). A result event has the ID `result-` and the ID of the effect (F-6). The limits of T-1, N-5 and F-3 keep each of these IDs in 64 bytes. Thus a second result of one effect is a duplicate.
+
+**E-6.** `data` MUST have exactly the members of its kind, with these values:
+
+| Kind | Members of `data` |
+|---|---|
+| `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. |
+| `action` | `step`, `actor` and `tenant`, each an ID |
+| `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
+| `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
+| `result` | `effect`, an ID, and `result`, an object |
+
+The meaning of the members of a submission, an action and a suggestion is for the sections of the admission gate and of the router call.
+
+Example: a member of the library desk sends a form. The application sends this event. The host adds the time `2026-12-11T09:00:00Z` and the sequence `1`, and the status of the event is `queued`.
+
+```json
+{"id": "form-1", "source": "desk-app", "type": "member-form",
+ "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}], "confirms": []}}
+```
+
+An event with the type `fine-paid` is refused with `unknown-event-type`, because the declaration does not name it. An event with the type `return-reminder` from the application is refused with `host-event-type`.
+
+## 8. Queue and pass
+
+**P-1.** Each store of a user MUST have exactly one queue. The queue holds the events of that user in the order of their `sequence`.
+
+**P-2.** When the host puts an event in the queue, it MUST add `time`, the time of the host at that moment, and `sequence`, the sequence of the last event of the queue plus 1. The first event of a store has the sequence `1`.
+
+**P-3.** One pass takes one event. The host MUST start the pass of an event only after it committed the transition of the event before it.
+
+**P-4.** The operation `pass` is the pure function of the core. It takes these inputs:
+
+- the bytes of the activated declaration, of the graph file and of the table file;
+- the state of the user before the pass (P-6);
+- the event, with its full envelope;
+- the application, through the calls of P-8.
+
+The operation MUST NOT read a clock, a random source, the environment, a file or a network. The time of a pass is the `time` of its event. The first form uses no random value. A later form that needs one MUST add it as a field of the event, and the host supplies it.
+
+**P-5.** The core MUST do these checks before the pass changes anything. If a check fails, the result is a refusal, and the host MUST NOT commit a transition for the event.
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks of C-2 pass. | The input of C-2 | The codes of C-2 |
+| 2 | The state has the shape of P-6. | `state` | `invalid-state` |
+| 3 | The event has the shape of E-1 and the shape of its kind (E-6). | `event` | `invalid-event` |
+| 4 | `sequence` of the event is `sequence` of the state plus 1. | `event` | `out-of-order` |
+
+A refusal of `pass` is a fault of the host or of the store, not a result of the event. The host MUST stop the loop of that user and report the refusal.
+
+**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs.
+
+| Member | Value | Clauses |
+|---|---|---|
+| `sequence` | The sequence of the last event that has a committed pass, a count. It is `0` before the first pass. | P-2 |
+| `timers` | The timers that are set | T-1 |
+| `notifications` | The notifications that a task asked for | T-4 |
+| `effects` | The effect records | F-2 |
+
+Later sections add members to this table.
+
+**P-7.** If each check of P-5 passes, the result of `pass` MUST be `ok` with these members and no other: `status`, `state`, the state of the user after the pass, `effects`, the effect records that the pass made, in the order in which it made them, and `record`, the pass record (P-11). The `sequence` of the new state is the `sequence` of the event. These three members are the transition of the pass.
+
+**P-8.** The core calls the application only through the calls of this specification. Each call MUST be a pure function of its input: it reads no clock, no random source, no file and no network, and it changes nothing. The output of a call is bytes. The core reads them as JSON with the rules of N-1 and checks the shape of the call. The pass record keeps the input and the output of each call in the order of the calls (P-11). If the core accepted the output, the record has it as the member `output`, a JSON value. If the core refused the output, the record has the member `output_bytes` in place of `output`: the exact output bytes in base64 with padding (RFC 4648, section 4). Thus each output has a record that N-1 permits. In the JSON form of `pass`, the input `calls` is an array in the order of the calls, and the core uses entry n for call n. Each entry is an object with exactly one member: `output`, the output as a JSON value, or `output_bytes`, the output bytes in base64 with padding. The member `output_bytes` permits an output that is not valid. A call with no entry is a fault of the input, not a result of the pass.
+
+**P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
+
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task of the effect record (T-5).
+
+**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, and `codes`, the codes of X-7 of the pass in their order. A later section gives the other members.
+
+Example: the first event of a user. The state before the pass:
+
+```json
+{"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": []}
+```
+
+The event has the sequence `1`. The `sequence` of the state after the pass is `1`. An event with the sequence `2` for this state is refused with `out-of-order`.
+
+## 9. Effects
+
+**F-1.** An effect is a call that the host does after it commits a transition. The first form has two kinds of effect:
+
+| Kind | Call | Clauses |
+|---|---|---|
+| `rank` | A call of the vazhi `rank` operation | The section of the router call |
+| `deliver` | The delivery of a notification | T-4 |
+
+A model call, a function call and a server check are kinds of a later form.
+
+**F-2.** The pass MUST write one effect record for each effect. An effect record MUST be an object with these members: `id`, `kind`, `request`, the full request of the call, an object, `declaration`, the digest of the declaration of the pass, `state`, the state of the effect, and `event`, the ID of the event of the pass. A record of the kind `deliver` also has the member `task`, the ID of the task that asked for the notification. A record with the state `failed` also has the member `reason`, a code of X-7.
+
+**F-3.** The ID of an effect MUST be `e`, the sequence of the event of the pass, `-` and the number of the effect in the pass, from 1. Example: the second effect of the pass of the event with the sequence 7 has the ID `e7-2`. Thus the ID is stable, and a repeat of the pass gives the same IDs.
+
+**F-4.** An effect has four states: `pending`, `sent`, `done` and `failed`. The pass writes a new effect record with the state `pending`. The host writes `sent` before it starts the call. The pass of the result event writes `done` or `failed`.
+
+| From | To | Who | When |
+|---|---|---|---|
+| (none) | `pending` | The pass | The pass makes the effect. |
+| `pending` | `sent` | The host | The host starts the call. |
+| `sent` | `done` | The pass of the result | Each check of F-7 passes. |
+| `sent` | `failed` | The pass of the result | A check of F-7 fails. |
+
+**F-5.** After the host commits a transition, it MUST do each `pending` effect of the transition in the order of `effects` (P-7). The repeat rules of an effect after a stop of the host are for a later form. They come with the first effect that leaves the process.
+
+**F-6.** The result of an effect returns as an event of the kind `result`. The host makes it: the ID is `result-` and the ID of the effect, the source is `host`, the type is `effect-result`, and `data` has the members `effect` and `result`. The queue accepts one result for each effect (E-5). A later copy changes nothing.
+
+**F-7.** The pass of a result event MUST do these checks in this order. If a check fails, the pass discards the result: it applies no value of the result, and the pass record has its code. For the checks 3 and 4, the effect also becomes `failed`, with the code as its `reason`.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The state has an effect record with the ID in `effect`. | `unknown-effect` |
+| 2 | The effect is `sent`. | `effect-not-sent` |
+| 3 | The `declaration` of the effect record is the digest of the declaration of the pass. | `declaration-changed` |
+| 4 | `result` has the shape of the result of its kind (T-5). | `invalid-result` |
+
+If each check passes, the effect becomes `done`, and the pass applies the result by the rule of its kind. For the kind `deliver`, the pass gives the event to the task of the effect record (T-5).
+
+Example: at the library desk, the pass of the event with the sequence 1 admits a fact and makes the effect `e1-1` of the kind `rank`. The host commits the transition, writes `sent`, calls vazhi and puts the event `result-e1-1` in the queue with the sequence 2. If the owner activates version `2` of the declaration before the pass of that event, the check 3 fails. The result is discarded with `declaration-changed`, and `e1-1` becomes `failed`.
+
+## 10. Timers and notifications
+
+**T-1.** A timer is data in the state. A timer MUST be an object with exactly four members: `id`, an ID of 32 bytes maximum, `type`, the type of an event of the kind `timer`, `due`, a time (N-7), and `set`, the sequence of the event of the pass that set it. Two timers of one user MUST NOT have the same ID.
+
+**T-2.** A task sets a timer or cancels a timer with the output of its script call (T-6). A timer with the ID of a timer that is set replaces it.
+
+**T-3.** When the time of the host is equal to `due` or later, the host MUST put an event of the timer in the queue: its type is the `type` of the timer, its source is `host`, and `data` has the members `timer`, the ID of the timer, and `set`, the `set` of the timer. The pass of that event MUST check that the state has a timer with that ID and that `set`. If the check passes, the pass removes the timer from the state and gives the event to the listeners of its type. If the check fails, the pass discards the event with the code `unknown-timer`, and the state of the timers does not change. Thus the event of a cancelled timer, or of a timer that a later pass replaced, has no effect.
+
+**T-4.** A notification is data in the state. A task asks for a notification with the output of its script call. A notification MUST be an object with exactly three members: `id`, an ID, `task`, the ID of the task that asked for it, and `body`, an object of strings for the delivery. The pass writes the notification and an effect of the kind `deliver`, whose request has the members `notification`, the ID, and `body`. The pass of the result of that effect removes the notification from the state.
+
+**T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
+
+**T-6.** The script call gives an event to a task. Its input is an object with the members `task`, the ID of the task, and `event`, the event. Its output MUST be an object with exactly three members, each an array that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
+
+**T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
+
+Example: the task `renew` reads the event of the timer `return-reminder`. Its script asks for the notification `n1` with the body `{"text": "Your loan ends in 3 days."}`. The pass writes `n1` and the effect `e5-1` of the kind `deliver`. The result `{"delivery": "delivered"}` returns as the event `result-e5-1`. The pass of that event gives it to `renew`, and the script sets the timer `return-reminder` again, with a new `due`.
