@@ -1,6 +1,6 @@
 # Status
 
-2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors and the Go core. It has no host and no release.
+2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core and the host for one process. It has no release.
 
 ## Specification
 
@@ -26,11 +26,24 @@ The module has two commands:
 - `ottam-conform` reads one call of the conformance runner and writes the result.
 - `ottam-check` does the operation `check` on a declaration file, a graph file and a table file.
 
+## Host
+
+[host/](../host) is the Go module of the host for one process (#11). It uses the core of the checkout and the vazhi core `v0.1.0`.
+
+- `host.Start` does the operation `start`. If the core refuses, the loop does not start.
+- `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
+- `Step` does the pass of the next event, commits the transition in one transaction and does each effect. `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
+- `Replay` does the operation `replay` on each committed pass of the store.
+- The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store.
+
+The first release has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
+
 ## Next
 
-Issue #11, second part: the host for one process and the store in memory.
+Issue #12: the quickstart and the library desk example.
 
 ## Not yet done
 
-- The host and the store (#11), and the quickstart with the library desk example (#12).
+- The quickstart with the library desk example (#12).
+- An application outside this repository cannot get the module of the host with `go get` before the first release, because the module uses the core of the checkout.
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.
