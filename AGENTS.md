@@ -10,7 +10,7 @@ For spec, vector or core work, read [.agents/skills/spec-workflow/SKILL.md](.age
 
 ## Layout
 
-The repository has no specification, no source code and no release. This is the planned layout:
+The repository has the specification, a draft in `SPEC.md`. It has no conformance vector, no source code and no release. This is the layout. The folders `docs/contracts/`, `conformance/`, `core/`, `host/`, `examples/` and `tests/` are planned:
 
 - `SPEC.md` and `docs/contracts/`: the normative specification, with clause IDs.
 - `conformance/`: the JSON vectors and their runner.
