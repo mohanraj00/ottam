@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "code": ["core/*", "host/*", "conformance/*", "examples/*", "tests/*", "tools/*", "Makefile", ".github/workflows/ci.yml"],
+  "security_sources": ["core/*", "host/*", "tools/*.py", "conformance/*.py"],
+  "not_security": ["tests/*", "*_test.go"],
+  "boundaries": ["tools/*"],
+  "level1": ["tools/claude_review.py", "tools/check_project.py"],
+  "generated": []
+}
