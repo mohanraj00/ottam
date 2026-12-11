@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call and the action check. A later section adds the pass record and the replay.
+This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record and the replay.
 
 ## 1. Conventions
 
@@ -26,6 +26,8 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `K` | Tasks |
 | `R` | Router call |
 | `U` | Action and suggested step |
+| `L` | Pass record |
+| `Y` | Replay |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -447,7 +449,7 @@ Later sections add members to this table.
 
 **P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
-**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, `codes`, the codes of X-7 of the pass that are not in `admission`, in their order, for an event of the kind `submission`, `admission` (A-14), for an event of the kind `action`, `action` (U-8), for an event of the kind `suggestion`, `suggestion` (U-8), and for a pass of a `rank` result that vazhi refused, `vazhi_reason`, the reason code of vazhi (R-6). A later section gives the other members.
+**P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
 Example: the first event of a user. The state before the pass:
 
@@ -610,7 +612,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 ### Router call
 
-**R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The vazhi specification with the rule version `1` defines each one.
+**R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The replay also uses `replay` (Y-5). The vazhi specification with the rule version `1` defines each one.
 
 **R-2.** A pass that admits a new revision of one fact or more (A-12) MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
 
@@ -703,3 +705,94 @@ The list after the list limit has the same two entries. The member selects `rene
 Example: in a second case, the member asks for `collect-book`. The vazhi `act` operation refuses the step with `step-not-possible`, because `book-reserved` is not met. The action is refused with the code `vazhi-refused`, and no task starts.
 
 Example: with the list limit 1, the list after the limit has only `renew-loan`, and the policy is `best`. A suggestion of `reserve-book` is refused with `not-in-list`, and the turn has no step.
+
+## 13. Pass record
+
+**L-1.** Each pass has one record. The record of a submission is its receipt (A-14). A pass record MUST be a JSON object with the marker `ottam`, the string `record/1`, and the members of this table. It MUST NOT have another member.
+
+| Member | Value | Present |
+|---|---|---|
+| `event` | The event of the pass, with its full envelope | Always |
+| `declaration` | An object with exactly two members: `version` and `digest`, of the declaration of the pass | Always |
+| `reads` | The inputs that the pass read: an array with one object for each fact of the state before the pass, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
+| `router` | The `effect` of the member `router` of the state before the pass | Only when that state has the member `router` |
+| `calls` | One object for each call of the application, in the order of the calls (P-8), with exactly three members: `call`, the name of the call (`decide`, `authorize` or the task ID of a script), `input`, and `output` or `output_bytes` (P-8) | Always |
+| `admission` | The entries of A-14 | Only for an event of the kind `submission` |
+| `action` | The result of the action check (U-8) | Only for an event of the kind `action` |
+| `suggestion` | The result of the suggestion check (U-8) | Only for an event of the kind `suggestion` |
+| `result` | The ID of the effect whose recorded result the pass read | Only for an event of the kind `result` |
+| `ranked` | An object with exactly two members: `list`, the list of the vazhi result, and `limited`, the list after the list limit (R-7) | Only for a pass of a `rank` result that vazhi accepted |
+| `vazhi_reason` | The reason code of a vazhi refusal of a `rank` request | Only for a pass of a `rank` result that vazhi refused |
+| `effects` | The IDs of the effect records that the pass made, in their order | Always |
+| `facts` | The facts after the pass: an array with one object for each fact, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
+| `needs` | The outcomes of the needs with the status `met` after the pass, in byte order (S-1) | Always |
+| `codes` | The codes of X-7 of the pass that are not in `admission`, `action` or `suggestion`, in their order. Examples are `declaration-changed`, `unknown-timer` and `invalid-script-output`. | Always. The array can be empty. |
+
+**L-2.** The record of a result event names the recorded result by the ID of its effect. The store keeps the result in the result event (F-6), so the record does not have a second copy of it.
+
+**L-3.** The record has no value of a fact. The record names each fact by its field and its revision. The value is in the event that gave it. A keyed digest over a value of a user is for a later form.
+
+## 14. Replay
+
+**Y-1.** A replay checks the passes of one user from the store. A test tool or an owner of an application starts it. A replay MUST read only the store and the files of the declarations, the graphs and the tables. It MUST NOT call a model, a function, a server or the application. It MUST NOT send a notification again and MUST NOT do an effect again.
+
+**Y-2.** The operation `replay` takes these inputs:
+
+- the files of each declaration, graph and table that a pass record names, as a set of byte inputs;
+- the events of the store that have a committed pass, in the order of their `sequence`, from the sequence `1`;
+- the pass record of each event.
+
+The result events in this list are the recorded results of the effects.
+
+**Y-3.** The replay MUST start from the state of P-6 with the sequence `0` and no other entry. For each event, in the order of the sequence, it MUST run the operation `pass` again with the declaration, the graph and the table that the record names. For each call of the application, it MUST use the `output` or the `output_bytes` of the entry with the same position in `calls` of the record, in place of a new call (P-8). If the new pass makes a call after the last entry of `calls`, the replay stops that pass. The state after a pass is the state before the next pass.
+
+**Y-4.** For each pass, the replay MUST compare these parts of the new record with the stored record, in this order:
+
+| Order | Part | Equal when |
+|---|---|---|
+| 1 | `pass` | The operation `pass` does not refuse, and the replay did not stop the pass (Y-3). |
+| 2 | `calls` | The new pass makes the same number of calls, and each call has the same name and the same input as the entry of the stored record. |
+| 3 | `facts` | The two arrays `facts` are equal. |
+| 4 | `needs` | The two arrays `needs` are equal. |
+| 5 | `ranked-list` | The two members `list` of `ranked` are equal, or each record has no member `ranked`. |
+| 6 | `limited-list` | The two members `limited` of `ranked` are equal, or each record has no member `ranked`. |
+
+Two values are equal when they are equal as JSON values. The first part that is not equal gives the result `different`.
+
+**Y-5.** For a pass of a `rank` result that vazhi accepted, the replay MUST also call the vazhi `replay` operation with the graph bytes, the table bytes and the pending receipt of the recorded result. If vazhi refuses, the part `ranked-list` is not equal. The vazhi core is a part of the core (constitution, principle 14), so this call is not a call outside the core.
+
+**Y-6.** A replay of one pass has exactly one of four results. The first row that applies gives the result.
+
+| Order | Result | The result applies when |
+|---|---|---|
+| 1 | `erased` | A withdrawal removed a value that the pass used. |
+| 2 | `inputs-unavailable` | The replay cannot read a pinned input of the pass from the store or from the files: a declaration, a graph or a table with the digest of the record, an event, or a recorded result. |
+| 3 | `different` | A part of Y-4 is not equal. |
+| 4 | `equal` | Each part of Y-4 is equal. |
+
+The withdrawal of a fact is for a later form. Thus no replay of the first form gives `erased`. This specification defines the result now, so that its place in the order does not change.
+
+**Y-7.** The result of `replay` MUST be `ok` with these members and no other: `status` and `passes`, an array with one object for each event, in the order of the sequence. Each object MUST have the members `sequence` and `result`. An object with the result `different` also has `part`, the name of the first part that is not equal (Y-4).
+
+**Y-8.** After a pass with the result `different` and a part other than `pass`, the replay continues with the state that its own pass calculated. After a pass with the result `different` and the part `pass`, the replay has no state, so each later pass has the result `inputs-unavailable`. After a pass with the result `inputs-unavailable`, the replay cannot calculate the state, so each later pass also has the result `inputs-unavailable`.
+
+**Y-9.** A replay of a pass with a model call is for a later form.
+
+Example: the library desk example has four passes:
+
+1. a submission with a card number and a branch, which makes the effect `e1-1` of the kind `rank`;
+2. the result of `e1-1`, with the list of section 12;
+3. an action for `renew-loan`, which vazhi accepts;
+4. an action for `collect-book`, which vazhi refuses with `step-not-possible`.
+
+A replay of each pass gives `equal`. A test then changes the score of `renew-loan` in the recorded result of `e1-1`, in a copy of the store. The new record of pass 2 has a different `list`, so the replay of that pass gives `different` with the part `ranked-list`. The replay of the other passes gives `equal`.
+
+```json
+{"status": "ok", "passes": [
+  {"sequence": "1", "result": "equal"},
+  {"sequence": "2", "result": "different", "part": "ranked-list"},
+  {"sequence": "3", "result": "equal"},
+  {"sequence": "4", "result": "equal"}]}
+```
+
+Example: the files do not have the table with the digest of the declaration of pass 2. The replay of pass 2 gives `inputs-unavailable`.
