@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers and the notifications. Later sections add the admission gate, the router call and the replay.
+This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications and the admission gate. Later sections add the router call and the replay.
 
 ## 1. Conventions
 
@@ -21,6 +21,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `P` | Queue and pass |
 | `F` | Effects |
 | `T` | Timers and notifications |
+| `A` | Admission gate |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -90,6 +91,13 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-result` | The result of an effect does not have the shape of its kind. | F-7, T-5 |
 | `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
+| `unknown-field` | A proposal names a field that no fact type of the declaration has. | A-5, A-9 |
+| `wrong-type` | A value does not have the form of the type of its field. | A-5 |
+| `out-of-range` | A value is not in the range of its field. | A-5, A-6 |
+| `source-not-permitted` | The source of a proposal is not in `sources` of its field. | A-5 |
+| `refused-by-application` | The decision of the application is `refuse`. | A-5, A-8, A-9 |
+| `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8. | A-8, A-9 |
+| `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
 
 ## 3. Names, values and JSON
 
@@ -364,7 +372,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
-The meaning of the members of a submission, an action and a suggestion is for the sections of the admission gate and of the router call.
+Section 11 gives the meaning of the members of a submission. The meaning of the members of an action and of a suggestion is for the section of the router call.
 
 Example: a member of the library desk sends a form. The application sends this event. The host adds the time `2026-12-11T09:00:00Z` and the sequence `1`, and the status of the event is `queued`.
 
@@ -403,7 +411,7 @@ The operation MUST NOT read a clock, a random source, the environment, a file or
 
 A refusal of `pass` is a fault of the host or of the store, not a result of the event. The host MUST stop the loop of that user and report the refusal.
 
-**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs.
+**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs, except where the table gives a different order.
 
 | Member | Value | Clauses |
 |---|---|---|
@@ -411,6 +419,8 @@ A refusal of `pass` is a fault of the host or of the store, not a result of the 
 | `timers` | The timers that are set | T-1 |
 | `notifications` | The notifications that a task asked for | T-4 |
 | `effects` | The effect records | F-2 |
+| `facts` | The current fact of each field that has one, in the byte order of the paths | A-11 |
+| `proposals` | The open proposals, in the byte order of their event IDs, then of their proposal IDs | A-13 |
 
 Later sections add members to this table.
 
@@ -422,12 +432,12 @@ Later sections add members to this table.
 
 **P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task of the effect record (T-5).
 
-**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, and `codes`, the codes of X-7 of the pass in their order. A later section gives the other members.
+**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, `codes`, the codes of X-7 of the pass that are not in `admission`, in their order, and, for an event of the kind `submission`, `admission` (A-14). A later section gives the other members.
 
 Example: the first event of a user. The state before the pass:
 
 ```json
-{"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": []}
+{"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": []}
 ```
 
 The event has the sequence `1`. The `sequence` of the state after the pass is `1`. An event with the sequence `2` for this state is refused with `out-of-order`.
@@ -490,3 +500,63 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 **T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
 
 Example: the task `renew` reads the event of the timer `return-reminder`. Its script asks for the notification `n1` with the body `{"text": "Your loan ends in 3 days."}`. The pass writes `n1` and the effect `e5-1` of the kind `deliver`. The result `{"delivery": "delivered"}` returns as the event `result-e5-1`. The pass of that event gives it to `renew`, and the script sets the timer `return-reminder` again, with a new `due`.
+
+## 11. Admission gate
+
+**A-1.** A proposal is an offer of a value for one field of a user. Only the admission gate makes a fact from a proposal (constitution, principle 2). The application decides the admission. Ottam does not decide it, and a model never admits a fact.
+
+**A-2.** A proposal is an entry of `proposals` of a submission (E-6). `field` names the field, `value` is the offered value, and `source` names its source. The source of the first form is `user`, for a value that the user supplies, or `model`, for a value that a model proposes. A document and an import are sources of a later form.
+
+**A-3.** A confirmation is an entry of `confirms` of a submission (E-6). `event` is the ID of an earlier event, and `proposal` is the ID of a proposal of that event. In one submission, two proposals MUST NOT have the same `id` or the same `field`, and two confirmations MUST NOT be equal. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8).
+
+**A-4.** The gate MUST check each proposal of a submission separately, in the order of the array `proposals`. Then it MUST check each confirmation, in the order of the array `confirms`. A refusal of one proposal does not change the result of another proposal of the same submission.
+
+**A-5.** For each proposal, the gate MUST do these checks in this order. The first check that fails gives the result `refused` and its code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | A fact type of the declaration has the field. | `unknown-field` |
+| 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. Each string has the form of the types `text` and `choice`. | `wrong-type` |
+| 3 | The value is in the range of the field (A-6). | `out-of-range` |
+| 4 | The source is in `sources` of the field. | `source-not-permitted` |
+| 5 | Only for the source `user`: the decision of the application (A-8) is `admit`. | `refused-by-application` |
+
+**A-6.** A text value is in the range when its length (D-4) is from `min_length` to `max_length`. A decimal value is in the range when its value is from `min` to `max`. A choice value is in the range when it is equal, byte for byte, to one string of `values`. The two limits are a part of each range.
+
+**A-7.** A proposal with the source `model` that passes the checks 1 to 4 MUST get the result `proposed`. The gate does not ask the application, and no fact changes. The proposal stays open in the state until the user confirms it (A-9). Information about a user is admitted only when the user supplies it.
+
+**A-8.** The decision of the application is the call `decide`. Its input is an object with these members: `field`, `value` and `source`, from the proposal, `event`, the ID of the event, and `facts`, the facts of the fact type of the field (A-11) at the time of the call. These facts include the results of the earlier proposals and confirmations of the same submission (A-4). Its output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `code`, an ID that the application selects. If the output has a different shape, the proposal gets the result `refused` with the code `invalid-decision-output`. The gate MUST NOT change a value to make it valid.
+
+**A-9.** A confirmation is the answer of the user to an open proposal of a model. For each confirmation, the gate MUST do these checks in this order:
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The state before the pass has an open proposal with the event ID and the proposal ID of the confirmation. Thus a confirmation cannot name a proposal of its own event. | `unknown-proposal` |
+| 2 | The checks 1 to 4 of A-5 pass for that proposal, with the current declaration. | The codes of A-5 |
+| 3 | The decision of the application (A-8) for that proposal is `admit`. The input has the source `model` and the ID of the event of the confirmation. | `refused-by-application`, `invalid-decision-output` |
+
+The proposal closes when check 1 passes, also when a later check fails. If each check passes, the value is admitted with the source `model` and the member `confirmed`, the ID of the event of the confirmation.
+
+**A-10.** Each result is closed: `admitted`, `proposed` or `refused`. A refused proposal and a refused confirmation change no fact. The earlier revision of the field stays as it is.
+
+**A-11.** An admitted fact is the current value of one field. It MUST be an object with these members: `field`, the field path, `value`, `revision`, a count, `source`, `user` or `model`, and `event`, the ID of the event that gave the value. For a fact from a confirmation, `event` is the event of the proposal, and the fact also has the member `confirmed`, the ID of the event of the confirmation (A-9). The state has the current fact of each field that has one, in the member `facts`, in the byte order of the paths.
+
+**A-12.** The first admitted value of a field has the revision `1`. Two values are equal when their bytes are equal. An admitted value that is not equal to the current value of the field is a new revision: the revision of the current value plus 1. An admitted value that is equal to the current value makes no new revision and does not change the fact, and the result has the current revision.
+
+**A-13.** The state has the open proposals in the member `proposals`, in the byte order of their event IDs, then of their proposal IDs. An open proposal MUST be an object with these members: `event`, `id`, `field`, `value` and `source`.
+
+**A-14.** One submission has one receipt, also when it gives several facts (constitution, principle 7). The receipt is the pass record of the event (P-11). It has the member `admission`, an array with one entry for each proposal and each confirmation, in the order of A-4. An entry MUST have these members: `event` and `proposal`, the IDs of the proposal, and `result`. It also has `field`, except for the code `unknown-proposal`. An entry with the result `admitted` also has `revision`. An entry with the result `refused` also has `code`. With the code `refused-by-application`, the entry also has `application_code`, the code of the application.
+
+**A-15.** The pass of a submission MUST do the admission first. Then it gives the event to the listeners of its type (P-10).
+
+**A-16.** These parts are for a later form: the withdrawal of a fact and the erase of its values, the link between a fact and a component of the UI, the admission of facts from a document, and the screen of chat text for identifiers.
+
+Example: the library desk declaration of section 4. A member selects the branch `North`. The proposal `{"id": "p1", "field": "member.branch", "value": "North", "source": "user"}` passes the checks 1 to 4. The application decides `admit`. The fact `member.branch` gets the value `North` with the revision `1`. The receipt has the entry:
+
+```json
+{"event": "form-1", "proposal": "p1", "field": "member.branch", "result": "admitted", "revision": "1"}
+```
+
+Example: the application reads a chat message with a model, and the model proposes the branch `South`. The application sends it in a submission as `{"id": "p1", "field": "member.branch", "value": "South", "source": "model"}`, in the event `chat-3`. The result is `proposed`, and no fact changes. The member later confirms it with `{"event": "chat-3", "proposal": "p1"}`. The application decides `admit`, and `member.branch` gets the value `South` with the revision `2`.
+
+Example: a submission has the branch `Moon` and the card number `LIB0042`, each with the source `user`. The branch gets the result `refused` with the code `out-of-range`, and the revision of `member.branch` does not change. The card number is admitted, because each proposal has its own result (A-4).
