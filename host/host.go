@@ -60,6 +60,15 @@ type Host struct {
 	mu      sync.Mutex
 	c       Config
 	stopped error
+	// results has each result event that the store did not take (F-6). The next Step puts it in the
+	// queue before it does a different effect or a pass.
+	results []kept
+}
+
+// kept is a result event that is not in the queue.
+type kept struct {
+	id   string
+	data []byte
 }
 
 // application gives the calls of the configuration to the core.
@@ -197,6 +206,14 @@ func number(id string) int {
 // effects does each pending effect of the state, in the order of the pass that made them (F-5). For
 // each effect, the host writes sent, does the call and puts the result event in the queue (F-4, F-6).
 func (h *Host) effects(state []byte) error {
+	// The effect of a kept result is sent, so no later call does it again. The queue takes one result
+	// for each effect (E-5), so a second copy changes nothing.
+	for len(h.results) > 0 {
+		if _, _, err := h.enqueue(h.results[0].id, "host", "effect-result", h.results[0].data); err != nil {
+			return err
+		}
+		h.results = h.results[1:]
+	}
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(state, &members); err != nil {
 		return err
@@ -261,6 +278,7 @@ func (h *Host) effects(state []byte) error {
 			return err
 		}
 		if _, _, err := h.enqueue("result-"+effect.id, "host", "effect-result", data); err != nil {
+			h.results = append(h.results, kept{id: "result-" + effect.id, data: data})
 			return err
 		}
 	}
