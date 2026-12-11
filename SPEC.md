@@ -751,9 +751,9 @@ The result events in this list are the recorded results of the effects. Each eve
 
 | Order | Part | Equal when |
 |---|---|---|
-| 1 | `calls` | The replay did not stop the pass (Y-3). |
+| 1 | `call-stopped` | The replay did not stop the pass (Y-3). |
 | 2 | `pass` | The operation `pass` does not refuse. |
-| 3 | `calls` | The new pass makes the same number of calls as the stored record. |
+| 3 | `call-count` | The new pass makes the same number of calls as the stored record. |
 | 4 | `facts` | The two arrays `facts` are equal. |
 | 5 | `needs` | The two arrays `needs` are equal. |
 | 6 | `ranked-list` | The two members `list` of `ranked` are equal, and the vazhi `replay` operation of Y-5 accepts. Or each record has no member `ranked`. |
