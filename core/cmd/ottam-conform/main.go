@@ -1,0 +1,137 @@
+// Command ottam-conform runs one operation of the core for the conformance runner.
+//
+// It reads one JSON object from the standard input: the member operation, and one member for each
+// input of the operation, as a base64 string of the exact bytes. An input of replay is an array of
+// these strings. It writes the result of the operation as one JSON object to the standard output.
+// conformance/README.md gives this form.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/mohanraj00/ottam/core"
+)
+
+// maxCall is the limit of the bytes of a call. The largest vector is in this limit.
+const maxCall = 64 << 20
+
+func main() {
+	// A fault of the call is not a refusal of the core (X-5), so it gets no result and an exit code that is not 0.
+	if err := run(os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "ottam-conform:", err)
+		os.Exit(2)
+	}
+}
+
+type call struct {
+	Operation                                                           string
+	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
+	Files, Events, Records                                              *[][]byte
+}
+
+func run(in io.Reader, out io.Writer) error {
+	data, err := io.ReadAll(io.LimitReader(in, maxCall+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > maxCall {
+		return fmt.Errorf("the call has more than %d bytes", maxCall)
+	}
+	// encoding/json reads a base64 string into a byte slice. A nil pointer is a member that is not there.
+	var c call
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&c); err != nil {
+		return fmt.Errorf("the call is not valid: %w", err)
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("the call has more than one JSON value")
+	}
+	result, err := operate(c)
+	if err != nil {
+		return err
+	}
+	_, err = out.Write(append(result.JSON(), '\n'))
+	return err
+}
+
+// operate does the operation of the call. The call must have exactly the inputs of its operation.
+func operate(c call) (core.Result, error) {
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls}
+	lists := []*[][]byte{c.Files, c.Events, c.Records}
+	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
+	exact := func(wanted ...*[]byte) bool {
+		for _, input := range single {
+			want := false
+			for _, w := range wanted {
+				want = want || (w != nil && w == input)
+			}
+			if (input != nil) != want {
+				return false
+			}
+		}
+		for _, w := range wanted {
+			if w == nil {
+				return false
+			}
+		}
+		return c.Files == nil && c.Events == nil && c.Records == nil
+	}
+	fault := fmt.Errorf("the call does not have the inputs of the operation %q", c.Operation)
+	switch c.Operation {
+	case "check":
+		if !exact(c.Declaration, c.Graph, c.Table) {
+			return core.Result{}, fault
+		}
+		return core.Check(*c.Declaration, *c.Graph, *c.Table), nil
+	case "start":
+		// A start with no member activation is a start with no activation record (H-2).
+		wanted := []*[]byte{c.Declaration, c.Graph, c.Table, c.Scripts}
+		var activation []byte
+		if c.Activation != nil {
+			wanted = append(wanted, c.Activation)
+			activation = append([]byte{}, *c.Activation...)
+		}
+		if !exact(wanted...) {
+			return core.Result{}, fault
+		}
+		// scripts is a JSON text: the array of the names of H-5.
+		var scripts []string
+		decoder := json.NewDecoder(bytes.NewReader(*c.Scripts))
+		if err := decoder.Decode(&scripts); err != nil || scripts == nil {
+			return core.Result{}, errors.New("the input scripts is not an array of strings")
+		}
+		if _, err := decoder.Token(); err != io.EOF {
+			return core.Result{}, errors.New("the input scripts has more than one JSON value")
+		}
+		return core.Start(activation, *c.Declaration, *c.Graph, *c.Table, scripts), nil
+	case "intake":
+		if !exact(c.Declaration, c.Graph, c.Table, c.Event) {
+			return core.Result{}, fault
+		}
+		return core.Intake(*c.Declaration, *c.Graph, *c.Table, *c.Event), nil
+	case "pass":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event, c.Calls) {
+			return core.Result{}, fault
+		}
+		return core.PassJSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls), nil
+	case "replay":
+		for _, input := range single {
+			if input != nil {
+				return core.Result{}, fault
+			}
+		}
+		for _, input := range lists {
+			if input == nil {
+				return core.Result{}, fault
+			}
+		}
+		return core.Replay(*c.Files, *c.Events, *c.Records), nil
+	}
+	return core.Result{}, fmt.Errorf("the operation %q is not an operation of the core", c.Operation)
+}

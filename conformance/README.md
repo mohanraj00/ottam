@@ -105,7 +105,7 @@ The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the 
 | 1 | One vector or more failed. |
 | 2 | The set or the command line has a fault. No result is valid. |
 
-`make check` runs the tests of the runner, the check of the set with `--complete` and the runner against the null implementation. The null implementation must fail each vector. No core exists yet. Issue #11 adds the core, and `make check` will then run the runner against it.
+`make check` runs the tests of the runner, the check of the set with `--complete` and the runner against the null implementation. The null implementation must fail each vector. Then `make check` runs the runner against the command `ottam-conform` of the core, in `core/cmd/`. The core must pass each vector.
 
 ## Check of the set
 
