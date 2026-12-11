@@ -10,14 +10,15 @@
 - the check of a declaration and its reason codes (#5);
 - the activation record and the start of the host (#5);
 - the event, the queue, the pass, the effect record, the timers and the notifications (#6);
-- the admission gate: the proposal, the checks, the decision of the application, the revision and the receipt (#7).
+- the admission gate: the proposal, the checks, the decision of the application, the revision and the receipt (#7);
+- the needs, the task instances, the router call, the action check and the suggested step (#8).
 
 ## Next
 
-Issue #8: the needs, the tasks, the router call and the action check.
+Issue #9: the pass record and the replay.
 
 ## Not yet done
 
-- The specification of the router call and the replay (#8 and #9).
+- The specification of the pass record and the replay (#9).
 - The conformance vectors and their runner (#10).
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.

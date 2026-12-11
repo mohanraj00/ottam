@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications and the admission gate. Later sections add the router call and the replay.
+This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call and the action check. A later section adds the pass record and the replay.
 
 ## 1. Conventions
 
@@ -22,6 +22,10 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `F` | Effects |
 | `T` | Timers and notifications |
 | `A` | Admission gate |
+| `S` | Needs |
+| `K` | Tasks |
+| `R` | Router call |
+| `U` | Action and suggested step |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -74,6 +78,7 @@ In this specification, these terms have one meaning:
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
 | `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6). | | E-3, P-5 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
+| `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
@@ -98,6 +103,14 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `refused-by-application` | The decision of the application is `refuse`. | A-5, A-8, A-9 |
 | `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8. | A-8, A-9 |
 | `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
+| `task-not-active` | The result of a `deliver` effect is for a task instance that is not `active`. | K-6 |
+| `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state. | R-5 |
+| `actor-refused` | The decision of the application on an action is `deny`. | U-2, U-3 |
+| `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
+| `vazhi-refused` | The vazhi `act` or `suggest` operation refuses. | U-2, U-6 |
+| `task-active` | The task of the step of an action has an `active` instance. | U-2 |
+| `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state. | U-6 |
+| `not-in-list` | A suggested step is not in the list after the list limit. | U-6 |
 
 ## 3. Names, values and JSON
 
@@ -372,7 +385,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
-Section 11 gives the meaning of the members of a submission. The meaning of the members of an action and of a suggestion is for the section of the router call.
+Section 11 gives the meaning of the members of a submission. Section 12 gives the meaning of the members of an action and of a suggestion.
 
 Example: a member of the library desk sends a form. The application sends this event. The host adds the time `2026-12-11T09:00:00Z` and the sequence `1`, and the status of the event is `queued`.
 
@@ -411,7 +424,7 @@ The operation MUST NOT read a clock, a random source, the environment, a file or
 
 A refusal of `pass` is a fault of the host or of the store, not a result of the event. The host MUST stop the loop of that user and report the refusal.
 
-**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs, except where the table gives a different order.
+**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table, except where the table says that a member is not always present. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs, except where the table gives a different order.
 
 | Member | Value | Clauses |
 |---|---|---|
@@ -421,6 +434,8 @@ A refusal of `pass` is a fault of the host or of the store, not a result of the 
 | `effects` | The effect records | F-2 |
 | `facts` | The current fact of each field that has one, in the byte order of the paths | A-11 |
 | `proposals` | The open proposals, in the byte order of their event IDs, then of their proposal IDs | A-13 |
+| `tasks` | The task instances | K-1 |
+| `router` | The last vazhi state, receipt and list. Only after the first `rank` result that vazhi accepted. | R-6, R-8 |
 
 Later sections add members to this table.
 
@@ -430,14 +445,14 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task of the effect record (T-5).
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
-**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, `codes`, the codes of X-7 of the pass that are not in `admission`, in their order, and, for an event of the kind `submission`, `admission` (A-14). A later section gives the other members.
+**P-11.** Each pass has one pass record. In this version of the specification, a pass record is an object with these members: `ottam`, the marker `record/1`, `event`, the event with its full envelope, `declaration`, an object with the members `version` and `digest` of the declaration of the pass, `calls`, an array with one object for each call of the application, with the members `call`, `input`, and `output` or `output_bytes` (P-8), `effects`, the IDs of the effects that the pass made, `codes`, the codes of X-7 of the pass that are not in `admission`, in their order, for an event of the kind `submission`, `admission` (A-14), for an event of the kind `action`, `action` (U-8), for an event of the kind `suggestion`, `suggestion` (U-8), and for a pass of a `rank` result that vazhi refused, `vazhi_reason`, the reason code of vazhi (R-6). A later section gives the other members.
 
 Example: the first event of a user. The state before the pass:
 
 ```json
-{"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": []}
+{"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}
 ```
 
 The event has the sequence `1`. The `sequence` of the state after the pass is `1`. An event with the sequence `2` for this state is refused with `out-of-order`.
@@ -448,12 +463,12 @@ The event has the sequence `1`. The `sequence` of the state after the pass is `1
 
 | Kind | Call | Clauses |
 |---|---|---|
-| `rank` | A call of the vazhi `rank` operation | The section of the router call |
+| `rank` | A call of the vazhi `rank` operation | R-2 to R-6 |
 | `deliver` | The delivery of a notification | T-4 |
 
 A model call, a function call and a server check are kinds of a later form.
 
-**F-2.** The pass MUST write one effect record for each effect. An effect record MUST be an object with these members: `id`, `kind`, `request`, the full request of the call, an object, `declaration`, the digest of the declaration of the pass, `state`, the state of the effect, and `event`, the ID of the event of the pass. A record of the kind `deliver` also has the member `task`, the ID of the task that asked for the notification. A record with the state `failed` also has the member `reason`, a code of X-7.
+**F-2.** The pass MUST write one effect record for each effect. An effect record MUST be an object with these members: `id`, `kind`, `request`, the full request of the call, an object, `declaration`, the digest of the declaration of the pass, `state`, the state of the effect, and `event`, the ID of the event of the pass. A record of the kind `deliver` also has the member `task`, the ID of the task instance (K-1) that asked for the notification. A record with the state `failed` also has the member `reason`, a code of X-7.
 
 **F-3.** The ID of an effect MUST be `e`, the sequence of the event of the pass, `-` and the number of the effect in the pass, from 1. Example: the second effect of the pass of the event with the sequence 7 has the ID `e7-2`. Thus the ID is stable, and a repeat of the pass gives the same IDs.
 
@@ -477,7 +492,7 @@ A model call, a function call and a server check are kinds of a later form.
 | 1 | The state has an effect record with the ID in `effect`. | `unknown-effect` |
 | 2 | The effect is `sent`. | `effect-not-sent` |
 | 3 | The `declaration` of the effect record is the digest of the declaration of the pass. | `declaration-changed` |
-| 4 | `result` has the shape of the result of its kind (T-5). | `invalid-result` |
+| 4 | `result` has the shape of the result of its kind (T-5, R-4). | `invalid-result` |
 
 If each check passes, the effect becomes `done`, and the pass applies the result by the rule of its kind. For the kind `deliver`, the pass gives the event to the task of the effect record (T-5).
 
@@ -491,11 +506,11 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 
 **T-3.** When the time of the host is equal to `due` or later, the host MUST put an event of the timer in the queue: its type is the `type` of the timer, its source is `host`, and `data` has the members `timer`, the ID of the timer, and `set`, the `set` of the timer. The pass of that event MUST check that the state has a timer with that ID and that `set`. If the check passes, the pass removes the timer from the state and gives the event to the listeners of its type. If the check fails, the pass discards the event with the code `unknown-timer`, and the state of the timers does not change. Thus the event of a cancelled timer, or of a timer that a later pass replaced, has no effect.
 
-**T-4.** A notification is data in the state. A task asks for a notification with the output of its script call. A notification MUST be an object with exactly three members: `id`, an ID, `task`, the ID of the task that asked for it, and `body`, an object of strings for the delivery. The pass writes the notification and an effect of the kind `deliver`, whose request has the members `notification`, the ID, and `body`. The pass of the result of that effect removes the notification from the state.
+**T-4.** A notification is data in the state. A task asks for a notification with the output of its script call. A notification MUST be an object with exactly three members: `id`, an ID, `task`, the ID of the task instance that asked for it, and `body`, an object of strings for the delivery. The pass writes the notification and an effect of the kind `deliver`, whose request has the members `notification`, the ID, and `body`. The pass of the result of that effect removes the notification from the state.
 
 **T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
 
-**T-6.** The script call gives an event to a task. Its input is an object with the members `task`, the ID of the task, and `event`, the event. Its output MUST be an object with exactly three members, each an array that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
+**T-6.** The script call gives an event to a task instance (K-4). Its input is an object with exactly four members: `task`, the ID of the task, `instance`, the task instance (K-1), `facts`, the facts of the state (A-11), and `event`, the event. Its output MUST be an object with exactly four members. `status` is `active`, `completed` or `terminated` (K-3). The other three are arrays that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
 
 **T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
 
@@ -560,3 +575,131 @@ Example: the library desk declaration of section 4. A member selects the branch 
 Example: the application reads a chat message with a model, and the model proposes the branch `South`. The application sends it in a submission as `{"id": "p1", "field": "member.branch", "value": "South", "source": "model"}`, in the event `chat-3`. The result is `proposed`, and no fact changes. The member later confirms it with `{"event": "chat-3", "proposal": "p1"}`. The application decides `admit`, and `member.branch` gets the value `South` with the revision `2`.
 
 Example: a submission has the branch `Moon` and the card number `LIB0042`, each with the source `user`. The branch gets the result `refused` with the code `out-of-range`, and the revision of `member.branch` does not change. The card number is admitted, because each proposal has its own result (A-4).
+
+## 12. Needs, tasks, the router call and the action check
+
+### Needs
+
+**S-1.** The status of a need is `met` or `not-met`. A need is the outcome of a need rule (D-6). A need is `met` when the state has an admitted fact for each field of its rule. In each other case, it is `not-met`. A need has no partial status. A task holds partial progress.
+
+**S-2.** The core MUST calculate the status of each need from the facts of the state, in each pass that reads it. It MUST NOT keep a status from an earlier pass.
+
+**S-3.** The vazhi state of a user is the object of vazhi S-1. Its member `met` MUST be the outcomes of the needs with the status `met`, in byte order. Its member `ruled_out` MUST be an empty array in the first form. Only admitted facts change the vazhi state.
+
+### Tasks
+
+**K-1.** A task does one step of the graph (D-7). A run of a task for one user is a task instance. The state has the task instances in the member `tasks`, in the byte order of their IDs. A task instance MUST be an object with exactly four members: `id`, `task`, the ID of the task, `status`, and `event`, the ID of the event that started it.
+
+**K-2.** The ID of a task instance MUST be `t`, the sequence of the event of the pass that started it, `-` and the number of the instance in the pass, from 1.
+
+**K-3.** A task instance has three states. Many task instances of a user can be `active` at the same time, but one task has one `active` instance maximum.
+
+| From | To | When |
+|---|---|---|
+| (none) | `active` | An accepted action for the step of the task (U-2), or an event of a type that names the task as a listener when the task has no `active` instance (K-5) |
+| `active` | `completed` | The script call of the instance gives the status `completed`. |
+| `active` | `terminated` | The script call of the instance gives the status `terminated`. |
+
+`completed` and `terminated` are final. A later start of the same task makes a new instance.
+
+**K-4.** The first form has the script task. The application registers an implementation for each task of the declaration, with the ID of the task as its name. The implementation is the script call of T-6. The member `status` of its output gives the next state of the task instance (K-3). If the output is not valid (T-6), the status of the instance does not change.
+
+**K-5.** When a pass gives an event to a listener (P-10), it uses the `active` instance of that task. If the task has no `active` instance, the pass starts one, and then it makes the call. Thus an event can start other tasks.
+
+**K-6.** A pass gives the result of a `deliver` effect to the task instance of the effect record. If that instance is not `active`, the pass makes no call, and the pass record has the code `task-not-active`.
+
+### Router call
+
+**R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The vazhi specification with the rule version `1` defines each one.
+
+**R-2.** A pass that admits a new revision of one fact or more (A-12) MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
+
+**R-3.** `policy` MUST be `listed` when the list limit is 2 or 3, and `best` when the list limit is 1. Thus vazhi accepts a suggestion of each step that ottam keeps (U-4).
+
+**R-4.** The host does the `rank` effect as a local call of the vazhi core, with the graph bytes and the table bytes of the two digests. The result of vazhi is `result` of the result event, with no change. For check 4 of F-7, the result of a `rank` effect MUST be an object whose member `status` is `ok` or `refused`. A result with the status `ok` MUST have the members `list` and `receipt` (vazhi R-11). A result with the status `refused` MUST have the member `reason` (vazhi X-3).
+
+**R-5.** The pass of the result of a `rank` effect MUST also do this check, after the checks of F-7: no effect of the kind `rank` in the state has a larger sequence of its event (F-3). The order of the sequences is the order of their values, not the byte order of the IDs. If the check fails, the result is discarded with the code `superseded`, and the effect becomes `failed`. Thus the result of an older call does not replace a newer one.
+
+**R-6.** If vazhi accepted the request, the pass MUST write the member `router` of the state, an object with exactly four members: `effect`, the ID of the effect, `state`, the vazhi state of the request, `receipt`, the pending receipt of the vazhi result, and `list`, the list after the list limit (R-7). The new values replace the earlier ones in the same transaction. If vazhi refused the request, the pass does not change the member `router`, and the pass record keeps the vazhi reason code in `vazhi_reason` (P-11).
+
+**R-7.** The list after the list limit is the first entries of the `list` of the vazhi result, up to the list limit of the declaration. Ottam MUST NOT change the order of the list, and MUST NOT add, remove or change an entry in another way.
+
+**R-8.** Before the first `rank` result that vazhi accepts, the state has no member `router`.
+
+### Action for a step
+
+**U-1.** `data` of an event of the kind `action` MUST have exactly three members, each an ID: `step`, the step of the action, `actor`, the person who does the action, and `tenant`, the tenant of the user.
+
+**U-2.** An action has an effect only after these checks, in this order. If a check fails, the action has no effect, and the pass record has the refusal and its code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The decision of the application on the actor and the tenant (U-3) is `allow`. | `actor-refused` |
+| 2 | The vazhi `act` operation accepts the step, with the graph bytes, the table bytes and a request with the vazhi state of S-3 and the step. | `vazhi-refused` |
+| 3 | The task of the step has no `active` instance. | `task-active` |
+
+If each check passes, the action is accepted. The pass starts an instance of the task of the step (K-3) and gives the event to it. Then it gives the event to the listeners of the type of the event (P-10), except to that task, which has the event already.
+
+**U-3.** The decision of the application on an action is the call `authorize`. Its input is an object with the members `event`, the ID of the event, `step`, `actor` and `tenant`. Its output MUST be the object `{"decision": "allow"}`, or an object with exactly two members: `decision`, the string `deny`, and `code`, an ID that the application selects. With the output `deny`, the refusal has the code `actor-refused` and `application_code`, the code of the application. If the output has a different shape, the action is refused with the code `invalid-authorize-output`.
+
+**U-4.** With the code `vazhi-refused`, the pass record has the full result of vazhi, with no change (U-8).
+
+### Suggested step
+
+**U-5.** `data` of an event of the kind `suggestion` MUST have exactly two members: `rank`, the ID of a `rank` effect, and `suggested`, an array with 0 or 1 step ID. An empty array is the suggestion "no step". The first release takes the suggested step ID as an input. A model call is for a later form.
+
+**U-6.** The pass of a suggestion MUST do these checks in this order. If a check fails, the turn has no step, and the pass record has the refusal and its code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The state has the member `router`, and its `effect` is `rank` of the event. | `stale-suggestion` |
+| 2 | Only with a step ID: the step is in `list` of `router`, the list after the list limit. | `not-in-list` |
+| 3 | The vazhi `suggest` operation accepts the suggestion, with the graph bytes, the table bytes and a request with `receipt` of `router` and `suggested` of the event. | `vazhi-refused` |
+
+If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If each check passes, the suggestion is accepted, and `receipt` of `router` becomes the completed receipt of the vazhi result. A suggested step is not a task. A task starts only from an accepted action (U-2) or from a listener (K-5).
+
+**U-7.** A pass of a submission makes its effects in this order: the `rank` effect of R-2, then the effects of the script calls in the order of the calls. A pass of another kind makes the effects of its script calls in the order of the calls.
+
+**U-8.** The member `action` of a pass record MUST be an object with these members: `step`, and `result`, `accepted` or `refused`. An accepted action also has `instance`, the ID of the task instance that it started. A refused action also has `code`. With the code `actor-refused`, it also has `application_code`. With the code `vazhi-refused`, it also has `vazhi`, the full result of vazhi. The member `suggestion` has the same form, with `suggested` in place of `step` and no member `instance`.
+
+**U-9.** The focus of a user from a confirmed intent, promoted outcomes and the sub flow task are for a later form.
+
+### Start of the host
+
+**H-5.** The operation `start` also takes `scripts`, the array of the names of the scripts that the application registered. After the checks of H-3, the core MUST check that `scripts` has the ID of each task of the declaration. If one is absent, the start is refused with `script-missing`, with the input `scripts` and a subject of the kind `task`: the smallest absent task ID in byte order. The host MUST NOT start the loop.
+
+Example: the table file of fixture A.
+
+```json
+{
+  "vazhi": "table/1",
+  "outcomes": [
+    {"id": "member-known", "probability": "0.5"},
+    {"id": "loan-renewed", "probability": "0.5"},
+    {"id": "book-reserved", "probability": "0.5"},
+    {"id": "book-collected", "probability": "0.5"}
+  ],
+  "steps": [
+    {"id": "renew-loan", "success": "0.8"},
+    {"id": "reserve-book", "success": "0.5"},
+    {"id": "collect-book", "success": "0.9"}
+  ]
+}
+```
+
+Example: the member gives a card number and a branch, and the gate admits the two facts. The need `member-known` is met, and the vazhi state is `{"met": ["member-known"], "ruled_out": []}`. The list limit is 2, so the `rank` request has the policy `listed`. By vazhi R-3, `collect-book` is not possible, because `book-reserved` is not met. The calculation by hand:
+
+- P(`loan-renewed`) = 0.5, P(`book-reserved`) = 0.5 and P(`book-collected`) = 0.5 × 0.5 = 0.25. EW = 3 × 0.5 + 2 × 0.5 + 4 × 0.25 = 3.5.
+- With `loan-renewed` met, EW = 3 + 1 + 1 = 5. The gain is 1.5. The score of `renew-loan` is 0.8 × 1.5 - 0.1 = 1.1.
+- With `book-reserved` met, P(`book-collected`) = 0.5, and EW = 1.5 + 2 + 2 = 5.5. The gain is 2. The score of `reserve-book` is 0.5 × 2 - 0.1 = 0.9.
+
+```json
+[{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"},
+ {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]
+```
+
+The list after the list limit has the same two entries. The member selects `renew-loan`. The application allows the actor, vazhi `act` accepts the step, and the task `renew` has no `active` instance. The action is accepted, and an instance of `renew` starts.
+
+Example: in a second case, the member asks for `collect-book`. The vazhi `act` operation refuses the step with `step-not-possible`, because `book-reserved` is not met. The action is refused with the code `vazhi-refused`, and no task starts.
+
+Example: with the list limit 1, the list after the limit has only `renew-loan`, and the policy is `best`. A suggestion of `reserve-book` is refused with `not-in-list`, and the turn has no step.
