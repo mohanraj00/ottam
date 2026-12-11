@@ -1,0 +1,15 @@
+{
+  "id": "replay-invalid-record-without-event",
+  "clauses": ["Y-2"],
+  "title": "No event and one record do not match one to one.",
+  "operation": "replay",
+  "files": [{"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"}, {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"}],
+  "events": [],
+  "records": [{"json": {"ottam": "record/1", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "decide", "input": {"field": "member.card_number", "value": "LIB0042", "source": "user", "event": "form-1", "facts": []}, "output": {"decision": "admit"}}, {"call": "decide", "input": {"field": "member.branch", "value": "North", "source": "user", "event": "form-1", "facts": [{"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}]}, "output": {"decision": "admit"}}], "effects": [{"id": "e1-1", "kind": "rank"}], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}], "needs": ["member-known"], "codes": [], "admission": [{"event": "form-1", "proposal": "p1", "field": "member.card_number", "result": "admitted", "revision": "1"}, {"event": "form-1", "proposal": "p2", "field": "member.branch", "result": "admitted", "revision": "1"}]}}],
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-replay-input",
+    "input": "records"
+  },
+  "pair": "replay-example-equal"
+}

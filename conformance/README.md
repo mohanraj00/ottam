@@ -105,7 +105,7 @@ The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the 
 | 1 | One vector or more failed. |
 | 2 | The set or the command line has a fault. No result is valid. |
 
-`make check` runs the tests of the runner, the check of the set and the runner against the null implementation. The null implementation must fail each vector. No core exists yet. Issue #11 adds the core, and `make check` will then run the runner against it.
+`make check` runs the tests of the runner, the check of the set with `--complete` and the runner against the null implementation. The null implementation must fail each vector. No core exists yet. Issue #11 adds the core, and `make check` will then run the runner against it.
 
 ## Check of the set
 
@@ -140,6 +140,5 @@ A vector tests one call of an operation. These clauses give a rule that one call
 | X-5 | An internal fault of an implementation has no expected result. |
 | E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
 | P-1, P-3, P-9 | The queue, the order of the passes and the transaction are duties of the host. |
-| F-5 | The host does the effects after the commit. |
 | T-7 | The host of the example records each delivery. |
 | A-16, U-9, Y-9 | These parts are for a later form. |
