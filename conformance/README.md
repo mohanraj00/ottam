@@ -1,0 +1,145 @@
+# Conformance vectors
+
+This folder has the conformance vectors of [SPEC.md](../SPEC.md) and their runner. An implementation of the ottam core in any language conforms when it passes each vector.
+
+Each expected outcome comes from the specification or from a calculation by hand. No expected outcome comes from an implementation run. A digest in a vector is the SHA-256 value of the exact bytes of an input (N-6). A standard tool calculates it, and no implementation of ottam does.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `vectors/<topic>/<id>.json` | One vector in each file. The folder name is the topic that the vector mainly tests. |
+| `fixtures/` | The files that two or more vectors use: the library desk declaration, its graph, its table and its activation record. |
+| `run.py` | The runner. It starts a command for each vector and compares the result. |
+| `check_set.py` | The check of the set against `SPEC.md`. It starts no implementation. |
+| `null.py` | The null implementation. It gives an empty result, and it must fail each vector. |
+
+`.gitattributes` sets `-text` on this folder. Thus a change of the line ends cannot change the digest of a file.
+
+## Fixtures
+
+| File | Content |
+|---|---|
+| `desk.graph.json` | The vazhi graph file of fixture A of `SPEC.md`, with the bytes of the example in section 4. |
+| `desk.table.json` | The vazhi table file of fixture A, with the bytes of the example in section 12. |
+| `desk.declaration.json` | The declaration of the library desk of section 4, with the digests of the two files above. It also has the field `loan.fine` of the type `decimal`, from 0 to 50, because the example has no decimal field. The list limit is 2. |
+| `desk-limit-1.declaration.json` | The same declaration with the list limit 1. |
+| `desk-default.declaration.json` | The same declaration with no member `policies`. |
+| `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
+| `desk.activation.json` | The activation record of `desk.declaration.json`. |
+
+These digests occur in the vectors:
+
+| File | Digest |
+|---|---|
+| `desk.graph.json` | `sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db` |
+| `desk.table.json` | `sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4` |
+| `desk.declaration.json` | `sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927` |
+| `desk-limit-1.declaration.json` | `sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34` |
+| `desk-default.declaration.json` | `sha256:6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8` |
+| `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
+
+## Vector
+
+A vector is one JSON object with these members:
+
+| Member | Value |
+|---|---|
+| `id` | The ID of the vector. It is equal to the file name without `.json`. |
+| `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
+| `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
+| `operation` | `check`, `start`, `intake`, `pass` or `replay`. |
+| One member for each input | The inputs of the operation, from the table below. |
+| `expected` | The expected result, in the JSON form of the specification. |
+| `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
+
+The inputs of each operation have these names. The specification uses the same names in the member `input` of a refusal.
+
+| Operation | Inputs | Clauses |
+|---|---|---|
+| `check` | `declaration`, `graph`, `table` | C-1 |
+| `start` | `activation`, `declaration`, `graph`, `table`, `scripts` | H-2, H-3, H-5 |
+| `intake` | `declaration`, `graph`, `table`, `event` | E-3 |
+| `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
+| `replay` | `files`, `events`, `records`, each an array of inputs | Y-2 |
+
+A `start` vector with no member `activation` is a start with no activation record (H-2). The inputs `scripts` and `calls` are JSON texts: the array of H-5 and the array of P-8.
+
+The codes of X-7 of a `pass` vector are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
+
+## Input
+
+An input gives the exact bytes of a file, a state, an event or a JSON text. It is an object with exactly one of these forms:
+
+| Form | Bytes |
+|---|---|
+| `file` | The bytes of a file in this folder. The path is relative. The member `sha256` gives the SHA-256 value of the file, and the runner checks it. |
+| `text` | The UTF-8 bytes of the string. |
+| `base64` | The bytes that the base64 string gives. This form is for bytes that are not valid UTF-8. |
+| `json` | The UTF-8 bytes of a JSON text of the value, with no white space and with the members in the order of the vector. Use this form only when the result does not depend on the exact bytes. |
+| `parts` | The UTF-8 bytes of the parts, one after the other. A part is a string or a repeat object. |
+
+A repeat object has the members `repeat`, `count` and `separator`. The count is a number from 0 to 9999. It gives the string of `repeat` for each index from 1 to `count`, with the separator between two items. In each item, the character `#` becomes the index as 4 digits, for example `0001`.
+
+The forms `file`, `text` and `parts` can have the member `pad_to`. The runner then adds space bytes after the input until it has that number of bytes.
+
+## Command
+
+The runner starts the command one time for each vector. It does not use a shell. The command reads one JSON object from the standard input. That object has the member `operation` and one member for each input of the vector. Each input is a base64 string of its exact bytes. An input of `replay` is an array of these strings, in the order of the vector. The command takes no file path.
+
+The command writes the result of the operation as one JSON object to the standard output, and it ends with the exit code 0.
+
+A vector passes when the result is equal to `expected` as a JSON value. The runner ignores a member `detail` that is a string (X-4) in the result and in each object that is the value of a member `vazhi`, which is a result of vazhi. A vector fails when the results are different, when the output is not one strict JSON value, when the exit code is not 0, or when the command does not end in the time limit.
+
+## Run
+
+```sh
+python3 -B conformance/run.py --command "<command of the implementation>"
+```
+
+The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the vectors that passed) and `failed`. Each entry of `failed` has the `id`, a `reason` and, if the command gave a JSON object, the `actual` result. The option `--out` writes this object to a file.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Each vector passed. |
+| 1 | One vector or more failed. |
+| 2 | The set or the command line has a fault. No result is valid. |
+
+`make check` runs the tests of the runner, the check of the set and the runner against the null implementation. The null implementation must fail each vector. No core exists yet. Issue #11 adds the core, and `make check` will then run the runner against it.
+
+## Check of the set
+
+```sh
+python3 -B conformance/check_set.py --complete
+```
+
+The check reads each vector and `SPEC.md`. It fails for these faults:
+
+- A vector that does not have the members above, or an input that does not give bytes.
+- A vector with no clause ID.
+- A clause ID, a reason code of X-6 or a code of X-7 that `SPEC.md` does not define.
+- A refusal vector or a vector with a code of X-7 that has no valid positive pair.
+- With `--complete`: a reason code of X-6 with no refusal vector, a code of X-7 with no vector, or a clause with no vector that the table [Clauses with no vector](#clauses-with-no-vector) does not list.
+
+## Add or change a vector
+
+1. Change `SPEC.md` first, if the behavior changes.
+2. Write the vector by hand. Write each calculation in the title.
+3. For a refusal and for a code of X-7, name the positive pair.
+4. Run `make check`.
+
+Do not write an expected result from the output of an implementation. If an implementation and a vector differ, find the cause in `SPEC.md`.
+
+## Clauses with no vector
+
+A vector tests one call of an operation. These clauses give a rule that one call cannot show, or a part for a later form. No vector cites them.
+
+| Clause | Reason |
+|---|---|
+| X-4 | The runner ignores `detail`, and a test of the runner shows it. An implementation is free to give `detail` or not. |
+| X-5 | An internal fault of an implementation has no expected result. |
+| E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
+| P-1, P-3, P-9 | The queue, the order of the passes and the transaction are duties of the host. |
+| F-5 | The host does the effects after the commit. |
+| T-7 | The host of the example records each delivery. |
+| A-16, U-9, Y-9 | These parts are for a later form. |

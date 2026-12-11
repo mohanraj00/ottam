@@ -1,0 +1,15 @@
+{
+  "id": "check-invalid-json-duplicate-member",
+  "clauses": ["N-1", "C-2"],
+  "title": "The top object has the member ottam two times. N-1 does not permit it.",
+  "operation": "check",
+  "declaration": {"text": "{\"ottam\": \"declaration/1\", \"ottam\": \"declaration/1\"}"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-json",
+    "input": "declaration"
+  },
+  "pair": "check-desk-ok"
+}

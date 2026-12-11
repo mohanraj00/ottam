@@ -1,0 +1,38 @@
+{
+  "id": "pass-timer-active-instance",
+  "clauses": ["K-3", "K-5", "T-2", "T-6"],
+  "title": "The task renew has the active instance t2-1, so the timer event goes to it and no instance starts. The script completes t2-1, sets r2 again with a new due, and cancels r3. The new r2 has the set 5 of the pass and replaces the old r2.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "4", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-15T09:00:00Z", "set": "3"}, {"id": "r2", "type": "return-reminder", "due": "2026-12-18T09:00:00Z", "set": "2"}, {"id": "r3", "type": "return-reminder", "due": "2026-12-19T09:00:00Z", "set": "2"}], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [{"id": "t2-1", "task": "renew", "status": "active", "event": "act-2"}]}},
+  "event": {"json": {"id": "timer-r1-3", "source": "host", "type": "return-reminder", "time": "2026-12-15T09:00:00Z", "sequence": "5", "data": {"timer": "r1", "set": "3"}}},
+  "calls": {"json": [{"output": {"status": "completed", "timers": [{"id": "r2", "type": "return-reminder", "due": "2026-12-22T09:00:00Z"}], "cancel": ["r3"], "notifications": []}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "5",
+      "timers": [{"id": "r2", "type": "return-reminder", "due": "2026-12-22T09:00:00Z", "set": "5"}],
+      "notifications": [],
+      "effects": [],
+      "facts": [],
+      "proposals": [],
+      "tasks": [{"id": "t2-1", "task": "renew", "status": "completed", "event": "act-2"}]
+    },
+    "effects": [],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "timer-r1-3", "type": "return-reminder", "sequence": "5"},
+      "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+      "reads": [],
+      "calls": [{"call": "renew", "input": {"task": "renew", "instance": {"id": "t2-1", "task": "renew", "status": "active", "event": "act-2"}, "facts": [], "event": {"id": "timer-r1-3", "source": "host", "type": "return-reminder", "time": "2026-12-15T09:00:00Z", "sequence": "5", "data": {"timer": "r1", "set": "3"}}}, "output": {"status": "completed", "timers": [{"id": "r2", "type": "return-reminder", "due": "2026-12-22T09:00:00Z"}], "cancel": ["r3"], "notifications": []}}],
+      "effects": [],
+      "tasks": [{"id": "t2-1", "task": "renew", "status": "completed"}],
+      "facts": [],
+      "needs": [],
+      "codes": []
+    }
+  }
+}

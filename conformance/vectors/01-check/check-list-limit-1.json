@@ -1,0 +1,16 @@
+{
+  "id": "check-list-limit-1",
+  "clauses": ["D-9", "C-5"],
+  "title": "The declaration has the list limit 1.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/desk-limit-1.declaration.json", "sha256": "977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {
+    "status": "ok",
+    "version": "1",
+    "digest": "sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34",
+    "list_limit": "1",
+    "warnings": []
+  }
+}

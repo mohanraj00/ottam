@@ -1,0 +1,15 @@
+{
+  "id": "check-invalid-shape-empty-fields",
+  "clauses": ["D-3", "C-2"],
+  "title": "The fact type loan has an empty array fields.",
+  "operation": "check",
+  "declaration": {"json": {"ottam": "declaration/1", "version": "1", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "fact_types": [{"id": "member", "fields": [{"name": "card_number", "type": "text", "range": {"min_length": "6", "max_length": "12"}, "sources": ["user"], "identifier": "yes"}, {"name": "branch", "type": "choice", "range": {"values": ["North", "South", "West"]}, "sources": ["user", "model"], "identifier": "no"}]}, {"id": "loan", "fields": []}, {"id": "reservation", "fields": [{"name": "title", "type": "text", "range": {"min_length": "1", "max_length": "200"}, "sources": ["user"], "identifier": "no"}, {"name": "collected", "type": "choice", "range": {"values": ["yes"]}, "sources": ["user"], "identifier": "no"}]}], "needs": [{"outcome": "member-known", "fields": ["member.card_number", "member.branch"]}, {"outcome": "loan-renewed", "fields": ["loan.renewed_until"]}, {"outcome": "book-reserved", "fields": ["reservation.title"]}, {"outcome": "book-collected", "fields": ["reservation.collected"]}], "tasks": [{"id": "renew", "kind": "script", "step": "renew-loan"}, {"id": "reserve", "kind": "script", "step": "reserve-book"}, {"id": "collect", "kind": "script", "step": "collect-book"}], "events": [{"type": "member-form", "kind": "submission", "listeners": []}, {"type": "desk-action", "kind": "action", "listeners": []}, {"type": "desk-suggestion", "kind": "suggestion", "listeners": []}, {"type": "return-reminder", "kind": "timer", "listeners": ["renew"]}], "policies": {"list_limit": "2"}}},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-shape",
+    "input": "declaration"
+  },
+  "pair": "check-desk-ok"
+}

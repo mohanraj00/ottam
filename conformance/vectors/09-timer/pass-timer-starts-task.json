@@ -1,0 +1,40 @@
+{
+  "id": "pass-timer-starts-task",
+  "clauses": ["T-1", "T-3", "T-4", "T-6", "P-10", "K-5", "F-1", "F-2", "U-7", "E-5"],
+  "title": "The example of section 10. The timer r1 is due. The pass removes it and gives the event to the listener renew, which has no active instance, so the pass starts t5-1. The script asks for the notification n1, and the pass makes the effect e5-1 of the kind deliver.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "4", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-15T09:00:00Z", "set": "3"}], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "timer-r1-3", "source": "host", "type": "return-reminder", "time": "2026-12-15T09:00:00Z", "sequence": "5", "data": {"timer": "r1", "set": "3"}}},
+  "calls": {"json": [{"output": {"status": "active", "timers": [], "cancel": [], "notifications": [{"id": "n1", "body": {"text": "Your loan ends in 3 days."}}]}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "5",
+      "timers": [],
+      "notifications": [{"id": "n1", "task": "t5-1", "body": {"text": "Your loan ends in 3 days."}}],
+      "effects": [{"id": "e5-1", "kind": "deliver", "request": {"notification": "n1", "body": {"text": "Your loan ends in 3 days."}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "timer-r1-3", "task": "t5-1"}],
+      "facts": [],
+      "proposals": [],
+      "tasks": [{"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}]
+    },
+    "effects": [
+      {"id": "e5-1", "kind": "deliver", "request": {"notification": "n1", "body": {"text": "Your loan ends in 3 days."}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "timer-r1-3", "task": "t5-1"}
+    ],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "timer-r1-3", "type": "return-reminder", "sequence": "5"},
+      "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+      "reads": [],
+      "calls": [{"call": "renew", "input": {"task": "renew", "instance": {"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}, "facts": [], "event": {"id": "timer-r1-3", "source": "host", "type": "return-reminder", "time": "2026-12-15T09:00:00Z", "sequence": "5", "data": {"timer": "r1", "set": "3"}}}, "output": {"status": "active", "timers": [], "cancel": [], "notifications": [{"id": "n1", "body": {"text": "Your loan ends in 3 days."}}]}}],
+      "effects": [{"id": "e5-1", "kind": "deliver"}],
+      "tasks": [{"id": "t5-1", "task": "renew", "status": "active"}],
+      "facts": [],
+      "needs": [],
+      "codes": []
+    }
+  }
+}
