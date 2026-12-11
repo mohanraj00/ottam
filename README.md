@@ -2,7 +2,7 @@
 
 Ottam is an application runner for nondeterministic applications. The owner of an application declares its parts, and ottam runs its loop. The name is the Tamil word for "run" or "flow".
 
-Status: the first specification is a draft in [SPEC.md](SPEC.md). The Go core, a host for one process and one example pass their checks. There is no release yet. See [docs/STATUS.md](docs/STATUS.md). To run the example, read [docs/QUICKSTART.md](docs/QUICKSTART.md).
+Status: the first specification is a draft in [SPEC.md](SPEC.md). The first release is `v0.1.0`: the Go core, a host for one process and one example. The formats and the API are not stable before 1.0. See the [release notes](docs/releases/v0.1.0.md) and [docs/STATUS.md](docs/STATUS.md). To run the example, read [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## The problem
 
@@ -42,6 +42,7 @@ For example, a library desk declares the outcome "the member has a library card"
 - [CONSTITUTION.md](CONSTITUTION.md): the purpose, the boundaries and the principles.
 - [SPEC.md](SPEC.md): the specification, a draft.
 - [docs/QUICKSTART.md](docs/QUICKSTART.md): the library desk example in one process.
+- [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md): the release notes of the first release.
 - [AGENTS.md](AGENTS.md): the workflow and the review guidelines.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 

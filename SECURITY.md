@@ -1,14 +1,22 @@
 # Security boundary
 
-The repository has no source code yet. This page gives the planned boundary. It changes with the first release.
+This page gives the security boundary of the code of the release `v0.1.0`: the Go core in `core/`, the host for one process in `host/` and the two commands. The release has the first form of the loop. The [release notes](docs/releases/v0.1.0.md) give the parts that are for a later release.
 
 ## Inputs
 
-Ottam reads a declaration, the state of a user and each event. It treats each one as data. It never loads or runs code from an input. It refuses an input that is not valid, with a reason code. It never uses a default in place of a missing value.
+The core reads a declaration, a vazhi graph file, a vazhi table file, an activation record, the state of a user, each event and the output of each call of the application. It treats each one as data. It never loads or runs code from an input. It refuses an input that is not valid, with a reason code. It never uses a default in place of a missing value, apart from the list limit that the constitution gives.
 
-A response, a form, a document, an import and a model can only propose a fact. A fact goes into the state only through the admission gate. A step ID from a model is data, and vazhi checks it against the ranked list.
+The core is a pure function. It reads no clock, no file, no environment and no network, and it calls no model. The host of the release opens no network connection.
 
-Each network connection that carries data of a user passes the disclosure gate. The gate refuses a field that the function did not declare.
+The loop runs only from an activated declaration. The host checks the activation record at the start, and it keeps its own copy of the declaration, the graph file and the table file.
+
+A submission can only propose a fact. A fact goes into the state only through the admission gate, after the checks of the gate and the decision of the application. A step ID of an action or of a suggestion is data. Vazhi checks that the step is possible, and the core checks a suggested step against the ranked list.
+
+A replay calls no part of the application. It uses the recorded output of each call.
+
+## Not in the release
+
+The disclosure gate is for a later release. The release has no function, no model call and no network connection that carries data of a user. The record of the activation does not say who approved the declaration.
 
 ## What the application must do
 
@@ -16,7 +24,7 @@ Each network connection that carries data of a user passes the disclosure gate. 
 - Check the actor and the tenant of each incoming action.
 - Declare each field that a function sends, and each use of the data that needs the agreement of the user.
 - Tell the user, in a prominent place, what it shares and what it uses.
-- Own access control, tenant isolation, deletion and residency for each store. A receipt has data of the user.
+- Own access control, tenant isolation, deletion and residency for each store. A pass record has data of the user: its member `calls` has the input of each call of the application.
 - Keep credentials out of the declaration, the state, the receipts, the logs and the telemetry.
 
 ## Reporting

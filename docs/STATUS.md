@@ -1,6 +1,6 @@
 # Status
 
-2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. It has no release.
+2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The first release is `v0.1.0`. The [release notes](releases/v0.1.0.md) give its content, its stability statement and its limits.
 
 ## Specification
 
@@ -28,7 +28,7 @@ The module has two commands:
 
 ## Host
 
-[host/](../host) is the Go module of the host for one process (#11). It uses the core of the checkout and the vazhi core `v0.1.0`.
+[host/](../host) is the Go module of the host for one process (#11). In this repository, it uses the core of the checkout. Its module needs the core `v0.1.0` and the vazhi core `v0.1.0`.
 
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
@@ -42,11 +42,16 @@ The first release has no delivery channel (T-7): the host records each delivery 
 
 [examples/library-desk/](../examples/library-desk) is the example of the [quickstart](QUICKSTART.md) (#12). It runs four passes in one process and replays each pass. It calls no model, and it opens no network connection. Its four data files are the fixtures of the conformance vectors. `make check` runs the example and compares its output with `expected.txt`.
 
+## Release
+
+The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `host/v0.1.0`. The owner makes each tag. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name.
+
 ## Next
 
-The preparation of the release `v0.1.0`.
+- The rules of the four cases that the specification does not give: #31, #32, #33 and #34. The core uses the recommended rule of each issue.
+- Stage 2: the store on a device, the link and the browser host (#14).
 
 ## Not yet done
 
-- An application outside this repository cannot get the module of the host with `go get` before the first release, because the module uses the core of the checkout.
+- No test gets the module of the host from outside this repository. That test is possible only after the tags `core/v0.1.0` and `host/v0.1.0`.
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.
