@@ -2,7 +2,7 @@
 
 Ottam is an application runner for nondeterministic applications. The owner of an application declares its parts, and ottam runs its loop. The name is the Tamil word for "run" or "flow".
 
-Status: the project starts. There is no specification, no source code and no release yet. See [docs/STATUS.md](docs/STATUS.md).
+Status: the first specification is a draft in [SPEC.md](SPEC.md). There is no source code and no release yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## The problem
 
@@ -40,6 +40,7 @@ For example, a library desk declares the outcome "the member has a library card"
 ## Documents
 
 - [CONSTITUTION.md](CONSTITUTION.md): the purpose, the boundaries and the principles.
+- [SPEC.md](SPEC.md): the specification, a draft.
 - [AGENTS.md](AGENTS.md): the workflow and the review guidelines.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
