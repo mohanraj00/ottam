@@ -109,7 +109,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
 | `vazhi-refused` | The vazhi `act` or `suggest` operation refuses. | U-2, U-6 |
 | `task-active` | The task of the step of an action has an `active` instance. | U-2 |
-| `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state. | U-6 |
+| `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state, or a newer `rank` effect exists. | U-6 |
 | `not-in-list` | A suggested step is not in the list after the list limit. | U-6 |
 
 ## 3. Names, values and JSON
@@ -652,7 +652,7 @@ If each check passes, the action is accepted. The pass starts an instance of the
 
 | Order | Check | Code |
 |---|---|---|
-| 1 | The state has the member `router`, and its `effect` is `rank` of the event. | `stale-suggestion` |
+| 1 | The state has the member `router`, its `effect` is `rank` of the event, and no effect of the kind `rank` in the state has a larger sequence of its event than that effect (R-5). Thus a suggestion fails while a newer `rank` effect waits for its result. | `stale-suggestion` |
 | 2 | Only with a step ID: the step is in `list` of `router`, the list after the list limit. | `not-in-list` |
 | 3 | The vazhi `suggest` operation accepts the suggestion, with the graph bytes, the table bytes and a request with `receipt` of `router` and `suggested` of the event. | `vazhi-refused` |
 
