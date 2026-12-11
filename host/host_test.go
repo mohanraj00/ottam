@@ -240,6 +240,47 @@ func TestStartCopiesTheConfiguration(t *testing.T) {
 	}
 }
 
+// faulty is a store whose Enqueue fails one time for an event with the ID in fault.
+type faulty struct {
+	*Memory
+	fault string
+}
+
+func (f *faulty) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	if id == f.fault {
+		f.fault = ""
+		return false, errors.New("the store did not take the event")
+	}
+	return f.Memory.Enqueue(id, make)
+}
+
+// If the store does not take a result event, the host keeps the result. The next Step puts it in the
+// queue, and its pass applies it (F-6).
+func TestResultAfterFailedEnqueue(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &faulty{Memory: &Memory{}, fault: "result-e1-1"}
+	h := start(t, desk(t, store, &now))
+	submit(t, h, form, "queued")
+	// The store has the pass of the submission, so the step gives true with the error of the effect.
+	if done, err := h.Step(); !done || err == nil {
+		t.Fatalf("the step with the failed enqueue gave %v, %v", done, err)
+	}
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	passes, err := store.Passes()
+	if err != nil || len(passes) != 2 {
+		t.Fatalf("the store has %d passes, %v, want 2", len(passes), err)
+	}
+	if record := string(passes[1].Record); !strings.Contains(record, `"result":"e1-1"`) || !strings.Contains(record, `"ranked"`) {
+		t.Fatalf("the second pass did not apply the rank result: %s", record)
+	}
+	state, err := h.State()
+	if err != nil || strings.Contains(string(state), `"state":"sent"`) {
+		t.Fatalf("the state has an effect with no result: %s, %v", state, err)
+	}
+}
+
 func TestSubmitStatus(t *testing.T) {
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	store := &Memory{}
