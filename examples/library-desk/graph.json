@@ -1,0 +1,14 @@
+{
+  "vazhi": "graph/1",
+  "outcomes": [
+    {"id": "member-known"},
+    {"id": "loan-renewed", "worth": "3", "needs": [{"all_of": ["member-known"]}]},
+    {"id": "book-reserved", "worth": "2", "needs": [{"all_of": ["member-known"]}]},
+    {"id": "book-collected", "worth": "4", "needs": [{"all_of": ["book-reserved"]}]}
+  ],
+  "steps": [
+    {"id": "renew-loan", "meets": "loan-renewed", "cost": "0.1", "requires": ["member-known"]},
+    {"id": "reserve-book", "meets": "book-reserved", "cost": "0.1", "requires": ["member-known"]},
+    {"id": "collect-book", "meets": "book-collected", "cost": "0.1", "requires": ["book-reserved"]}
+  ]
+}

@@ -1,0 +1,35 @@
+Library desk: four passes of the loop, then the replay of each pass.
+
+Start: ok, version 1 of the declaration
+
+Pass 1: the event form-1 of the type member-form
+  admission: member.card_number, admitted, revision 1
+  admission: member.branch, admitted, revision 1
+  needs met: member-known
+  effects: e1-1 (rank)
+  task instances: none
+
+Pass 2: the event result-e1-1 of the type effect-result
+  ranked list: renew-loan (score 1.100000), reserve-book (score 0.900000)
+  list after the list limit: renew-loan, reserve-book
+  needs met: member-known
+  effects: none
+  task instances: none
+
+Pass 3: the event act-3 of the type desk-action
+  action: renew-loan, accepted, task instance t3-1
+  needs met: member-known
+  effects: none
+  task instances: t3-1 (task renew, active)
+
+Pass 4: the event act-4 of the type desk-action
+  action: collect-book, refused, code vazhi-refused, vazhi reason step-not-possible
+  needs met: member-known
+  effects: none
+  task instances: t3-1 (task renew, active)
+
+Replay
+  pass 1: equal
+  pass 2: equal
+  pass 3: equal
+  pass 4: equal

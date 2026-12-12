@@ -1,0 +1,14 @@
+{
+  "vazhi": "table/1",
+  "outcomes": [
+    {"id": "member-known", "probability": "0.5"},
+    {"id": "loan-renewed", "probability": "0.5"},
+    {"id": "book-reserved", "probability": "0.5"},
+    {"id": "book-collected", "probability": "0.5"}
+  ],
+  "steps": [
+    {"id": "renew-loan", "success": "0.8"},
+    {"id": "reserve-book", "success": "0.5"},
+    {"id": "collect-book", "success": "0.9"}
+  ]
+}
