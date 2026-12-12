@@ -2,7 +2,7 @@
 
 Ottam is an application runner for nondeterministic applications. The owner of an application declares its parts, and ottam runs its loop. The name is the Tamil word for "run" or "flow".
 
-Status: the first specification is a draft in [SPEC.md](SPEC.md). The Go core, a host for one process and one example pass their checks. There is no release yet. See [docs/STATUS.md](docs/STATUS.md). To run the example, read [docs/QUICKSTART.md](docs/QUICKSTART.md).
+Status: the first specification is a draft in [SPEC.md](SPEC.md). The first release is `v0.1.0`: the Go core, a host for one process and one example. The formats and the API are not stable before 1.0. See the [release notes](docs/releases/v0.1.0.md) and [docs/STATUS.md](docs/STATUS.md). To run the example, read [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## The problem
 
@@ -31,17 +31,19 @@ For example, a library desk declares the outcome "the member has a library card"
 - It is not an identity provider or a payment service.
 - It does not rank steps, decide the admission of a fact, decide an approval or write a response.
 
-## Plan
+## What the repository has
 
 - A specification with clause IDs.
 - Conformance vectors in JSON. Each expected outcome comes from the specification or from a calculation by hand.
-- A Go core that uses only the standard library and the cores of the projects that the constitution names.
+- A Go core that uses only the standard library and the vazhi core.
+- A host for one process, with a store in memory.
 
 ## Documents
 
 - [CONSTITUTION.md](CONSTITUTION.md): the purpose, the boundaries and the principles.
 - [SPEC.md](SPEC.md): the specification, a draft.
 - [docs/QUICKSTART.md](docs/QUICKSTART.md): the library desk example in one process.
+- [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md): the release notes of the first release.
 - [AGENTS.md](AGENTS.md): the workflow and the review guidelines.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 

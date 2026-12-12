@@ -10,7 +10,7 @@ For spec, vector or core work, read [.agents/skills/spec-workflow/SKILL.md](.age
 
 ## Layout
 
-The repository has the specification, a draft in `SPEC.md`, the conformance vectors with their runner, the Go core, the host and one example. It has no release. This is the layout. The folder `docs/contracts/` is planned:
+The repository has the specification, a draft in `SPEC.md`, the conformance vectors with their runner, the Go core, the host and one example. The first release is `v0.1.0`. This is the layout. The folder `docs/contracts/` is planned:
 
 - `SPEC.md` and `docs/contracts/`: the normative specification, with clause IDs.
 - `conformance/`: the JSON vectors, their runner, the check of the set and the null implementation. [conformance/README.md](conformance/README.md) gives the vector format.
@@ -19,7 +19,7 @@ The repository has the specification, a draft in `SPEC.md`, the conformance vect
 - `examples/`: neutral synthetic examples. `examples/library-desk/` is the example of [docs/QUICKSTART.md](docs/QUICKSTART.md). `make check` compares its output with `expected.txt`.
 - `tests/`: the tests that the vectors cannot express.
 - `tools/`: the project check and the Claude review tool.
-- `docs/`: the status and the review rules.
+- `docs/`: the status, the quickstart, the review rules and the release notes in `docs/releases/`.
 
 Do not add a model call, a network call, a clock, a store or a random value to the core. The core does not rank steps. Vazhi ranks them.
 
