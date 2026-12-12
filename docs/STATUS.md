@@ -44,7 +44,9 @@ The first release has no delivery channel (T-7): the host records each delivery 
 
 ## Release
 
-The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `host/v0.1.0`. The owner makes each tag. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name.
+The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `host/v0.1.0`. The owner made the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name.
+
+After the tags, a module outside this repository got `core` and `host` `v0.1.0` from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
 
 ## Next
 
@@ -53,5 +55,4 @@ The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `
 
 ## Not yet done
 
-- No test gets the two modules from the public Go proxy. That test is possible only after the tags `core/v0.1.0` and `host/v0.1.0`. Before the release, a module outside this repository got the two modules from a local Go proxy folder, and the example gave the output of `expected.txt`.
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.
