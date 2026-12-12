@@ -1,6 +1,6 @@
 # Status
 
-2026-12-11. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The first release is `v0.1.0`. The [release notes](releases/v0.1.0.md) give its content, its stability statement and its limits.
+2026-12-12. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The first release is `v0.1.0`. The [release notes](releases/v0.1.0.md) give its content, its stability statement and its limits.
 
 ## Specification
 
@@ -48,10 +48,10 @@ The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `
 
 ## Next
 
-- The rules of the four cases that the specification does not give: #31, #32, #33 and #34. The core uses the recommended rule of each issue.
+- The rules of the four cases that the specification does not give: #31, #32, #33 and #34. The core uses the recommended rule of #31, #32 and #34. It does not use the recommended rule of #33: the command `ottam-conform` gives no result for that case.
 - Stage 2: the store on a device, the link and the browser host (#14).
 
 ## Not yet done
 
-- No test gets the module of the host from outside this repository. That test is possible only after the tags `core/v0.1.0` and `host/v0.1.0`.
+- No test gets the two modules from the public Go proxy. That test is possible only after the tags `core/v0.1.0` and `host/v0.1.0`. Before the release, a module outside this repository got the two modules from a local Go proxy folder, and the example gave the output of `expected.txt`.
 - CI gives only `*.yml` files to `actionlint`. Do not add a workflow file with the extension `.yaml`.

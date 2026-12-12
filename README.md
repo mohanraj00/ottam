@@ -31,11 +31,12 @@ For example, a library desk declares the outcome "the member has a library card"
 - It is not an identity provider or a payment service.
 - It does not rank steps, decide the admission of a fact, decide an approval or write a response.
 
-## Plan
+## What the repository has
 
 - A specification with clause IDs.
 - Conformance vectors in JSON. Each expected outcome comes from the specification or from a calculation by hand.
-- A Go core that uses only the standard library and the cores of the projects that the constitution names.
+- A Go core that uses only the standard library and the vazhi core.
+- A host for one process, with a store in memory.
 
 ## Documents
 
