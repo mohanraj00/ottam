@@ -1,0 +1,43 @@
+{
+  "id": "pass-action-refused-listener",
+  "clauses": ["U-2", "P-10", "K-3"],
+  "title": "The task reserve is a listener of desk-action. The application denies the actor. The action is refused, so the listener does not get the event: the one call is authorize, and no task starts.",
+  "operation": "pass",
+  "declaration": {"file": "fixtures/desk-listeners.declaration.json", "sha256": "3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "2", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863", "state": "done", "event": "form-1"}], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "router": {"effect": "e1-1", "state": {"met": ["member-known"], "ruled_out": []}, "receipt": {"vazhi": "receipt/1", "rule": "1", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "state": {"met": ["member-known"], "ruled_out": []}, "unavailable": [], "policy": "listed", "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}, "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}}},
+  "event": {"json": {"id": "act-3", "source": "desk-app", "type": "desk-action", "time": "2026-12-11T09:01:00Z", "sequence": "3", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}},
+  "calls": {"json": [{"output": {"decision": "deny", "code": "not-member"}}]},
+  "expected": {
+    "status": "ok",
+    "state": {
+      "ottam": "state/1",
+      "sequence": "3",
+      "timers": [],
+      "notifications": [],
+      "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863", "state": "done", "event": "form-1"}],
+      "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}],
+      "proposals": [],
+      "tasks": [],
+      "router": {"effect": "e1-1", "state": {"met": ["member-known"], "ruled_out": []}, "receipt": {"vazhi": "receipt/1", "rule": "1", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "state": {"met": ["member-known"], "ruled_out": []}, "unavailable": [], "policy": "listed", "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}, "list": [{"step": "renew-loan", "meets": "loan-renewed", "score": "1.100000"}, {"step": "reserve-book", "meets": "book-reserved", "score": "0.900000"}]}
+    },
+    "effects": [],
+    "record": {
+      "ottam": "record/1",
+      "event": {"id": "act-3", "type": "desk-action", "sequence": "3"},
+      "declaration": {"version": "1", "digest": "sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863"},
+      "reads": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}],
+      "calls": [{"call": "authorize", "input": {"event": "act-3", "step": "renew-loan", "actor": "m1", "tenant": "desk-1"}, "output": {"decision": "deny", "code": "not-member"}}],
+      "effects": [],
+      "tasks": [],
+      "facts": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}],
+      "needs": ["member-known"],
+      "codes": [],
+      "router": "e1-1",
+      "router_after": "e1-1",
+      "action": {"step": "renew-loan", "result": "refused", "code": "actor-refused", "application_code": "not-member"}
+    }
+  },
+  "pair": "pass-action-accepted-listener"
+}

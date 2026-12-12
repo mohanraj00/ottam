@@ -4,6 +4,11 @@ Each release has an entry. The newest entry is first.
 
 ## Unreleased
 
+- **Change of behavior:** no listener gets the event of a refused suggestion (P-10, U-6). In `v0.1.0`, each listener got it. No listener gets the event of a refused action, as in `v0.1.0` (#31). If a store has a pass of `v0.1.0` with a refused suggestion and a listener, the replay of that pass gives `different`.
+- `start` refuses an input `scripts` that is not an array of strings with the new reason code `invalid-scripts` (H-5). The function `core.StartJSON` takes `scripts` as a JSON text (#33).
+- The specification gives two rules that the core of `v0.1.0` has already: `pass` refuses a submission with two proposals or two confirmations that A-3 does not permit (P-5), and a time does not have the second `60` (N-7) (#32, #34).
+- The set has 167 conformance vectors.
+
 ## v0.1.0
 
 Release v0.1.0 is the first release. The formats and the API are not stable before 1.0. The [release notes](docs/releases/v0.1.0.md) give the content, the stability statement and the limits of the release.

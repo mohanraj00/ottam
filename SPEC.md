@@ -78,8 +78,9 @@ In this specification, these terms have one meaning:
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6). | | E-3, P-5 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
+| `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
@@ -130,7 +131,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 
 **N-6.** A digest MUST be the string `sha256:` and the SHA-256 value of the exact bytes of a file, as 64 lowercase hex digits. This is the digest of vazhi D-6. The core MUST NOT change the bytes to a canonical form before it calculates a digest.
 
-**N-7.** A time MUST be a full match of `[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z`, and it MUST be a valid time in UTC by RFC 3339. Thus the byte order of two times is their order in time.
+**N-7.** A time MUST be a full match of `[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z`, and it MUST be a valid time in UTC by RFC 3339, with a second from `00` to `59`. Thus the byte order of two times is their order in time. RFC 3339 also permits the second `60` for a leap second. A time of this specification MUST NOT have it, because the core has no table of the dates of the leap seconds.
 
 ## 4. Declaration
 
@@ -423,7 +424,7 @@ The operation MUST NOT read a clock, a random source, the environment, a file or
 |---|---|---|---|
 | 1 | The checks of C-2 pass. | The input of C-2 | The codes of C-2 |
 | 2 | The state has the shape of P-6. | `state` | `invalid-state` |
-| 3 | The event has the shape of E-1 and the shape of its kind (E-6). | `event` | `invalid-event` |
+| 3 | The event has the shape of E-1 and the shape of its kind (E-6), and a submission has no two proposals and no two confirmations that A-3 does not permit. | `event` | `invalid-event` |
 | 4 | `sequence` of the event is `sequence` of the state plus 1. | `event` | `out-of-order` |
 | 5 | Only in the JSON form of `pass`: the input `calls` has the shape of P-8. | `calls` | `invalid-calls` |
 
@@ -450,7 +451,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action or of a refused suggestion to a listener (U-2, U-6). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -527,7 +528,7 @@ Example: the task `renew` reads the event of the timer `return-reminder`. Its sc
 
 **A-2.** A proposal is an entry of `proposals` of a submission (E-6). `field` names the field, `value` is the offered value, and `source` names its source. The source of the first form is `user`, for a value that the user supplies, or `model`, for a value that a model proposes. A document and an import are sources of a later form.
 
-**A-3.** A confirmation is an entry of `confirms` of a submission (E-6). `event` is the ID of an earlier event, and `proposal` is the ID of a proposal of that event. In one submission, two proposals MUST NOT have the same `id` or the same `field`, and two confirmations MUST NOT be equal. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8).
+**A-3.** A confirmation is an entry of `confirms` of a submission (E-6). `event` is the ID of an earlier event, and `proposal` is the ID of a proposal of that event. In one submission, two proposals MUST NOT have the same `id` or the same `field`, and two confirmations MUST NOT be equal. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8), and `pass` refuses it with the same code (P-5, check 3).
 
 **A-4.** The gate MUST check each proposal of a submission separately, in the order of the array `proposals`. Then it MUST check each confirmation, in the order of the array `confirms`. A refusal of one proposal does not change the result of another proposal of the same submission.
 
@@ -601,7 +602,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 | From | To | When |
 |---|---|---|
-| (none) | `active` | An accepted action for the step of the task (U-2), or an event of a type that names the task as a listener when the task has no `active` instance (K-5) |
+| (none) | `active` | An accepted action for the step of the task (U-2), or an event that the pass gives to the task as a listener (P-10) when the task has no `active` instance (K-5) |
 | `active` | `completed` | The script call of the instance gives the status `completed`. |
 | `active` | `terminated` | The script call of the instance gives the status `terminated`. |
 
@@ -635,7 +636,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 **U-1.** `data` of an event of the kind `action` MUST have exactly three members, each an ID: `step`, the step of the action, `actor`, the person who does the action, and `tenant`, the tenant of the user.
 
-**U-2.** An action has an effect only after these checks, in this order. If a check fails, the action has no effect, and the pass record has the refusal and its code.
+**U-2.** An action has an effect only after these checks, in this order. If a check fails, the action has no effect, no listener gets the event (P-10), and the pass record has the refusal and its code.
 
 | Order | Check | Code |
 |---|---|---|
@@ -653,7 +654,7 @@ If each check passes, the action is accepted. The pass starts an instance of the
 
 **U-5.** `data` of an event of the kind `suggestion` MUST have exactly two members: `rank`, the ID of a `rank` effect, and `suggested`, an array with 0 or 1 step ID. An empty array is the suggestion "no step". The first release takes the suggested step ID as an input. A model call is for a later form.
 
-**U-6.** The pass of a suggestion MUST do these checks in this order. If a check fails, the turn has no step, and the pass record has the refusal and its code.
+**U-6.** The pass of a suggestion MUST do these checks in this order. If a check fails, the turn has no step, no listener gets the event (P-10), and the pass record has the refusal and its code.
 
 | Order | Check | Code |
 |---|---|---|
@@ -661,7 +662,7 @@ If each check passes, the action is accepted. The pass starts an instance of the
 | 2 | Only with a step ID: the step is in `list` of `router`, the list after the list limit. | `not-in-list` |
 | 3 | The vazhi `suggest` operation accepts the suggestion, with the graph bytes, the table bytes and a request with `receipt` of `router` and `suggested` of the event. | `vazhi-refused` |
 
-If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If each check passes, the suggestion is accepted, and `receipt` of `router` becomes the completed receipt of the vazhi result. A suggested step is not a task. A task starts only from an accepted action (U-2) or from a listener (K-5).
+If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If each check passes, the suggestion is accepted, and `receipt` of `router` becomes the completed receipt of the vazhi result. Then the pass gives the event to the listeners of its type (P-10). A suggested step is not a task. A task starts only from an accepted action (U-2) or from a listener (K-5).
 
 **U-7.** A pass of a submission makes its effects in this order: the `rank` effect of R-2, then the effects of the script calls in the order of the calls. A pass of another kind makes the effects of its script calls in the order of the calls.
 
@@ -671,7 +672,7 @@ If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If e
 
 ### Start of the host
 
-**H-5.** The operation `start` also takes `scripts`, the array of the names of the scripts that the application registered. After the checks of H-3, the core MUST check that `scripts` has the ID of each task of the declaration. If one is absent, the start is refused with `script-missing`, with the input `scripts` and a subject of the kind `task`: the smallest absent task ID in byte order. The host MUST NOT start the loop.
+**H-5.** The operation `start` also takes `scripts`, the array of the names of the scripts that the application registered. In the JSON form of `start`, `scripts` is a JSON text that N-1 permits, and its top value is an array of strings. After the checks of H-3, the core MUST check this shape. If `scripts` does not have it, the start is refused with `invalid-scripts`, with the input `scripts`. Then the core MUST check that `scripts` has the ID of each task of the declaration. If one is absent, the start is refused with `script-missing`, with the input `scripts` and a subject of the kind `task`: the smallest absent task ID in byte order. After each of these refusals, the host MUST NOT start the loop.
 
 Example: the table file of fixture A.
 
@@ -707,7 +708,7 @@ The list after the list limit has the same two entries. The member selects `rene
 
 Example: in a second case, the member asks for `collect-book`. The vazhi `act` operation refuses the step with `step-not-possible`, because `book-reserved` is not met. The action is refused with the code `vazhi-refused`, and no task starts.
 
-Example: with the list limit 1, the list after the limit has only `renew-loan`, and the policy is `best`. A suggestion of `reserve-book` is refused with `not-in-list`, and the turn has no step.
+Example: with the list limit 1, the list after the limit has only `renew-loan`, and the policy is `best`. A suggestion of `reserve-book` is refused with `not-in-list`, and the turn has no step. If the event type `desk-suggestion` names the task `renew` as a listener, the script of `renew` does not get this event.
 
 ## 13. Pass record
 

@@ -25,6 +25,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk.declaration.json` | The declaration of the library desk of section 4, with the digests of the two files above. It also has the field `loan.fine` of the type `decimal`, from 0 to 50, because the example has no decimal field. The list limit is 2. |
 | `desk-limit-1.declaration.json` | The same declaration with the list limit 1. |
 | `desk-default.declaration.json` | The same declaration with no member `policies`. |
+| `desk-listeners.declaration.json` | The same declaration with the task `reserve` as a listener of `desk-action` and of `desk-suggestion`. |
 | `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
 | `desk.activation.json` | The activation record of `desk.declaration.json`. |
 
@@ -37,6 +38,7 @@ These digests occur in the vectors:
 | `desk.declaration.json` | `sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927` |
 | `desk-limit-1.declaration.json` | `sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34` |
 | `desk-default.declaration.json` | `sha256:6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8` |
+| `desk-listeners.declaration.json` | `sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863` |
 | `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
 
 ## Vector

@@ -100,16 +100,7 @@ func operate(c call) (core.Result, error) {
 		if !exact(wanted...) {
 			return core.Result{}, fault
 		}
-		// scripts is a JSON text: the array of the names of H-5.
-		var scripts []string
-		decoder := json.NewDecoder(bytes.NewReader(*c.Scripts))
-		if err := decoder.Decode(&scripts); err != nil || scripts == nil {
-			return core.Result{}, errors.New("the input scripts is not an array of strings")
-		}
-		if _, err := decoder.Token(); err != io.EOF {
-			return core.Result{}, errors.New("the input scripts has more than one JSON value")
-		}
-		return core.Start(activation, *c.Declaration, *c.Graph, *c.Table, scripts), nil
+		return core.StartJSON(activation, *c.Declaration, *c.Graph, *c.Table, *c.Scripts), nil
 	case "intake":
 		if !exact(c.Declaration, c.Graph, c.Table, c.Event) {
 			return core.Result{}, fault

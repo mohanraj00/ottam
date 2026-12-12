@@ -327,6 +327,7 @@ func (p *pass) active(task string) int {
 }
 
 // listen gives the event to each listener of its type, in the order of the declaration (P-10, K-5).
+// The event of a refused action or of a refused suggestion gets no call of listen (U-2, U-6).
 func (p *pass) listen(except string) {
 	for _, task := range p.d.events[p.e.typ].listeners {
 		if task == except {
@@ -439,10 +440,10 @@ func (p *pass) newerRank(sequence int) bool {
 	return slices.ContainsFunc(p.s.effects, func(e effect) bool { return e.kind == "rank" && e.sequence > sequence })
 }
 
-// suggest is the check of a suggested step (U-6).
-func (p *pass) suggest() {
+// suggest is the check of a suggested step (U-6). It tells if the suggestion is accepted.
+func (p *pass) suggest() bool {
 	suggested, _ := p.e.data.get("suggested")
-	result := obj("suggested", suggested, "result", "refused")
+	result, accepted := obj("suggested", suggested, "result", "refused"), false
 	held := p.s.router
 	stale := held == nil || held.effect != p.e.data.text("rank")
 	if !stale {
@@ -463,9 +464,10 @@ func (p *pass) suggest() {
 		}
 		// The receipt of router becomes the completed receipt of the vazhi result.
 		held.receipt, _ = routed.full.get("receipt")
-		result = obj("suggested", suggested, "result", "accepted")
+		result, accepted = obj("suggested", suggested, "result", "accepted"), true
 	}
 	p.suggestion = &result
+	return accepted
 }
 
 // timer is the pass of a timer event (T-3). It tells if the state has the timer.
@@ -572,13 +574,13 @@ func (p *pass) run() {
 		}
 		p.listen("")
 	case "action":
-		// A refused action has no effect (U-2), so no listener gets its event.
 		if task, accepted := p.act(); accepted && !p.halted {
 			p.listen(task)
 		}
 	case "suggestion":
-		p.suggest()
-		p.listen("")
+		if p.suggest() {
+			p.listen("")
+		}
 	case "timer":
 		if p.timer() {
 			p.listen("")
