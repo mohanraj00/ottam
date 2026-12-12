@@ -1,0 +1,383 @@
+package host
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile("../conformance/fixtures/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+const (
+	form   = `{"id": "form-1", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}, {"id": "p2", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}`
+	action = `{"id": "act-1", "source": "desk-app", "type": "desk-action", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}`
+	active = `{"status": "active", "timers": [], "cancel": [], "notifications": []}`
+)
+
+// desk gives the configuration of the library desk: the fixtures of the conformance vectors, an
+// application that admits each value and allows each actor, and a clock that the test sets.
+func desk(t *testing.T, store Store, now *time.Time) Config {
+	t.Helper()
+	script := func([]byte) []byte { return []byte(active) }
+	return Config{
+		Activation: fixture(t, "desk.activation.json"), Declaration: fixture(t, "desk.declaration.json"),
+		Graph: fixture(t, "desk.graph.json"), Table: fixture(t, "desk.table.json"),
+		Decide:    func([]byte) []byte { return []byte(`{"decision": "admit"}`) },
+		Authorize: func([]byte) []byte { return []byte(`{"decision": "allow"}`) },
+		Scripts:   map[string]Call{"renew": script, "reserve": script, "collect": script},
+		Store:     store,
+		Clock:     func() time.Time { return *now },
+	}
+}
+
+func start(t *testing.T, c Config) *Host {
+	t.Helper()
+	h, err := Start(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func submit(t *testing.T, h *Host, event, want string) {
+	t.Helper()
+	if status, err := h.Submit([]byte(event)); err != nil || status.Status != want {
+		t.Fatalf("the status of the event is %q, %v, want %q", status.Status, err, want)
+	}
+}
+
+func step(t *testing.T, h *Host) {
+	t.Helper()
+	if ok, err := h.Step(); err != nil || !ok {
+		t.Fatalf("the step gave %v, %v", ok, err)
+	}
+}
+
+// read gives one member of a JSON object as a Go value.
+func read(t *testing.T, object []byte, path ...string) any {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal(object, &v); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range path {
+		v = v.(map[string]any)[name]
+	}
+	return v
+}
+
+func storeState(t *testing.T, store *Memory) []byte {
+	t.Helper()
+	state, err := store.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state
+}
+
+// The neutral example of the issue: one submission and one action of the library desk. After each
+// pass, the store has the fact, the receipt, the pass record and the effect records.
+func TestSubmissionAndAction(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	h := start(t, desk(t, store, &now))
+	submit(t, h, form, "queued")
+	step(t, h)
+	state := storeState(t, store)
+	facts := read(t, state, "facts").([]any)
+	if len(facts) != 2 || facts[0].(map[string]any)["field"] != "member.branch" || facts[0].(map[string]any)["value"] != "North" {
+		t.Fatalf("the store does not have the two facts: %s", state)
+	}
+	passes, _ := store.Passes()
+	if len(passes) != 1 || read(t, passes[0].Event, "time") != "2026-12-11T09:00:00Z" || read(t, passes[0].Event, "sequence") != "1" {
+		t.Fatalf("the store does not have the event with its envelope: %v", passes)
+	}
+	// The record of a submission is its receipt (A-14).
+	receipt := read(t, passes[0].Record, "admission").([]any)
+	if len(receipt) != 2 || receipt[0].(map[string]any)["result"] != "admitted" {
+		t.Fatalf("the receipt is %v", receipt)
+	}
+	made := store.Effects()
+	if len(made) != 1 || read(t, made[0], "id") != "e1-1" || read(t, made[0], "kind") != "rank" || read(t, made[0], "state") != "pending" {
+		t.Fatalf("the effect records are %s", made)
+	}
+	// The host wrote sent, called vazhi and put the result in the queue (F-4 to F-6).
+	if got := read(t, state, "effects").([]any)[0].(map[string]any)["state"]; got != "sent" {
+		t.Fatalf("the state of e1-1 is %v", got)
+	}
+	step(t, h)
+	state = storeState(t, store)
+	if read(t, state, "router", "effect") != "e1-1" || read(t, state, "effects").([]any)[0].(map[string]any)["state"] != "done" {
+		t.Fatalf("the pass of the rank result did not write the member router: %s", state)
+	}
+	list := read(t, state, "router", "list").([]any)
+	if len(list) != 2 || list[0].(map[string]any)["step"] != "renew-loan" || list[0].(map[string]any)["score"] != "1.100000" {
+		t.Fatalf("the list after the list limit is %v", list)
+	}
+	now = now.Add(time.Minute)
+	submit(t, h, action, "queued")
+	step(t, h)
+	passes, _ = store.Passes()
+	record := passes[2].Record
+	if read(t, record, "action", "result") != "accepted" || read(t, record, "action", "instance") != "t3-1" ||
+		read(t, passes[2].Event, "time") != "2026-12-11T09:01:00Z" {
+		t.Fatalf("the record of the action is %s", record)
+	}
+	if tasks := read(t, storeState(t, store), "tasks").([]any); len(tasks) != 1 || tasks[0].(map[string]any)["status"] != "active" {
+		t.Fatalf("the task instances are %v", tasks)
+	}
+	if ok, err := h.Step(); ok || err != nil {
+		t.Fatalf("a step with an empty queue gave %v, %v", ok, err)
+	}
+	replay, err := h.Replay()
+	want := `{"status":"ok","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
+	if err != nil || string(replay.JSON()) != want {
+		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
+	}
+}
+
+// P-9: a failed commit changes nothing in the store, and the host does the pass again from the same state.
+func TestFailedCommit(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	h := start(t, desk(t, store, &now))
+	submit(t, h, form, "queued")
+	fault := errors.New("the transaction failed")
+	var lost Transition
+	store.CommitFault = func(tr Transition) error {
+		lost = tr
+		return fault
+	}
+	if ok, err := h.Step(); ok || !errors.Is(err, fault) {
+		t.Fatalf("the step gave %v, %v", ok, err)
+	}
+	if lost.Sequence != 1 || len(lost.Effects) != 1 || len(lost.Record) == 0 {
+		t.Fatalf("the transition of the failed commit is %+v", lost)
+	}
+	passes, _ := store.Passes()
+	if state := storeState(t, store); state != nil || len(passes) != 0 || len(store.Effects()) != 0 || len(store.Deliveries()) != 0 {
+		t.Fatalf("the failed commit changed the store: %s, %v", state, passes)
+	}
+	if event, ok, _ := store.Queued(2); ok {
+		t.Fatalf("the failed commit put an event in the queue: %s", event)
+	}
+	store.CommitFault = nil
+	step(t, h)
+	passes, _ = store.Passes()
+	if len(passes) != 1 || string(passes[0].Record) != string(lost.Record) {
+		t.Fatal("the second pass did not give the record of the first pass")
+	}
+	// A store refuses a transition that is not the next one.
+	if err := store.Commit(Transition{Sequence: 1}); err == nil {
+		t.Error("the store took the transition of the sequence 1 two times")
+	}
+	if err := store.Commit(Transition{Sequence: 3}); err == nil {
+		t.Error("the store took a transition with no event")
+	}
+}
+
+func TestStartRefused(t *testing.T) {
+	now := time.Now()
+	for name, change := range map[string]func(*Config){
+		"activation-missing": func(c *Config) { c.Activation = nil },
+		"script-missing":     func(c *Config) { c.Scripts["collect"] = nil },
+		"declaration-mismatch": func(c *Config) {
+			c.Declaration = append(c.Declaration, ' ')
+		},
+	} {
+		c := desk(t, &Memory{}, &now)
+		change(&c)
+		var refusal *Refusal
+		if _, err := Start(c); !errors.As(err, &refusal) || refusal.Operation != "start" || refusal.Result.Reason != name {
+			t.Errorf("%s: the start gave %v", name, err)
+		}
+	}
+	c := desk(t, &Memory{}, &now)
+	c.Clock = nil
+	if _, err := Start(c); err == nil {
+		t.Error("the host started with no clock")
+	}
+}
+
+// E-4 and E-5: a refused event and a second event with one ID do not go into the queue.
+// A change of a buffer or of the scripts of the caller after the start does not change the host (H-2).
+func TestStartCopiesTheConfiguration(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	c := desk(t, &Memory{}, &now)
+	h := start(t, c)
+	for _, buffer := range [][]byte{c.Activation, c.Declaration, c.Graph, c.Table} {
+		clear(buffer)
+	}
+	clear(c.Scripts)
+	submit(t, h, form, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	submit(t, h, action, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	state, err := h.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(state), `"task":"renew","status":"active"`) {
+		t.Fatalf("the action did not start the task: %s", state)
+	}
+	replay, err := h.Replay()
+	if err != nil || replay.Status != "ok" {
+		t.Fatalf("the replay has the status %q, %v", replay.Status, err)
+	}
+}
+
+// faulty is a store whose Enqueue fails one time for an event with the ID in fault.
+type faulty struct {
+	*Memory
+	fault string
+}
+
+func (f *faulty) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	if id == f.fault {
+		f.fault = ""
+		return false, errors.New("the store did not take the event")
+	}
+	return f.Memory.Enqueue(id, make)
+}
+
+// If the store does not take a result event, the host keeps the result. The next Step puts it in the
+// queue, and its pass applies it (F-6).
+func TestResultAfterFailedEnqueue(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &faulty{Memory: &Memory{}, fault: "result-e1-1"}
+	h := start(t, desk(t, store, &now))
+	submit(t, h, form, "queued")
+	// The store has the pass of the submission, so the step gives true with the error of the effect.
+	if done, err := h.Step(); !done || err == nil {
+		t.Fatalf("the step with the failed enqueue gave %v, %v", done, err)
+	}
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	passes, err := store.Passes()
+	if err != nil || len(passes) != 2 {
+		t.Fatalf("the store has %d passes, %v, want 2", len(passes), err)
+	}
+	if record := string(passes[1].Record); !strings.Contains(record, `"result":"e1-1"`) || !strings.Contains(record, `"ranked"`) {
+		t.Fatalf("the second pass did not apply the rank result: %s", record)
+	}
+	state, err := h.State()
+	if err != nil || strings.Contains(string(state), `"state":"sent"`) {
+		t.Fatalf("the state has an effect with no result: %s, %v", state, err)
+	}
+}
+
+func TestSubmitStatus(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	h := start(t, desk(t, store, &now))
+	status, err := h.Submit([]byte(strings.Replace(form, "member-form", "fine-paid", 1)))
+	if err != nil || status.Status != "refused" || status.Refusal.Reason != "unknown-event-type" {
+		t.Fatalf("the status is %+v, %v", status, err)
+	}
+	submit(t, h, form, "queued")
+	submit(t, h, form, "duplicate")
+	if _, ok, _ := store.Queued(2); ok {
+		t.Error("a refused event or a duplicate went into the queue")
+	}
+}
+
+// T-3 to T-7: a script sets a timer. When the timer is due, the host queues its event. The script
+// then asks for a notification, and the host records the delivery request and queues the result.
+func TestTimerAndDelivery(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	c := desk(t, store, &now)
+	c.Scripts["renew"] = func(input []byte) []byte {
+		var call struct{ Event struct{ Type string } }
+		if err := json.Unmarshal(input, &call); err != nil {
+			return nil
+		}
+		switch call.Event.Type {
+		case "desk-action":
+			return []byte(`{"status": "active", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-14T09:00:00Z"}], "cancel": [], "notifications": []}`)
+		case "return-reminder":
+			return []byte(`{"status": "active", "timers": [], "cancel": [], "notifications": [{"id": "n1", "body": {"text": "Your loan ends in 3 days."}}]}`)
+		}
+		return []byte(`{"status": "completed", "timers": [], "cancel": [], "notifications": []}`)
+	}
+	h := start(t, c)
+	// The action has the sequence 2, and the result of the rank effect e1-1 has the sequence 3.
+	submit(t, h, form, "queued")
+	submit(t, h, action, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if timers := read(t, storeState(t, store), "timers").([]any); len(timers) != 1 || timers[0].(map[string]any)["set"] != "2" {
+		t.Fatalf("the timers are %v", timers)
+	}
+	if due, err := h.Tick(); due != 0 || err != nil {
+		t.Fatalf("a timer was due before its time: %d, %v", due, err)
+	}
+	now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	passes, _ := store.Passes()
+	if len(passes) != 5 || read(t, passes[3].Event, "id") != "timer-r1-2" || read(t, passes[4].Event, "id") != "result-e4-1" {
+		t.Fatalf("the store has %d passes", len(passes))
+	}
+	deliveries := store.Deliveries()
+	if len(deliveries) != 1 || read(t, deliveries[0], "notification") != "n1" || read(t, deliveries[0], "body", "text") != "Your loan ends in 3 days." {
+		t.Fatalf("the delivery requests are %s", deliveries)
+	}
+	state := storeState(t, store)
+	if len(read(t, state, "timers").([]any)) != 0 || len(read(t, state, "notifications").([]any)) != 0 ||
+		read(t, state, "tasks").([]any)[0].(map[string]any)["status"] != "completed" {
+		t.Fatalf("the state after the delivery is %s", state)
+	}
+	replay, err := h.Replay()
+	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 5 {
+		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
+	}
+}
+
+// broken is a store that gives a state with no shape of P-6.
+type broken struct{ *Memory }
+
+func (broken) State() ([]byte, error) {
+	return []byte(`{"ottam":"state/1","sequence":"0","timers":[],"notifications":[],"effects":[],"facts":[],"proposals":[]}`), nil
+}
+
+// P-5: a refusal of pass stops the loop of the user, and the host reports it.
+func TestPassRefusalStopsTheLoop(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	h := start(t, desk(t, broken{store}, &now))
+	submit(t, h, form, "queued")
+	var refusal *Refusal
+	if ok, err := h.Step(); ok || !errors.As(err, &refusal) || refusal.Operation != "pass" || refusal.Result.Reason != "invalid-state" {
+		t.Fatalf("the step gave %v, %v", ok, err)
+	}
+	if refusal.Error() != "ottam: pass refused: invalid-state (input state)" {
+		t.Errorf("the error text is %q", refusal.Error())
+	}
+	if _, err := h.Step(); !errors.As(err, &refusal) {
+		t.Errorf("the second step gave %v", err)
+	}
+	if _, err := h.Submit([]byte(action)); !errors.As(err, &refusal) {
+		t.Errorf("the host took an event after the stop: %v", err)
+	}
+	if passes, _ := store.Passes(); len(passes) != 0 {
+		t.Error("the host committed a transition for the refused pass")
+	}
+}

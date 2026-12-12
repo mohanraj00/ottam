@@ -17,3 +17,7 @@ check:
 	@# The core must pass each vector: the runner must give the exit code 0. The build cache of Go keeps the command.
 	cd core && $(GO) build ./...
 	$(PYTHON) -B conformance/run.py --command "$(GO) run -C core ./cmd/ottam-conform" --out /dev/null
+	@# The module of the host has two requirements: the core of this checkout and the vazhi core.
+	cd host && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/host\ngithub.com/mohanraj00/ottam/core v0.0.0 => ../core\ngithub.com/mohanraj00/vazhi/core v0.1.0')"
+	@# The format check, the vet and the tests of the host.
+	cd host && test -z "$$(gofmt -l .)" && $(GO) vet ./... && $(GO) test ./...

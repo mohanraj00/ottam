@@ -1,0 +1,168 @@
+// Package host is the host of ottam for one process (SPEC.md, sections 6 to 10). The host starts
+// first, takes the events of one user, calls the core, commits each transition and does each effect.
+package host
+
+import (
+	"errors"
+	"sync"
+)
+
+// Transition is the transition of one pass (P-7), for one transaction of the store (P-9).
+type Transition struct {
+	Sequence int      // The sequence of the event of the pass.
+	State    []byte   // The state of the user after the pass. It has the effect records (P-6).
+	Effects  [][]byte // The effect records that the pass made, in their order.
+	Record   []byte   // The pass record.
+}
+
+// Pass is one event of the store that has a committed pass, with its pass record.
+type Pass struct {
+	Event  []byte
+	Record []byte
+}
+
+// Store is the store contract for one user. Each method is one transaction: after an error, the
+// store has no part of the change.
+type Store interface {
+	// Enqueue puts an event at the end of the queue (P-1, P-2). The store gives the sequence of the
+	// event to make, and make gives the bytes of the event. If the store has an event with this ID,
+	// the store changes nothing and gives false (E-5).
+	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	// State gives the state of the user after the last committed pass. A store with no committed
+	// pass gives nil.
+	State() ([]byte, error)
+	// Queued gives the event with this sequence. The second result is false when the queue does not
+	// have it.
+	Queued(sequence int) ([]byte, bool, error)
+	// Commit writes one transition: the new state with its effect records, and the pass record (P-9).
+	// The sequence of the transition must be the sequence of the last committed pass plus 1.
+	Commit(t Transition) error
+	// WriteSent writes the state in which the host wrote sent for an effect (F-4). With a delivery
+	// request that is not nil, the store also records that request (T-7).
+	WriteSent(state []byte, delivery []byte) error
+	// Passes gives each event that has a committed pass, in the order of the sequence, with its record.
+	Passes() ([]Pass, error)
+}
+
+// Memory is a store that keeps the records of one user in memory. The zero value is an empty store.
+type Memory struct {
+	// CommitFault is for a test of a failed transaction. If it is not nil, Commit calls it before the
+	// write. If it gives an error, the commit fails with that error.
+	CommitFault func(Transition) error
+
+	mu         sync.Mutex
+	ids        map[string]bool
+	events     [][]byte
+	state      []byte
+	records    [][]byte
+	effects    [][]byte
+	deliveries [][]byte
+}
+
+var errSequence = errors.New("the sequence of the transition is not the sequence of the last committed pass plus 1")
+
+func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ids[id] {
+		return false, nil
+	}
+	event, err := make(len(m.events) + 1)
+	if err != nil {
+		return false, err
+	}
+	if m.ids == nil {
+		m.ids = map[string]bool{}
+	}
+	m.ids[id] = true
+	m.events = append(m.events, copyOf(event))
+	return true, nil
+}
+
+func (m *Memory) State() ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return copyOf(m.state), nil
+}
+
+func (m *Memory) Queued(sequence int) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if sequence < 1 || sequence > len(m.events) {
+		return nil, false, nil
+	}
+	return copyOf(m.events[sequence-1]), true, nil
+}
+
+func (m *Memory) Commit(t Transition) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t.Sequence != len(m.records)+1 || t.Sequence > len(m.events) {
+		return errSequence
+	}
+	if m.CommitFault != nil {
+		if err := m.CommitFault(t); err != nil {
+			return err
+		}
+	}
+	// Each copy is ready before the first write, so the three writes cannot stop in the middle.
+	state, record := copyOf(t.State), copyOf(t.Record)
+	effects := make([][]byte, 0, len(t.Effects))
+	for _, e := range t.Effects {
+		effects = append(effects, copyOf(e))
+	}
+	m.state = state
+	m.records = append(m.records, record)
+	m.effects = append(m.effects, effects...)
+	return nil
+}
+
+func (m *Memory) WriteSent(state []byte, delivery []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.state = copyOf(state)
+	if delivery != nil {
+		m.deliveries = append(m.deliveries, copyOf(delivery))
+	}
+	return nil
+}
+
+func (m *Memory) Passes() ([]Pass, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]Pass, 0, len(m.records))
+	for i, record := range m.records {
+		out = append(out, Pass{Event: copyOf(m.events[i]), Record: copyOf(record)})
+	}
+	return out, nil
+}
+
+// Effects gives each effect record that a pass made, in the order of the commits, as the pass wrote
+// it. The state has the current form of each effect record.
+func (m *Memory) Effects() [][]byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return copyAll(m.effects)
+}
+
+// Deliveries gives each delivery request that the host recorded (T-7), in their order.
+func (m *Memory) Deliveries() [][]byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return copyAll(m.deliveries)
+}
+
+func copyOf(data []byte) []byte {
+	if data == nil {
+		return nil
+	}
+	return append([]byte{}, data...)
+}
+
+func copyAll(items [][]byte) [][]byte {
+	out := make([][]byte, 0, len(items))
+	for _, item := range items {
+		out = append(out, copyOf(item))
+	}
+	return out
+}
