@@ -19,7 +19,7 @@
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass` and `replay`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass` and `replay`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
 
 The module has two commands:
 
@@ -48,9 +48,10 @@ The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `
 
 After the tags, a module outside this repository got `core` and `host` `v0.1.0` from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
 
+After the release, `main` has the rules of four cases that the specification of `v0.1.0` does not give (#31, #32, #33 and #34). The [changelog](../CHANGELOG.md) gives them. No release has them.
+
 ## Next
 
-- The rules of the four cases that the specification does not give: #31, #32, #33 and #34. The core uses the recommended rule of #31, #32 and #34. It does not use the recommended rule of #33: the command `ottam-conform` gives no result for that case.
 - Stage 2: the store on a device, the link and the browser host (#14).
 
 ## Not yet done
