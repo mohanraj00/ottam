@@ -1,6 +1,6 @@
 # Ottam constitution
 
-Version 1, 2026-12-11.
+Version 2, 2026-12-13.
 
 This document has authority over the specification.
 
@@ -100,10 +100,11 @@ These items are out of scope:
     - The user agrees one time for a chat before screened text goes to a cloud model.
     - Each other text of the user in a request to a remote model passes the same screen, for example a part of the history.
     - A model on the device can use such information.
-5. **The data of a user stays with the user.** When the store is on the device, a server keeps no data of the loop of that user. Three exceptions apply, and the application declares each one:
+5. **The data of a user stays with the user.** When the store is on the device, a server keeps no data of the loop of that user. Four exceptions apply, and the application declares each one:
     - the necessary data for the login and the payment;
     - the record of a server check, with only the facts that the check needs. A request for a server check also has only those facts;
-    - an optional encrypted backup that the server cannot read.
+    - an optional encrypted backup that the server cannot read;
+    - for a usage limit, the number of the requests of the user and their cost, under a random label. The record has no content of a request and no identifier of a person. The server uses it only for the limit and erases it when the period ends.
 6. **No data of a user in a log or in telemetry.** Telemetry has counts of what the application did. It does not identify a person.
 7. **Each capture has a receipt, and each pass has a record.** One event is one pass. Each event that captures information about a user has a receipt, and that receipt is the record of its pass. One submission has one receipt, also when it gives several facts. An action that captures no such information needs no capture receipt. A replay of a pass checks the state and the ranked list. It calls no model, sends no notification again and does no external action again.
 8. **The declaration is the contract.** The application gives one versioned declaration, and each value that tuning can change is in it. A check command validates each version. The loop runs only from an activated version of the declaration. A person accepts each part of a version before its activation. One exception applies. An application can declare a policy with fixed checks for the graph and the tables of the router, and that policy then accepts those parts. Nothing activates from telemetry alone.
@@ -154,6 +155,10 @@ Change this constitution when the owner changes direction or evidence changes a 
 Change the governance block only with a new version of the template in `mohanraj00/.github`.
 
 ## Version log
+
+### Version 2, 2026-12-13
+
+Principle 5 permits a fourth exception: a server can count the requests and the cost of each user for the current period, under a random label. Reason: an operator cannot apply a usage limit for each user without a count at the server. The owner permitted counts only (#43).
 
 ### Version 1, 2026-12-11
 
