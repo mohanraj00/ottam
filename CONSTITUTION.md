@@ -1,6 +1,6 @@
 # Ottam constitution
 
-Version 2, 2026-12-13.
+Version 3, 2026-12-15.
 
 This document has authority over the specification.
 
@@ -59,7 +59,7 @@ An application owns these parts:
 
 Many tasks of a user can be open at the same time. A task is a script or a sub flow that vazhi ranks, and an application can use the two kinds together. An event can start other tasks.
 
-Ottam runs the loop. It does not rank the steps, decide the admission of a fact, decide an approval or write a response. Vazhi ranks the steps. The application decides the admission of each fact. When a model writes a response, it writes it from the list that ottam gives it. An application can also answer with fixed text and no model.
+Ottam runs the loop. It does not rank the steps, decide the admission of a fact, decide an approval or write a response. Vazhi ranks the steps. The application decides the admission of each fact. When a model writes a response, it writes it from the approved plan that ottam gives it. An application can also answer with fixed text and no model.
 
 An incoming action has an effect only after two checks. The application checks the actor and the tenant, and vazhi checks that the step is possible.
 
@@ -108,10 +108,10 @@ These items are out of scope:
 6. **No data of a user in a log or in telemetry.** Telemetry has counts of what the application did. It does not identify a person.
 7. **Each capture has a receipt, and each pass has a record.** One event is one pass. Each event that captures information about a user has a receipt, and that receipt is the record of its pass. One submission has one receipt, also when it gives several facts. An action that captures no such information needs no capture receipt. A replay of a pass checks the state and the ranked list. It calls no model, sends no notification again and does no external action again.
 8. **The declaration is the contract.** The application gives one versioned declaration, and each value that tuning can change is in it. A check command validates each version. The loop runs only from an activated version of the declaration. A person accepts each part of a version before its activation. One exception applies. An application can declare a policy with fixed checks for the graph and the tables of the router, and that policy then accepts those parts. Nothing activates from telemetry alone.
-9. **Vazhi decides the order.** Ottam changes no order of the ranked list. It gives the model only the first steps of the list, to the list limit of the declaration. The limit is from 1 to 3 steps, and the default is 3. A later release can add promoted outcomes, with a limit of 5 steps maximum.
+9. **Vazhi decides the order.** Ottam changes no order of the ranked list. It keeps only the first steps of the list, to the list limit of the declaration. The limit is from 1 to 3 steps, and the default is 3. A function that selects a step can get this list. A function that writes a reply gets only the approved plan, with one step of the list maximum. A turn with no step gives the model no step. A later release can add promoted outcomes, with a limit of 5 steps maximum.
 10. **An intent needs the user.** A model can propose an intent of a user. Only a confirmation of the user makes it a goal, and each new intent needs a new confirmation. Ottam gives a confirmed goal to vazhi as the focus of the user, and vazhi uses it in the order.
 11. **The link is strict.** A component shows a fact only through a declared binding. Each edit of a value goes through the admission gate.
-12. **The context of a model call is exact and short.** It is a pure function of the declaration, the named fields, the ranked list, the selected passages and the selected history. A function names what it needs.
+12. **The context of a model call is exact and short.** It is a pure function of the activated declaration, the named fields and their states, the list or the approved plan, the selected passages and the selected history. The declaration names each decision of the application that selects these inputs, and the record of the pass keeps those decisions. A function names what it needs.
 13. **Closed results.** A missing value, an unknown ID or a field that is not declared gives a refusal with a reason code. Ottam never uses a default in place of a missing value.
 14. **Direct dependencies only.** The core is a Go module. It uses the standard library and the cores of the projects in the table of the Purpose. To add a different dependency, first amend this principle.
 15. **The spec comes first.** A change of behavior is a change of the specification and of the conformance vectors, before the code.
@@ -155,6 +155,10 @@ Change this constitution when the owner changes direction or evidence changes a 
 Change the governance block only with a new version of the template in `mohanraj00/.github`.
 
 ## Version log
+
+### Version 3, 2026-12-15
+
+Principle 9 gives a function that writes a reply only the approved plan, with one step of the list maximum. A turn with no step gives the model no step. Principle 12 adds the states of the fields, the approved plan and the decisions of the application that select the inputs of the context. The boundaries say that a model writes a response from the approved plan. Reason: in #47 a turn can have no step, and in #55 a reply function gets only the plan. The earlier texts gave the list to each model call (#58).
 
 ### Version 2, 2026-12-13
 
