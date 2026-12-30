@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/mohanraj00/ottam/host"
 )
@@ -13,7 +14,8 @@ type CopyOptions struct {
 	// New gives a new store with no record, for one user.
 	New func(t testing.TB) host.CopyStore
 
-	// Reopen closes the store and opens the same data again. If it is nil, RunCopy skips the test CopyReopen.
+	// Reopen closes the store and opens the same data again. If it is nil, RunCopy skips each
+	// test that needs it.
 	Reopen func(t testing.TB, s host.CopyStore) host.CopyStore
 }
 
@@ -28,8 +30,11 @@ var copyChecks = []copyCheck{
 	{"CopyNotEmpty", false, copyNotEmpty},
 	{"CopyMark", false, copyMark},
 	{"CopyVersion", false, copyVersion},
+	{"CopyExclusive", false, copyExclusive},
+	{"CopyConsistent", false, copyConsistent},
 	{"CopyContinues", false, copyContinues},
 	{"CopyReopen", true, copyReopen},
+	{"CopyVersionReopen", true, copyVersionReopen},
 }
 
 // RunCopy runs each contract test of a CopyStore as a subtest with its own name. It does not run the tests of
@@ -179,6 +184,7 @@ func copyMark(t testing.TB, o CopyOptions) {
 		t.Fatalf("Copying gave %v, %v after EndCopy", copying, err)
 	}
 	want{user: "a", state: stateBytes("a", 2, "sent"), events: 3, passes: 2}.check(t, s)
+	sameContent(t, "the store after EndCopy", readRecords(t, s), wantRecords())
 }
 
 // B-3: each change gives a new version, also a write of the same state. IfVersion calls do only for the
@@ -238,7 +244,85 @@ func copyReopen(t testing.TB, o CopyOptions) {
 		t.Fatalf("EndCopy gave %v", err)
 	}
 	s = o.Reopen(t, s)
-	if copying, err := s.Copying(); copying || err != nil || len(readRecords(t, s).Events) != 3 {
+	if copying, err := s.Copying(); copying || err != nil {
 		t.Fatalf("Copying gave %v, %v after EndCopy and a stop", copying, err)
+	}
+	sameContent(t, "the store after EndCopy and a stop", readRecords(t, s), wantRecords())
+}
+
+// B-3: the version is a part of the data. A counter of the open store starts again after a stop, and then
+// two different contents have one version.
+func copyVersionReopen(t testing.TB, o CopyOptions) {
+	s, seen := o.New(t), map[string]bool{}
+	for sequence := 1; sequence <= 3; sequence++ {
+		enqueue(t, s, "a", sequence)
+		version := readRecords(t, s).Version
+		if seen[version] {
+			t.Fatal("after a stop and a change, the store has an earlier version again")
+		}
+		seen[version] = true
+		s = o.Reopen(t, s)
+	}
+}
+
+// B-3: no event goes into the store while do runs. The writer waits, or it gets an error.
+func copyExclusive(t testing.TB, o CopyOptions) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	type result struct {
+		queued bool
+		err    error
+	}
+	written, during := make(chan result, 1), false
+	same, err := s.IfVersion(readRecords(t, s).Version, func() error {
+		go func() {
+			queued, err := s.Enqueue("a-2", func(int) ([]byte, error) { return eventBytes("a", 2), nil })
+			written <- result{queued, err}
+		}()
+		select {
+		case r := <-written:
+			during = r.queued && r.err == nil
+			written <- r
+		case <-time.After(100 * time.Millisecond):
+		}
+		return nil
+	})
+	if r := <-written; !same || err != nil || during || (!r.queued && r.err == nil) {
+		t.Fatalf("IfVersion gave %v, %v, the writer got %v, %v, and its write during do was %v", same, err, r.queued, r.err, during)
+	}
+}
+
+// B-3: Records is one consistent read while a different goroutine commits passes.
+func copyConsistent(t testing.TB, o CopyOptions) {
+	const passes = 40
+	s := o.New(t)
+	for sequence := 1; sequence <= passes; sequence++ {
+		enqueue(t, s, "a", sequence)
+	}
+	commit(t, s, transition("a", 1))
+	done := make(chan error, 1)
+	go func() {
+		for sequence := 2; sequence <= passes; sequence++ {
+			if err := s.Commit(transition("a", sequence)); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for last := 0; last < passes; {
+		r := readRecords(t, s)
+		last = len(r.Passes)
+		if string(r.State) != string(stateBytes("a", last, "committed")) || len(r.Effects) != 2*last || len(r.Keys) != last {
+			t.Fatalf("Records gave %d passes, %d effects, %d keys and the state %s", last, len(r.Effects), len(r.Keys), r.State)
+		}
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("Commit gave %v", err)
+			}
+			done <- nil
+		default:
+		}
 	}
 }

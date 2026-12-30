@@ -72,10 +72,9 @@ func (c Calculation) result(request []byte) []byte {
 	return result
 }
 
-// Refusal is a refusal of a core operation that stops the host, a refusal of start (H-3) or of pass (P-5), or
-// a refusal of the copy of a user (B-5).
+// Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
 type Refusal struct {
-	Operation string // "start", "pass" or "copy".
+	Operation string // "start" or "pass".
 	Result    core.Result
 }
 

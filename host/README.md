@@ -82,6 +82,8 @@ If a member is nil, `Run` skips its tests, and the output names the member. A sk
 3. If the error is nil, start the host with the target. If not, continue with the source. For a second try, use a new empty store.
 4. Erase the source when you do not need it. `Copy` does not erase it.
 
+If you put a store in a wrapper type, give the wrapper the methods of `CopyStore` too. If not, `Start` cannot read the mark of an incomplete copy, and the first `Step` gives the error of the store.
+
 CAUTION: Do not run a host with each of the two stores at one time. The two stores then become different, and ottam cannot merge them.
 
 `Copy` does no effect. An effect with no result keeps its state, and the host does the rules of a stop when it starts with the target. `Copy` calls no part of the application. The result has only numbers and the digest of the state. Write only the numbers to a log, because a person can test a guess of a small state against the digest.

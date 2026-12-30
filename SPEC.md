@@ -973,7 +973,7 @@ Example: the person types the zone `44`, and the gate refuses it with `out-of-ra
 
 An application can move a user from one store to a different store, for example after a change of the database. This section gives one operation of the host for that copy. The core has no part in it, apart from the replay.
 
-**B-1.** The operation `copy` copies each record of one user from a source store to an empty target store, compares the two, and replays each pass from the target. It MUST NOT change a record of the source. It MUST NOT start a loop, do a pass, call the application, do an effect or make a key. The application MUST make sure that only one store of a user has a loop at one time. The operation does not erase the source. It does not merge two stores, and it does not change the version of a declaration.
+**B-1.** The operation `copy` copies each record of one user from a source store to an empty target store, compares the two, and replays each pass from the target. It MUST NOT change a record of the source. It MUST NOT start a loop, do a pass, call the application, do an effect or make a key. The application MUST make sure that only one store of a user has a loop at one time, and that no host runs with the target before the copy is complete. The operation does not erase the source. It does not merge two stores, and it does not change the version of a declaration.
 
 **B-2.** The records of a user are these, and the copy MUST keep their bytes and their order:
 
@@ -996,17 +996,17 @@ The state has only the effects that wait and one `rank` effect maximum (F-8). Th
 
 | Order | Step and check | Reason code |
 |---|---|---|
-| 1 | The source and the target are two different stores. | `same-store` |
-| 2 | The source does not have the mark of B-4. Then the target does not have it. | `copy-incomplete` |
-| 3 | The host reads the source (B-3). An error stops the operation. | No reason code |
+| 1 | The source does not have the mark of B-4. Then the target does not have it. | `copy-incomplete` |
+| 2 | The host reads the source (B-3). The source has one record or more. | `source-empty` |
+| 3 | The source has an event for each pass record, and the `sequence` of its state is the number of the pass records. A source with no state has no pass record. | `source-invalid` |
 | 4 | The target has no record of B-2. Then the target writes the mark and each record. | `target-not-empty` |
 | 5 | The host reads each record from the target. Each record has the same bytes and the same place as the record of the source. | `copy-different` |
 | 6 | The host replays each pass with the events, the records and the keys that it read from the target (Y-11). The replay does not refuse. | `replay-refused` |
 | 7 | Each pass has the result `equal`. | `replay-not-equal` |
-| 8 | No record of the source changed after step 3 (B-3). Then the target removes the mark. | `source-changed` |
+| 8 | No record of the source changed after step 2 (B-3). Then the target removes the mark. | `source-changed` |
 
-A refusal of the steps 1 to 4 MUST NOT change the target. After a refusal of a later step, the target keeps the mark. An error of a store is an error of the operation and not a refusal. The replay needs the files of each declaration of the store (Y-2). If a file is not there, a pass gives `inputs-unavailable`, and step 7 refuses.
+A copy of a store to itself gets the refusal of step 4, because the store has a record. A refusal of the steps 1 to 4 MUST NOT change the target. After a refusal of a later step, the target keeps the mark. An error of a store is an error of the operation and not a refusal. The replay needs the files of each declaration of the store (Y-2). If a file is not there, a pass gives `inputs-unavailable`, and step 7 refuses.
 
-**B-6.** The result of a complete copy MUST have only the number of the records of each kind and the digest of the bytes of the state (N-6). A store with no state gives no digest. The result, a refusal and an error of this operation MUST NOT have the content of a record or a key. The digest is the same for the same state. Thus a person who can guess a small state can test the guess, and an application SHOULD write only the numbers to a log.
+**B-6.** The result of a complete copy MUST have only the number of the records of each kind and the digest of the bytes of the state (N-6). A source with no state gives no digest. The result, a refusal and an error of this operation MUST NOT have the content of a record or a key. The digest is the same for the same state. Thus a person who can guess a small state can test the guess, and an application SHOULD write only the numbers to a log.
 
 Example: a library desk moves a member to a new database. The source has 4 events, 3 passes, 2 effect records, 2 delivery requests, a state and 3 keys. The host reads the same records from the target, each of the 3 passes gives `equal`, and the target becomes complete. The application then starts the host with the target and erases the source.

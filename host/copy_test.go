@@ -42,9 +42,9 @@ func records(t *testing.T, s *Memory) Records {
 }
 
 func reason(err error) string {
-	var refusal *Refusal
-	if errors.As(err, &refusal) && refusal.Operation == "copy" {
-		return refusal.Result.Reason
+	var refusal *CopyRefusal
+	if errors.As(err, &refusal) {
+		return refusal.Reason
 	}
 	return fmt.Sprint(err)
 }
@@ -81,8 +81,10 @@ func TestCopy(t *testing.T) {
 
 func TestCopyOfEmptyStore(t *testing.T) {
 	target := &Memory{}
-	if got, err := Copy(&Memory{}, target, nil); err != nil || got != (Copied{}) {
-		t.Fatalf("the copy gave %+v, %v", got, err)
+	for name, source := range map[string]*Memory{"a different store": {}, "the same store": target} {
+		if _, err := Copy(source, target, nil); reason(err) != "source-empty" {
+			t.Fatalf("%s: the copy gave %v", name, err)
+		}
 	}
 	if queued, err := target.Enqueue("e", func(int) ([]byte, error) { return []byte("{}"), nil }); !queued || err != nil {
 		t.Errorf("the target gave %v, %v", queued, err)
@@ -138,7 +140,11 @@ func TestCopyRefusals(t *testing.T) {
 		"a lost first key":         {want: "replay-refused", before: func(source, _ *Memory, _ *Config) { source.keys = source.keys[1:] }},
 		"a lost middle key":        {want: "replay-refused", before: func(source, _ *Memory, _ *Config) { source.keys = append(source.keys[:1], source.keys[2]) }},
 		"lost keys":                {want: "replay-refused", before: func(source, _ *Memory, _ *Config) { source.keys = nil }},
-		"a lost event":             {want: "replay-refused", before: func(source, _ *Memory, _ *Config) { source.events = source.events[:2] }},
+		"a lost event":             {want: "source-invalid", before: func(source, _ *Memory, _ *Config) { source.events = source.events[:2] }},
+		"a state of an earlier pass": {want: "source-invalid", before: func(source, _ *Memory, _ *Config) {
+			source.state = []byte(strings.Replace(string(source.state), `"sequence":"3"`, `"sequence":"2"`, 1))
+		}},
+		"a lost state": {want: "source-invalid", before: func(source, _ *Memory, _ *Config) { source.state = nil }},
 		"a changed event of a pass": {want: "replay-not-equal", before: func(source, _ *Memory, _ *Config) {
 			source.events[0] = []byte(strings.Replace(string(source.events[0]), "North", "South", 1))
 		}},
@@ -157,7 +163,8 @@ func TestCopyRefusals(t *testing.T) {
 		if reason(err) != item.want {
 			t.Errorf("%s: the copy gave %v, want %s", name, err, item.want)
 		}
-		if copying, _ := target.Copying(); copying != (item.want != "target-not-empty") {
+		early := item.want == "target-not-empty" || item.want == "source-invalid"
+		if copying, _ := target.Copying(); copying == early {
 			t.Errorf("%s: the mark of the target is %v", name, copying)
 		}
 		if item.want == "target-not-empty" && len(records(t, target).Events) != 1 {
@@ -165,8 +172,9 @@ func TestCopyRefusals(t *testing.T) {
 		}
 	}
 	source, c, _ := memberStore(t)
-	if _, err := Copy(source, source, files(c)); reason(err) != "same-store" {
-		t.Errorf("the copy to the same store gave %v", err)
+	before := records(t, source)
+	if _, err := Copy(source, source, files(c)); reason(err) != "target-not-empty" || !reflect.DeepEqual(before, records(t, source)) {
+		t.Errorf("the copy to the same store gave %v, or it changed the store", err)
 	}
 }
 

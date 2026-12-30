@@ -29,8 +29,9 @@ type Records struct {
 	State      []byte    // nil for a store with no committed pass.
 	Keys       []PassKey // In the order of the sequence.
 
-	// Version names the content of the store at the read. The store selects its form. Each change of a
-	// record must give a new version, also a WriteSent with the same bytes. Two stores can have different
+	// Version names the content of the store at the read. The store selects its form and keeps it with the
+	// records, not in the open store. Each change of a record must give a new version, also after a stop
+	// and also for a WriteSent with the same bytes. Two stores can have different
 	// versions for the same records, and the copy does not compare them.
 	Version string
 }
@@ -39,10 +40,12 @@ type Records struct {
 // methods of Store is complete for the loop of a user.
 type CopyStore interface {
 	Store
-	// Records gives each record in one consistent read (B-3). It also reads a store with the mark of B-4.
+	// Records gives each record in one consistent read, for example in one transaction (B-3). A different
+	// goroutine or process can write at the same time. Records also reads a store with the mark of B-4.
 	Records() (Records, error)
 	// IfVersion calls do only if the store has this version, and it gives false if not. No record changes
-	// from the check until do returns (B-3). do does not call this store.
+	// from the check until do returns (B-3): a write of a different goroutine or process waits, or it gives
+	// an error and changes nothing. do does not call this store.
 	IfVersion(version string, do func() error) (bool, error)
 	// BeginCopy writes the mark of B-4 and then each record. If the store has a record or the mark, it
 	// changes nothing and gives false. The check and the write of the mark are one transaction. The store
@@ -63,12 +66,9 @@ type Copied struct {
 
 // Copy copies each record of one user from source to the empty store target. It compares the records and
 // replays each pass from the target (B-1 to B-6). files has the declaration, the graph and the table of each
-// declaration of the store, in each order. If a check of B-5 fails, the error is a *Refusal with the reason
+// declaration of the store, in each order. If a check of B-5 fails, the error is a *CopyRefusal with the reason
 // code. The target is complete only when the error is nil. If not, use a new empty store for the next copy.
 func Copy(source, target CopyStore, files [][]byte) (Copied, error) {
-	if source == target {
-		return Copied{}, copyRefusal("same-store", "target")
-	}
 	for i, store := range []CopyStore{source, target} {
 		if copying, err := store.Copying(); err != nil {
 			return Copied{}, err
@@ -79,6 +79,12 @@ func Copy(source, target CopyStore, files [][]byte) (Copied, error) {
 	from, err := source.Records()
 	if err != nil {
 		return Copied{}, err
+	}
+	if len(from.Events)+len(from.Passes)+len(from.Effects)+len(from.Deliveries)+len(from.Keys) == 0 && from.State == nil {
+		return Copied{}, copyRefusal("source-empty", "source")
+	}
+	if !agrees(from) {
+		return Copied{}, copyRefusal("source-invalid", "source")
 	}
 	if empty, err := target.BeginCopy(from); err != nil {
 		return Copied{}, err
@@ -94,9 +100,6 @@ func Copy(source, target CopyStore, files [][]byte) (Copied, error) {
 	}
 	passes := make([]Pass, 0, len(to.Passes))
 	for i, record := range to.Passes {
-		if i >= len(to.Events) {
-			return Copied{}, copyRefusal("replay-refused", "source") // A pass record with no event.
-		}
 		passes = append(passes, Pass{Event: to.Events[i].Bytes, Record: record})
 	}
 	replayed := replay(files, passes, to.Keys)
@@ -128,8 +131,32 @@ func Copy(source, target CopyStore, files [][]byte) (Copied, error) {
 	return out, nil
 }
 
-func copyRefusal(reason, input string) error {
-	return &Refusal{Operation: "copy", Result: core.Result{Status: "refused", Reason: reason, Input: input}}
+// CopyRefusal is a refusal of the copy of a user (B-5), or of a start with a store that has the mark of an
+// incomplete copy (B-4).
+type CopyRefusal struct {
+	Reason string // A reason code of B-5.
+	Input  string // "source", "target", or "store" for a start.
+}
+
+// Error names the reason code and the store. It has no data of a user.
+func (r *CopyRefusal) Error() string {
+	return "ottam: copy refused: " + r.Reason + " (input " + r.Input + ")"
+}
+
+func copyRefusal(reason, input string) error { return &CopyRefusal{Reason: reason, Input: input} }
+
+// agrees tells if the number of the events, of the pass records and of the state agree (B-5, step 3). The
+// replay does not compare the state of the store, so it does not find this fault.
+func agrees(r Records) bool {
+	if len(r.Passes) > len(r.Events) {
+		return false
+	}
+	if r.State == nil {
+		return len(r.Passes) == 0
+	}
+	var last string
+	err := member(r.State, "sequence", &last)
+	return err == nil && last == strconv.Itoa(len(r.Passes)) && len(r.Passes) > 0
 }
 
 // sameRecords tells if the two stores have the same records in the same places (B-5, step 5).
