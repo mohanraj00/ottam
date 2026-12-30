@@ -58,7 +58,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `replay`, `replay-2` or `replay-3`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` or `replay-4`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -73,9 +73,11 @@ The inputs of each operation have these names. The specification uses the same n
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `pass-3` | The inputs of `pass-2` | V-1 |
+| `withdraw` | `declaration`, `graph`, `table`, `state`, `event`, `key`, and `records` and `queued`, each an array of inputs | G-4 |
 | `replay` | `files`, `events`, `records`, each an array of inputs | Y-2 |
 | `replay-2` | The inputs of `replay`, `after`, and `keys`, an array of inputs | Y-11 |
 | `replay-3` | The inputs of `replay-2`, and `sourced` | V-10 |
+| `replay-4` | The inputs of `replay`, `last`, and `keys`, `starts` and `start_keys`, each an array of inputs | G-9 |
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6). The inputs `scripts`, `calculations` and `calls` are JSON texts: the array of H-5, the array of H-6 and the array of P-8.
 
@@ -136,7 +138,7 @@ The check reads each vector and `SPEC.md`. It fails for these faults:
 - An entry of the requirement map with a clause ID that `SPEC.md` does not define, with a missing member, or with a test that does not exist.
 - With `--complete`: a clause with no vector and no entry in the requirement map, a reason code of X-6 with no refusal vector, or a code of X-7 with no vector.
 
-The report gives the number of clauses, of those that only vectors cite, of those with a test entry, and of exceptions.
+The report gives the number of clauses, of those that only vectors cite, of those with a test entry, of exceptions and of duties. An entry with two forms counts in each of them. The report also gives the number of entries with only a `duty`.
 
 ## Add or change a vector
 
@@ -150,15 +152,16 @@ Do not write an expected result from the output of an implementation. If an impl
 
 ## Requirement map
 
-A vector tests one call of an operation. One call cannot show some clauses in full, for example a duty of the host or of a store. The file [tests/requirements.json](../tests/requirements.json) has an entry for each of these clauses. The entry replaces the citations of the vectors for that clause. An entry has one of two forms:
+A vector tests one call of an operation. One call cannot show some clauses in full, for example a duty of the host, of a store or of the application. The file [tests/requirements.json](../tests/requirements.json) has an entry for each of these clauses. The entry replaces the citations of the vectors for that clause. An entry has one or more of three forms:
 
 | Members | Meaning |
 |---|---|
 | `tests` and `fault` | `tests` names one or more tests that observe the clause. `fault` names one wrong behavior and the assertion that then fails. |
 | `reason` and `issue` | An exception: no test of this repository can observe the clause. `issue` names the issue that has the work or the decision. |
+| `duty` | A part of the clause that another party must do, for example the application. `party` names the party. `text` is the exact sentence of the clause that gives the duty. `reason` tells why ottam cannot observe it. |
+
+Do not use `duty` for a rule that ottam must obey. If the clause also has such a rule, the entry also needs one of the two other forms.
 
 A test has a `tier` and a `test`. For the tier `vector`, `test` is the ID of a vector. For the tier `unit`, `test` is `<file>::<function>`, with the path from the root of the repository. The contract tests of a store are not functions with the name `Test`. An entry for one of them names `TestMemory` and `TestPlantedFaults`, and its `fault` names the contract test.
 
-The check proves that each clause has a test or an exception, and that each test exists. It does not prove that the test observes the clause. For each new or changed entry, read `fault` and find the assertion in the test. If the assertion cannot fail for that fault, the entry is wrong.
-
-Some clauses also give a duty to the application, and no test of this repository can see it: the pure calls of P-8, the pure calculations of M-5, and the one loop for the two stores of B-1.
+The check proves that each clause has a test, an exception or a duty, and that each test exists. It does not prove that the test observes the clause. For each new or changed entry, read `fault` and find the assertion in the test. If the assertion cannot fail for that fault, the entry is wrong. For each new or changed `duty`, read the full clause. The check does not find a rule for ottam that the entry does not name.

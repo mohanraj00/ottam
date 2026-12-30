@@ -19,6 +19,104 @@
       ],
       "fault": "The operation check reads the clock, so a file of the core imports the package time. The list of the permitted packages does not have time, and the check of the imports fails."
     },
+    "P-8": {
+      "tests": [
+        {"tier": "vector", "test": "pass-decide-output-not-json"},
+        {"tier": "vector", "test": "pass-calls-output-refused"}
+      ],
+      "fault": "The record gives an output that is not JSON as the member output with a JSON string. Then the record has no output_bytes in pass-decide-output-not-json, and the comparison of the results fails.",
+      "duty": {
+        "party": "application",
+        "text": "Each call MUST be a pure function of its input: it reads no clock, no random source, no file and no network, and it changes nothing.",
+        "reason": "A call is code of the application. Ottam sees its output and not what it reads."
+      }
+    },
+    "T-1": {
+      "tests": [
+        {"tier": "vector", "test": "pass-timer-active-instance"}
+      ],
+      "fault": "The pass gives a new timer the sequence of the event before it in set. The expected set of the timer r2 in pass-timer-active-instance is 5, the sequence of the event, and the comparison of the states fails.",
+      "duty": {
+        "party": "application",
+        "text": "A script MUST NOT put a value of a user in the ID (V-11).",
+        "reason": "A script is a function of the application. Ottam cannot know if an ID has a value of a user."
+      }
+    },
+    "A-21": {
+      "tests": [
+        {"tier": "vector", "test": "pass-2-group-removal"},
+        {"tier": "vector", "test": "pass-2-group-value-after-removal"},
+        {"tier": "vector", "test": "pass-2-group-removed-with-fact"}
+      ],
+      "fault": "The core gives the revision 1 to the value of a field that a group removed before. The expected revision in pass-2-group-value-after-removal is 3, and the comparison of the states fails.",
+      "duty": {
+        "party": "application",
+        "text": "It is not a withdrawal (G-1) and MUST NOT be shown to a person as an erase: the events, the records and the calls keep the earlier value, and a replay of an earlier pass does not change.",
+        "reason": "Ottam cannot see what the application shows to a person."
+      }
+    },
+    "M-3": {
+      "tests": [
+        {"tier": "vector", "test": "pass-2-calculation-declaration-changed"},
+        {"tier": "vector", "test": "pass-2-calculation-first-form"}
+      ],
+      "fault": "The core keeps the member calculations after a pass with a declaration of the first form. The expected state in pass-2-calculation-first-form does not have it, and the comparison of the states fails.",
+      "duty": {
+        "party": "application",
+        "text": "After the activation of a new declaration, a reader MUST NOT use an earlier result as a current result, also before the first pass with the new declaration.",
+        "reason": "The application reads the state with Host.State. Ottam cannot see how it uses a result."
+      }
+    },
+    "G-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawalLeavesNoTrace"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"}
+      ],
+      "fault": "The withdrawal keeps the timers that the value reached. Then a timer of the two stores is different in TestWithdrawalLeavesNoTrace, and the comparison of the records fails."
+    },
+    "G-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawalWithUnknownSources"},
+        {"tier": "vector", "test": "withdraw-event-source"}
+      ],
+      "fault": "The host puts a withdrawal in the queue without the check 8 of G-4. TestWithdrawalWithUnknownSources expects the status refused, and the comparison fails. If the host gives the status queued to a second withdrawal with the same ID, the comparison with duplicate in TestWithdrawal fails.",
+      "duty": {
+        "party": "application",
+        "text": "A script and a model MUST NOT ask for it.",
+        "reason": "Ottam cannot see which part of the application calls Host.Withdraw. The clause has two more duties: the application uses a different ID after the status duplicate, and it asks for no withdrawal while a host of an earlier release can do a pass."
+      }
+    },
+    "G-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestStopDuringWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"}
+      ],
+      "fault": "The host gives the withdrawal event to a pass. Then the pass refuses it with invalid-event, and the run of the queue in TestWithdrawal gives an error."
+    },
+    "G-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestStopDuringWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestSuggestionAfterWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestResultAfterRelease"},
+        {"tier": "vector", "test": "withdraw-one-form"}
+      ],
+      "fault": "The host does not erase the delivery requests of the erased passes. Then the store still has the title in TestWithdrawal, and the count of the value is not 0. If the host does not replace a late suggestion, TestSuggestionAfterWithdrawal finds its step."
+    },
+    "G-11": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestCopyAfterWithdrawal"}
+      ],
+      "fault": "The copy counts only the result equal. Then the copy of a store after a withdrawal gives replay-not-equal in TestCopyAfterWithdrawal, and the test fails."
+    },
+    "G-12": {
+      "duty": {
+        "party": "application",
+        "text": "An application that offers a withdrawal MUST tell the person these limits before the withdrawal, and also the limits of V-11:",
+        "reason": "Ottam cannot see the text that an application shows to a person. The clause has two more duties about the same text: it does not say that each copy of the value is erased, and the person accepts the erase before the application sends unknown_sources."
+      }
+    },
     "H-2": {
       "tests": [
         {"tier": "unit", "test": "host/host_test.go::TestStartRefused"},
@@ -30,7 +128,12 @@
       "tests": [
         {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"}
       ],
-      "fault": "The host puts the event in the queue with no time. Then the pass refuses the event with invalid-event, and the step in TestSubmissionAndAction fails."
+      "fault": "The host puts the event in the queue with no time. Then the pass refuses the event with invalid-event, and the step in TestSubmissionAndAction fails.",
+      "duty": {
+        "party": "application",
+        "text": "The sender MUST NOT put a value of a user in `id` (V-11).",
+        "reason": "Ottam cannot know if an ID has a value of a user."
+      }
     },
     "E-4": {
       "tests": [
@@ -234,7 +337,12 @@
         {"tier": "unit", "test": "host/calculation_test.go::TestCalculation"},
         {"tier": "unit", "test": "host/calculation_test.go::TestCalculationStopAtEachWrite"}
       ],
-      "fault": "The host uses the first result again for a request with other inputs. Then the price is 6.00 and not 7.00 in TestCalculation, and the comparison fails."
+      "fault": "The host uses the first result again for a request with other inputs. Then the price is 6.00 and not 7.00 in TestCalculation, and the comparison fails.",
+      "duty": {
+        "party": "application",
+        "text": "The calculation MUST be a pure function of the request: it reads no clock, no random source, no file and no network, it calls no model, and it changes nothing.",
+        "reason": "A calculation is code of the application. Ottam sees its result and not what it reads. The operation CheckCalculations finds only a result that is different from its test case."
+      }
     },
     "M-8": {
       "tests": [
@@ -254,7 +362,12 @@
       "tests": [
         {"tier": "unit", "test": "host/copy_test.go::TestCopy"}
       ],
-      "fault": "The copy does the effect that waits. Then the script has a result directly after the copy in TestCopy, and the check fails."
+      "fault": "The copy does the effect that waits. Then the script has a result directly after the copy in TestCopy, and the check fails.",
+      "duty": {
+        "party": "application",
+        "text": "The application MUST make sure that only one store of a user has a loop at one time, and that no host runs with the target before the copy is complete.",
+        "reason": "A copy sees the source and the target. It cannot see a different store of the user or a host that starts later."
+      }
     },
     "B-2": {
       "tests": [
@@ -284,7 +397,12 @@
       "tests": [
         {"tier": "unit", "test": "host/copy_test.go::TestCopyRefusals"}
       ],
-      "fault": "The copy does not compare the bytes of the target. Then the case a byte of an event of TestCopyRefusals gives replay-not-equal and not copy-different, and the comparison fails."
+      "fault": "The copy does not compare the bytes of the target. Then the case a byte of an event of TestCopyRefusals gives replay-not-equal and not copy-different, and the comparison fails.",
+      "duty": {
+        "party": "application",
+        "text": "If a role ended before that, the operation gives an error, and the application MUST NOT use the target.",
+        "reason": "Ottam cannot see what the application does after the error."
+      }
     },
     "B-6": {
       "tests": [
@@ -308,8 +426,11 @@
       "fault": "The host finds the range from the keys and not from the records. Then the refusal of a store that lost its first key names the records and not the keys in TestReplayWithKeys, and the comparison fails."
     },
     "V-11": {
-      "reason": "The clause is a duty of an application that offers a withdrawal. The withdrawal is for a later form, and ottam cannot see the text of an application.",
-      "issue": "#14"
+      "duty": {
+        "party": "application",
+        "text": "An application that offers a withdrawal MUST tell the person these limits before the withdrawal:",
+        "reason": "Ottam cannot see the text that an application shows to a person. The clause has a second duty, about a value of a user in an ID. The entries of E-1 and T-1 have that duty."
+      }
     },
     "W-1": {
       "tests": [

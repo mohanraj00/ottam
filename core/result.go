@@ -28,6 +28,10 @@ type Result struct {
 	Effects [][]byte // pass: the effect records that the pass made, each as JSON, in their order (P-7).
 	Record  []byte   // pass: the pass record, as JSON (P-11).
 
+	Start  []byte   // withdraw: the start record, as JSON (G-7). State has its state.
+	Erase  []int    // withdraw: the sequences that the store erases, in order (G-6).
+	Queued [][]byte // withdraw: the events that replace an affected event of the queue, in order (G-6).
+
 	json value
 }
 

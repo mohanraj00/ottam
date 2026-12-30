@@ -72,7 +72,7 @@ The interface `Store` changed after `v0.2.0`. These steps move the data. No byte
 
 ### An erase
 
-`Commit` can erase records, and `storetest` checks it. The host uses it only for the state of the earlier commit. In this version, no operation erases a fact of a user. The design is in [issue 14](https://github.com/mohanraj00/ottam/issues/14).
+`Commit` can erase records, and `storetest` checks it. The host uses it for the state of the earlier commit, and for the withdrawal of a value (G-8).
 
 A contract test shows only that the store does not give the bytes any more. A database can keep them for some time in free pages, in its transaction log, in a replica or in a backup. Write in the documents of your store where this occurs and for how long.
 
@@ -123,19 +123,45 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 - If the gate refuses the group, keep the text of the person in the form, show the present facts, and let the person decide. Do not send the edit again with a newer revision without the person.
 - The other form of a submission, with `proposals` and `confirms`, has no expected revision. An edit in that form can replace a newer value.
 
-## Sources of the facts
+## Withdraw a value
 
-Each item of the state and each pass record has the set of the fields whose value reached it (V-1 to V-9). The host writes these sets in each pass, and your application gives nothing for them. A later version uses the sets to erase what came from a value that a person withdraws ([issue 14](https://github.com/mohanraj00/ottam/issues/14)). The sets have the names of fields and no value.
+A person can take back a value that they gave. `Host.Withdraw` puts the withdrawal of one field in the queue. In its turn, the host erases each value of the field, each fact that was made from it, and each event and record that it reached (section 19). Check the person before this call. Do not call it from a script or for a model.
 
-- Do not put a value of a user in the ID of an event or in the ID of a timer (E-1, T-1). Ottam keeps the ID after an erase, and it cannot find such a value.
-- The store of an earlier release has no sources. Each item of that state gets the set `all`, because its sources are not known. A new revision of a fact in the same fact type then also gets the set `all`.
+```go
+status, err := h.Withdraw(host.Withdrawal{ID: "w-2026-12-20-1", Field: "member.branch"})
+```
 
-The sets have two limits (V-11). An application that offers a withdrawal must tell the person these limits before the withdrawal. You can use this text:
+The ID is yours, with 55 bytes maximum. A second call with the same ID gives `duplicate`. The withdrawal is complete after its `Step`: `State` does not have the fact then. If the person gives the field again, it is a new value with the next revision.
 
-> When you delete an answer, we also delete what we made from it. Two things stay:
+- Do not put a value of a user in an ID that you give, for example the ID of an event, of a proposal or of a timer (V-11). Ottam keeps the ID of an event after an erase, and it cannot find such a value.
+- `Replay` gives `erased` for an erased pass and `state-erased` for a pass with no state before it. It checks the store again from the withdrawal, with the result `start`.
+- `Commit` of your store can get many records to erase in one transaction. The number of the passes of the user is the limit.
+
+An application that offers a withdrawal must tell the person its limits before the withdrawal (V-11, G-12). You can use this text:
+
+> When you delete an answer, we also delete what we made from it, for example other answers that used it. Some things stay:
 >
 > - An answer in which you wrote the same information again. Delete that answer too.
 > - A step that you selected from a list. Your selection stays, also if the deleted answer changed the list.
+> - A message or a request that we sent before.
+> - Copies in our backups, until we delete them after [the time of your backups].
+> - A note that you once gave an answer to this question, with no answer in it.
+
+### A store of an earlier release
+
+A value from `v0.1.0` or `v0.2.0` has no known sources (V-4). Ottam cannot know if the withdrawn value reached it, so a withdrawal of one value erases each of them. Nothing can restore them. A value that the person gives later has known sources only if no earlier fact is in the same fact type.
+
+If a withdrawal erases a value of a different field only for this reason, the host refuses it. `Status` is `refused`, `Refusal.Reason` is `sources-unknown`, and the store does not change. Then do these steps:
+
+1. Tell the person that the withdrawal did not occur, and show them which answers go. `State` gives the facts and the open proposals.
+2. Let the person decide.
+3. If the person accepts, call `Withdraw` again with the same ID and with `UnknownSources: "erase"`.
+
+Do not send `UnknownSources` in each call. It then protects no person. You can add this text:
+
+> We changed our records after you gave some of your answers. We cannot see which of them used this answer. If you delete it, we also delete all these earlier answers: [the list]. You can give them again.
+
+Do not call `Withdraw` while a host of an earlier release can run for the same user (G-2). That host cannot do a withdrawal.
 
 ## Copy a user to a different store
 

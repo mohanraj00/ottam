@@ -1,0 +1,20 @@
+{
+  "id": "withdraw-record-later",
+  "clauses": ["G-4"],
+  "title": "A record has the sequence 2, which is the sequence of the withdrawal.",
+  "operation": "withdraw",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-1"}], "facts": [{"field": "loan.fine", "value": "4", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "sources": {"fields": ["loan.fine", "member.branch"], "timers": [], "notifications": [], "effects": ["c"], "facts": ["8", "4"], "proposals": [], "tasks": []}}},
+  "event": {"json": {"id": "withdraw-w2", "source": "host", "type": "withdrawal", "time": "2026-12-20T10:00:00Z", "sequence": "2", "data": {"field": "member.branch"}}},
+  "records": [{"json": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "from": ["loan.fine", "member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "from": ["loan.fine"]}}],
+  "queued": [{"json": {"id": "result-e1-1", "source": "host", "type": "effect-result", "time": "2026-12-20T10:00:05Z", "sequence": "3", "data": {"effect": "e1-1", "result": {"status": "ok", "list": []}}}}, {"json": {"id": "sug-4", "source": "desk-app", "type": "desk-suggestion", "time": "2026-12-20T10:00:05Z", "sequence": "4", "data": {"rank": "e1-1", "suggested": ["renew-loan"]}}}],
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "withdraw-one-form",
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-withdrawal-input",
+    "input": "records"
+  }
+}

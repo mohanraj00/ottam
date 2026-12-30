@@ -31,8 +31,9 @@ func main() {
 type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
-	Key, After, Sourced, Calculations                                   *[]byte
-	Files, Events, Records, Keys                                        *[][]byte
+	Key, After, Sourced, Calculations, Last                             *[]byte
+	Files, Events, Records, Keys, Queued, Starts                        *[][]byte
+	StartKeys                                                           *[][]byte `json:"start_keys"`
 }
 
 func run(in io.Reader, out io.Writer) error {
@@ -63,8 +64,9 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Last}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
+	later := c.Queued != nil || c.Starts != nil || c.StartKeys != nil // Only for the operations of section 19.
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
 	exact := func(wanted ...*[]byte) bool {
 		for _, input := range single {
@@ -81,7 +83,7 @@ func operate(c call) (core.Result, error) {
 				return false
 			}
 		}
-		return c.Files == nil && c.Events == nil && c.Records == nil && c.Keys == nil
+		return c.Files == nil && c.Events == nil && c.Records == nil && c.Keys == nil && !later
 	}
 	fault := fmt.Errorf("the call does not have the inputs of the operation %q", c.Operation)
 	switch c.Operation {
@@ -128,6 +130,16 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.Pass3JSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls, *c.Key), nil
+	case "withdraw":
+		if c.Declaration == nil || c.Graph == nil || c.Table == nil || c.State == nil || c.Event == nil || c.Records == nil || c.Queued == nil || c.Key == nil {
+			return core.Result{}, fault
+		}
+		return core.Withdraw(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Records, *c.Queued, *c.Key), nil
+	case "replay-4":
+		if c.Files == nil || c.Last == nil || c.Events == nil || c.Records == nil || c.Keys == nil || c.Starts == nil || c.StartKeys == nil {
+			return core.Result{}, fault
+		}
+		return core.Replay4(*c.Files, *c.Last, *c.Events, *c.Records, *c.Keys, *c.Starts, *c.StartKeys), nil
 	case "replay", "replay-2", "replay-3":
 		third := c.Operation == "replay-3"
 		second := third || c.Operation == "replay-2"
@@ -135,6 +147,9 @@ func operate(c call) (core.Result, error) {
 			if (input != nil) != (second && input == c.After || third && input == c.Sourced) {
 				return core.Result{}, fault
 			}
+		}
+		if later {
+			return core.Result{}, fault
 		}
 		for _, input := range lists {
 			if input == nil {

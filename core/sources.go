@@ -276,6 +276,21 @@ func (s *state) readSources(v value) bool {
 			}
 		}
 	}
+	// V-4: a fact and an open proposal have their own field as a source.
+	own := func(from set, field string) bool {
+		at, ok := s.names.at[field]
+		return from.all || (ok && from.has(at))
+	}
+	for _, f := range s.facts {
+		if !own(f.from, f.field) {
+			return false
+		}
+	}
+	for _, o := range s.proposals {
+		if !own(o.from, o.field) {
+			return false
+		}
+	}
 	// V-8: each path of the table is in one bitmap or more.
 	var used []set
 	s.each(func(one *set) {

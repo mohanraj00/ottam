@@ -1,0 +1,21 @@
+{
+  "id": "withdraw-removed-entry",
+  "clauses": ["G-5"],
+  "title": "A group removed the name of the second person, and its decision got the type of the membership. The person withdraws that type. The number of the persons goes also. The entry of the name gets the next revision and the empty set. The branch stays.",
+  "operation": "withdraw",
+  "declaration": {"file": "fixtures/desk-family.declaration.json", "sha256": "3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-1"}, {"field": "membership.kind", "value": "single", "revision": "4", "source": "user", "event": "form-1"}, {"field": "membership.persons", "value": "1", "revision": "2", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "removed": [{"field": "membership.second_name", "revision": "2"}], "sources": {"fields": ["member.branch", "membership.kind", "membership.persons", "membership.second_name"], "timers": [], "notifications": [], "effects": [], "facts": ["8", "c", "e"], "proposals": [], "tasks": [], "removed": ["f"]}}},
+  "event": {"json": {"id": "withdraw-w7", "source": "host", "type": "withdrawal", "time": "2026-12-20T10:00:00Z", "sequence": "7", "data": {"field": "membership.kind"}}},
+  "records": [{"json": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-3", "type": "member-form", "sequence": "3"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-4", "type": "member-form", "sequence": "4"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-5", "type": "member-form", "sequence": "5"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-6", "type": "member-form", "sequence": "6"}, "from": ["member.branch", "membership.kind", "membership.persons", "membership.second_name"]}}],
+  "queued": [],
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "effects": [{"id": "e7-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07", "state": "pending", "event": "withdraw-w7"}],
+    "start": {"ottam": "start/1", "event": {"id": "withdraw-w7", "type": "withdrawal", "sequence": "7"}, "erased": [{"first": "6", "last": "6"}], "state": {"ottam": "state/2", "sequence": "7", "timers": [], "notifications": [], "effects": [{"id": "e7-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07", "state": "pending", "event": "withdraw-w7"}], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "removed": [{"field": "membership.kind", "revision": "5"}, {"field": "membership.persons", "revision": "3"}, {"field": "membership.second_name", "revision": "3"}], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": ["0"], "facts": ["8"], "proposals": [], "tasks": [], "removed": ["0", "0", "0"]}}, "tag": "hmac-sha256:76a6de1d0220b17e91b44e90b1874fc54489afcd85165b9274691a4d0073140e"},
+    "erase": ["6", "7"],
+    "queued": []
+  }
+}

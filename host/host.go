@@ -76,7 +76,7 @@ func (c Calculation) result(request []byte) []byte {
 
 // Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
 type Refusal struct {
-	Operation string // "start" or "pass".
+	Operation string // "start", "pass" or "withdraw".
 	Result    core.Result
 }
 
@@ -89,7 +89,7 @@ func (r *Refusal) Error() string {
 type Status struct {
 	Status   string       // "queued", "duplicate" or "refused".
 	Sequence int          // Only with the status queued: the sequence of the event (P-2).
-	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3).
+	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3) or of a withdrawal (G-2).
 }
 
 // Host is the loop of one user in one process.
@@ -239,7 +239,9 @@ func (h *Host) Release() error {
 	}
 	err := h.writer.Release()
 	if err == nil {
-		h.writer = nil
+		// A different host can withdraw a value now, so this host keeps no result of a call (G-8). The search of F-9
+		// gives a result to the effect.
+		h.writer, h.results = nil, nil
 	}
 	return h.written(err)
 }
@@ -292,6 +294,109 @@ func (h *Host) Submit(event []byte) (Status, error) {
 		return Status{Status: "duplicate"}, nil
 	}
 	return Status{Status: "queued", Sequence: sequence}, nil
+}
+
+// Withdrawal asks for the withdrawal of the value of one field (G-2).
+type Withdrawal struct {
+	ID    string // An ID of 55 bytes maximum, with no value of a user.
+	Field string // The field path.
+	// UnknownSources is empty or "erase". A value from an earlier release has no known sources, so each withdrawal
+	// erases it. With "erase", the application says that the person saw this and accepted it (G-12).
+	UnknownSources string
+}
+
+// Withdraw puts the withdrawal of a value in the queue (G-2). The pass of its turn erases each value of the field, and
+// each record and each item that the value reached. The application must check the person before this call, and it must
+// tell the person the limits of G-12. If the withdrawal erases a value of a different field only because its sources are
+// not known, the status is refused with the reason sources-unknown, and the store does not change. Withdraw needs no role.
+func (h *Host) Withdraw(w Withdrawal) (Status, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.stopped != nil {
+		return Status{}, h.stopped
+	}
+	parts := map[string]string{"field": w.Field}
+	if w.UnknownSources != "" {
+		parts["unknown_sources"] = w.UnknownSources
+	}
+	data, err := encode(parts)
+	if err != nil {
+		return Status{}, err
+	}
+	const source, kind = "host", "withdrawal"
+	id := "withdraw-" + w.ID
+	event, err := envelope(id, source, kind, h.c.Clock(), 1, data)
+	if err != nil || !core.IsWithdrawal(event) {
+		return Status{}, errors.New("ottam: the ID, the field path or UnknownSources of a withdrawal is not correct")
+	}
+	state, err := h.state()
+	if err != nil {
+		return Status{}, err
+	}
+	if r := core.CheckWithdrawal(state, event); r.Reason == "sources-unknown" {
+		return Status{Status: "refused", Refusal: &r}, nil
+	} else if r.Status != "ok" {
+		return Status{}, &Refusal{Operation: "withdraw", Result: r}
+	}
+	queued, sequence, err := h.enqueue(h.c.Store, id, source, kind, data)
+	switch {
+	case err != nil:
+		return Status{}, err
+	case !queued:
+		return Status{Status: "duplicate"}, nil
+	}
+	return Status{Status: "queued", Sequence: sequence}, nil
+}
+
+// withdraw does the withdrawal event of the queue (G-3 to G-8). It gives the new state.
+func (h *Host) withdraw(state, event []byte, sequence int, key []byte) (Transition, []byte, error) {
+	_, records, err := h.c.Store.Read(KindEvent, KindPass, KindKey, KindEffect, KindDelivery, KindStart)
+	if err != nil {
+		return Transition{}, nil, err
+	}
+	var kept, queued []Record
+	for _, r := range records {
+		switch {
+		case r.Kind == KindPass || r.Kind == KindStart:
+			kept = append(kept, r)
+		case r.Kind == KindEvent && r.Sequence > sequence:
+			queued = append(queued, r)
+		}
+	}
+	slices.SortFunc(kept, func(a, b Record) int { return cmp.Compare(a.Sequence, b.Sequence) })
+	r := core.Withdraw(h.c.Declaration, h.c.Graph, h.c.Table, state, event, bytesOf(kept), bytesOf(queued), key)
+	if r.Status != "ok" {
+		h.stopped = &Refusal{Operation: "withdraw", Result: r}
+		return Transition{}, nil, h.stopped
+	}
+	t := transition(sequence, r, key)
+	for _, record := range records {
+		if _, erased := slices.BinarySearch(r.Erase, record.Sequence); erased {
+			t.Erase = append(t.Erase, record.Ref)
+		}
+	}
+	for _, data := range r.Queued {
+		var at string
+		if err := member(data, "sequence", &at); err != nil {
+			return Transition{}, nil, err
+		}
+		number, err := strconv.Atoi(at)
+		if err != nil {
+			return Transition{}, nil, err
+		}
+		ref := Ref{KindEvent, number, 1}
+		t.Erase, t.Put = append(t.Erase, ref), append(t.Put, Record{ref, data})
+	}
+	return t, r.State, nil
+}
+
+// bytesOf gives the bytes of the records.
+func bytesOf(records []Record) [][]byte {
+	out := make([][]byte, 0, len(records))
+	for _, r := range records {
+		out = append(out, r.Bytes)
+	}
+	return out
 }
 
 // state gives the state of the user (F-13). A store with no committed pass has the first state.
@@ -560,22 +665,48 @@ func (h *Host) Step() (bool, error) {
 	// system has no random source.
 	key := make([]byte, 32)
 	rand.Read(key)
+	if core.IsWithdrawal(event) {
+		t, next, err := h.withdraw(state, event, sequence+1, key)
+		if err != nil {
+			return false, err
+		}
+		if err := h.written(h.writer.Commit(t)); err != nil {
+			return false, err
+		}
+		return true, h.effects(next)
+	}
+	// G-8: a suggestion can name a list that a withdrawal erased. The pass then gets the event with no step.
+	late, replaced := core.LateSuggestion(state, event)
+	if replaced {
+		event = late
+	}
 	r := core.Pass3(h.c.Declaration, h.c.Graph, h.c.Table, state, event, application{&h.c}, key)
 	if r.Status != "ok" {
 		h.stopped = &Refusal{Operation: "pass", Result: r}
 		return false, h.stopped
 	}
-	if err := h.written(h.writer.Commit(transition(sequence+1, r, key))); err != nil {
+	t := transition(sequence+1, r, key)
+	if replaced {
+		ref := Ref{KindEvent, sequence + 1, 1}
+		t.Erase, t.Put = append(t.Erase, ref), append(t.Put, Record{ref, event})
+	}
+	if err := h.written(h.writer.Commit(t)); err != nil {
 		return false, err
 	}
 	return true, h.effects(r.State)
 }
 
-// transition gives the records of a pass (P-17). The state of the commit before it goes out of the store.
+// transition gives the records of a pass or of a withdrawal (P-17). The state of the commit before it goes out of the
+// store.
 func transition(sequence int, r core.Result, key []byte) Transition {
 	t := Transition{Sequence: sequence, Effects: len(r.Effects), Put: []Record{
-		{Ref{KindState, sequence, 1}, r.State}, {Ref{KindPass, sequence, 1}, r.Record}, {Ref{KindKey, sequence, 1}, key},
+		{Ref{KindState, sequence, 1}, r.State}, {Ref{KindKey, sequence, 1}, key},
 	}}
+	if r.Start != nil {
+		t.Put = append(t.Put, Record{Ref{KindStart, sequence, 1}, r.Start})
+	} else {
+		t.Put = append(t.Put, Record{Ref{KindPass, sequence, 1}, r.Record})
+	}
 	if sequence > 1 {
 		t.Erase = []Ref{{KindState, sequence - 1, 1}}
 	}
@@ -652,19 +783,18 @@ func (h *Host) Run() error {
 	}
 }
 
-// Replay does the operation replay-2 of the core on each committed pass of the store (Y-11), with the
-// files of the configuration. The range starts at the first pass that has a key. For a store with no key,
-// for example a store that only the release v0.1.0 wrote, it does the operation replay (Y-2). It calls no
-// application and does no effect.
+// Replay does the replay of the core that the records of the store need, with the files of the configuration: replay-4
+// after a withdrawal (G-9), replay-3 for a store with a record/3 (V-10), replay-2 for a store with a key (Y-11), and
+// replay in each other case (Y-2). It calls no application and does no effect.
 func (h *Host) Replay() (core.Result, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	// One read gives the three kinds, so a pass of a different host during the replay changes nothing here.
-	_, records, err := h.c.Store.Read(KindEvent, KindPass, KindKey)
+	// One read gives the kinds and the last commit, so a pass of a different host during the replay changes nothing here.
+	progress, records, err := h.c.Store.Read(KindEvent, KindPass, KindKey, KindStart)
 	if err != nil {
 		return core.Result{}, err
 	}
-	return replay(append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...), records)
+	return replay(append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...), records, progress.Passes)
 }
 
 // Pass is one committed pass: its event and its pass record.
@@ -673,28 +803,44 @@ type Pass struct {
 	Record []byte
 }
 
-// Passes gives each committed pass of a store, in the order of the sequence. It needs no host.
+// Passes gives each committed pass of a store, in the order of the sequence. It needs no host. A pass that a withdrawal
+// erased is not there, and a withdrawal is not a pass (G-8).
 func Passes(store Store) ([]Pass, error) {
-	_, records, err := store.Read(KindEvent, KindPass)
+	_, records, err := store.Read(KindEvent, KindPass, KindStart)
 	if err != nil {
 		return nil, err
 	}
-	return passes(records)
+	joined, err := passes(records)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Pass, 0, len(joined))
+	for _, p := range joined {
+		out = append(out, p.Pass)
+	}
+	return out, nil
 }
 
-// passes joins each pass record with its event.
-func passes(records []Record) ([]Pass, error) {
-	events, out := map[int][]byte{}, []Pass{}
+// numbered is a pass with its sequence.
+type numbered struct {
+	Pass
+	sequence int
+}
+
+// passes joins each pass record with its event. In a store with no start record, each sequence has its pass.
+func passes(records []Record) ([]numbered, error) {
+	events, out := map[int][]byte{}, []numbered{}
+	starts := len(kindsOf(records, KindStart)) > 0
 	for _, r := range records {
 		switch r.Kind {
 		case KindEvent:
 			events[r.Sequence] = r.Bytes
 		case KindPass:
 			event, ok := events[r.Sequence]
-			if !ok || r.Sequence != len(out)+1 {
+			if !ok || (!starts && r.Sequence != len(out)+1) {
 				return nil, errors.New("ottam: the store does not have each event and each record of its passes")
 			}
-			out = append(out, Pass{Event: event, Record: r.Bytes})
+			out = append(out, numbered{Pass{Event: event, Record: r.Bytes}, r.Sequence})
 		}
 	}
 	return out, nil

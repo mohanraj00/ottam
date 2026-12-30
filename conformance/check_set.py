@@ -48,29 +48,60 @@ def has_test(tier, test, vector_ids, base):
     return re.search(r'^[ \t]*(?:def|func) %s\(' % re.escape(function), text, flags=re.MULTILINE) is not None
 
 
-def map_errors(entries, clauses, vector_ids, base):
-    """Give the faults of the entries. An entry has a test and its fault, or a reason and its issue."""
+def clause_texts(text):
+    """Give the normative text of each clause, with one space for each group of white space. The text of a clause ends
+    at the next clause or heading. A paragraph that starts with Example or Note is not normative (SPEC.md, section 1)."""
+    parts = re.split(r'^\*\*([A-Z]-[0-9]+)\.\*\*', text, flags=re.MULTILINE)
+    texts = {}
+    for clause, body in zip(parts[1::2], parts[2::2]):
+        paragraphs = re.split(r'\n[ \t]*\n', re.split(r'^#', body, flags=re.MULTILINE)[0])
+        normative = [x for x in paragraphs if not x.lstrip().startswith(('Example', 'Note'))]
+        texts[clause] = ' '.join(' '.join(normative).split())
+    return texts
+
+
+def tests_errors(entry, vector_ids, base):
+    errors = [] if is_text(entry['fault']) else ['the fault must be a text']
+    if not isinstance(entry['tests'], list) or not entry['tests']:
+        return errors + ['tests must be an array of one or more tests']
+    for test in entry['tests']:
+        if not isinstance(test, dict) or set(test) != {'tier', 'test'} or test['tier'] not in TIERS or not is_text(test['test']):
+            errors.append('a test needs a tier of %s and a test' % ', '.join(TIERS))
+        elif not has_test(test['tier'], test['test'], vector_ids, base):
+            errors.append('the test %s does not exist' % test['test'])
+    return errors
+
+
+def duty_errors(duty, clause_text):
+    if not isinstance(duty, dict) or set(duty) != {'party', 'text', 'reason'} or not all(is_text(x) for x in duty.values()):
+        return ['a duty needs a party, a text and a reason']
+    text = ' '.join(duty['text'].split())
+    if text not in clause_text:
+        return ['the text of the duty is not in the clause']
+    if text == clause_text and len(re.findall(r'\b(?:MUST|SHOULD)\b', clause_text)) > 1:
+        return ['the text of the duty is the complete clause, and the clause has more than one MUST or SHOULD']
+    return []
+
+
+def map_errors(entries, texts, vector_ids, base):
+    """Give the faults of the entries. An entry has one or more of three forms: tests and their fault, a reason and its
+    issue, and a duty of another party."""
     errors = []
     for clause, entry in entries.items():
-        if clause not in clauses:
+        if clause not in texts:
             errors.append('requirements.json: %s is not a clause of SPEC.md' % clause)
+            continue
         members = set(entry) if isinstance(entry, dict) else set()
-        if members == {'reason', 'issue'}:
-            if not is_text(entry['reason']) or not is_text(entry['issue']) or not re.fullmatch('#[1-9][0-9]*', entry['issue']):
-                errors.append('requirements.json: %s: an exception needs a reason and an issue, for example #12' % clause)
-        elif members == {'tests', 'fault'}:
-            if not is_text(entry['fault']):
-                errors.append('requirements.json: %s: the fault must be a text' % clause)
-            if not isinstance(entry['tests'], list) or not entry['tests']:
-                errors.append('requirements.json: %s: tests must be an array of one or more tests' % clause)
-                continue
-            for test in entry['tests']:
-                if not isinstance(test, dict) or set(test) != {'tier', 'test'} or test['tier'] not in TIERS or not is_text(test['test']):
-                    errors.append('requirements.json: %s: a test needs a tier of %s and a test' % (clause, ', '.join(TIERS)))
-                elif not has_test(test['tier'], test['test'], vector_ids, base):
-                    errors.append('requirements.json: %s: the test %s does not exist' % (clause, test['test']))
+        forms = [form for form in ({'tests', 'fault'}, {'reason', 'issue'}, {'duty'}) if form <= members]
+        if not forms or members != set().union(*forms):
+            found = ['the members must be tests and fault, or reason and issue, or duty, or two or more of these forms']
         else:
-            errors.append('requirements.json: %s: the members must be tests and fault, or reason and issue' % clause)
+            found = tests_errors(entry, vector_ids, base) if 'tests' in members else []
+            if 'issue' in members and not (is_text(entry['reason']) and is_text(entry['issue'])
+                                           and re.fullmatch('#[1-9][0-9]*', entry['issue'])):
+                found.append('an exception needs a reason and an issue, for example #12')
+            found += duty_errors(entry['duty'], texts[clause]) if 'duty' in members else []
+        errors += ['requirements.json: %s: %s' % (clause, x) for x in found]
     return errors
 
 
@@ -85,7 +116,7 @@ def check(root, spec_path, complete):
         return {'passed': False, 'errors': [str(error)]}
     by_id = {vector['id']: vector for vector in vectors}
     entries = load_map(spec_path.parent / 'tests' / 'requirements.json')
-    errors = map_errors(entries, clauses, by_id, spec_path.parent)
+    errors = map_errors(entries, clause_texts(text), by_id, spec_path.parent)
     for vector in vectors:
         name, expected = vector['id'], vector['expected']
         for part in INPUTS[vector['operation']]:
@@ -115,17 +146,17 @@ def check(root, spec_path, complete):
                'record_codes_without_vector': [x for x in record_set if x not in recorded]}
     if complete:
         errors += ['%s: %s' % (name, ', '.join(values)) for name, values in missing.items() if values]
-    # An entry replaces the citations of the vectors for its clause.
-    mapped = [entries[x] for x in clauses if x in entries]
-    with_tests = sum(isinstance(entry, dict) and 'tests' in entry for entry in mapped)
+    # An entry replaces the citations of the vectors for its clause. An entry with two forms counts in each of them.
+    forms = [set(entries[x]) if isinstance(entries[x], dict) else set() for x in clauses if x in entries]
     requirements = {'total': len(clauses), 'cited_only': sum(x in cited and x not in entries for x in clauses),
-                    'with_test_entry': with_tests, 'exceptions': len(mapped) - with_tests}
+                    'with_test_entry': sum('tests' in x for x in forms), 'exceptions': sum('issue' in x for x in forms),
+                    'duties': sum('duty' in x for x in forms), 'only_duty': sum(x == {'duty'} for x in forms)}
     folders = {}
     for vector in vectors:
         folders[vector['folder']] = folders.get(vector['folder'], 0) + 1
     return {'passed': not errors, 'vectors': len(vectors), 'by_folder': folders, 'requirements': requirements,
             **missing, 'errors': errors,
-            'scope': 'The form of the set, and the citation, the test or the exception of each clause. It does not show '
+            'scope': 'The form of the set, and the citation, the test, the exception or the duty of each clause. It does not show '
                      'that a test observes its clause. No result of an implementation.'}
 
 

@@ -175,7 +175,7 @@ func Intake(declaration, graph, table, event []byte) Result {
 		return refuse("invalid-id", in).result()
 	}
 	// E-5: only the host makes an event ID with these prefixes.
-	if hasPrefix(id, "timer-") || hasPrefix(id, "result-") {
+	if hasPrefix(id, "timer-") || hasPrefix(id, "result-") || hasPrefix(id, withdrawPrefix) {
 		return refuse("reserved-event-id", in).result()
 	}
 	declared, ok := d.events[typ]

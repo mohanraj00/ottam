@@ -23,6 +23,7 @@ const (
 	KindState    Kind = "state"    // The state after the last commit (P-6).
 	KindEffect   Kind = "effect"   // An effect record as its pass wrote it (F-2).
 	KindDelivery Kind = "delivery" // A delivery request (T-7).
+	KindStart    Kind = "start"    // The start record of a withdrawal (G-7).
 )
 
 // Ref is the reference of one record of a user (P-17). It has no data of the user.
@@ -51,7 +52,7 @@ type Progress struct {
 	Sent    int // The number of these effects that are sent, from the effect 1.
 }
 
-// Transition is the transition of one pass (P-7), for one transaction of the store (P-9).
+// Transition is the transition of one pass (P-7) or of one withdrawal (G-8), for one transaction of the store (P-9).
 type Transition struct {
 	Sequence int      // The sequence of the event of the pass.
 	Erase    []Ref    // The records that the store erases, before it writes Put (P-18).
