@@ -7,9 +7,11 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import HERE, INPUTS, SetError, call_input, load_vectors, record_codes  # noqa: E402
+from run import HERE, INPUTS, SetError, call_input, load_json, load_vectors, record_codes  # noqa: E402
 
 CLAUSE = re.compile(r'^\*\*([A-Z]-[0-9]+)\.\*\*', flags=re.MULTILINE)
+# The tier vector names a vector of the set. The tier unit names a test function: <file>::<function>.
+TIERS = ('vector', 'unit')
 
 
 def table_codes(text, start, end):
@@ -18,11 +20,58 @@ def table_codes(text, start, end):
     return re.findall(r'^\| `([a-z-]+)` \|', table, flags=re.MULTILINE)
 
 
-def unlisted_clauses(readme):
-    """Give the clauses of the table 'Clauses with no vector' of README.md."""
-    section = readme.split('## Clauses with no vector', 1)[1] if '## Clauses with no vector' in readme else ''
-    rows = re.findall(r'^\| ([A-Z]-[0-9]+(?:, [A-Z]-[0-9]+)*) \|', section, flags=re.MULTILINE)
-    return [clause for row in rows for clause in row.split(', ')]
+def load_map(path):
+    """Give the entries of the requirement map."""
+    try:
+        data = load_json(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise SetError('%s: %s' % (path.name, error))
+    if not isinstance(data, dict) or set(data) != {'version', 'requirements'} or type(data['version']) is not int \
+            or data['version'] != 1 or not isinstance(data['requirements'], dict):
+        raise SetError(path.name + ': the map must have the version 1 and an object of requirements')
+    return data['requirements']
+
+
+def is_text(value):
+    return isinstance(value, str) and value.strip() != ''
+
+
+def has_test(tier, test, vector_ids, base):
+    """Find the vector or the test function. This does not show that a job runs the test."""
+    if tier == 'vector':
+        return test in vector_ids
+    name, _, function = test.partition('::')
+    path = base / name
+    if Path(name).is_absolute() or '..' in Path(name).parts or not path.is_file() or not function.lower().startswith('test'):
+        return False
+    text = path.read_text(encoding='utf-8', errors='replace')
+    return re.search(r'^[ \t]*(?:def|func) %s\(' % re.escape(function), text, flags=re.MULTILINE) is not None
+
+
+def map_errors(entries, clauses, vector_ids, base):
+    """Give the faults of the entries. An entry has a test and its fault, or a reason and its issue."""
+    errors = []
+    for clause, entry in entries.items():
+        if clause not in clauses:
+            errors.append('requirements.json: %s is not a clause of SPEC.md' % clause)
+        members = set(entry) if isinstance(entry, dict) else set()
+        if members == {'reason', 'issue'}:
+            if not is_text(entry['reason']) or not is_text(entry['issue']) or not re.fullmatch('#[1-9][0-9]*', entry['issue']):
+                errors.append('requirements.json: %s: an exception needs a reason and an issue, for example #12' % clause)
+        elif members == {'tests', 'fault'}:
+            if not is_text(entry['fault']):
+                errors.append('requirements.json: %s: the fault must be a text' % clause)
+            if not isinstance(entry['tests'], list) or not entry['tests']:
+                errors.append('requirements.json: %s: tests must be an array of one or more tests' % clause)
+                continue
+            for test in entry['tests']:
+                if not isinstance(test, dict) or set(test) != {'tier', 'test'} or test['tier'] not in TIERS or not is_text(test['test']):
+                    errors.append('requirements.json: %s: a test needs a tier of %s and a test' % (clause, ', '.join(TIERS)))
+                elif not has_test(test['tier'], test['test'], vector_ids, base):
+                    errors.append('requirements.json: %s: the test %s does not exist' % (clause, test['test']))
+        else:
+            errors.append('requirements.json: %s: the members must be tests and fault, or reason and issue' % clause)
+    return errors
 
 
 def check(root, spec_path, complete):
@@ -30,14 +79,13 @@ def check(root, spec_path, complete):
     clauses = CLAUSE.findall(text)
     reasons = table_codes(text, 'X-6', 'X-7')
     record_set = table_codes(text, 'X-7', 'N-1')
-    readme = root / 'README.md'
-    unlisted = unlisted_clauses(readme.read_text(encoding='utf-8')) if readme.is_file() else []
     try:
         vectors = load_vectors(root)
     except SetError as error:
         return {'passed': False, 'errors': [str(error)]}
     by_id = {vector['id']: vector for vector in vectors}
-    errors = ['README.md: %s is not a clause of SPEC.md' % x for x in unlisted if x not in clauses]
+    entries = load_map(spec_path.parent / 'tests' / 'requirements.json')
+    errors = map_errors(entries, clauses, by_id, spec_path.parent)
     for vector in vectors:
         name, expected = vector['id'], vector['expected']
         for part in INPUTS[vector['operation']]:
@@ -47,7 +95,6 @@ def check(root, spec_path, complete):
                 except SetError as error:
                     errors.append('%s: %s: %s' % (name, part, error))
         errors += ['%s: %s is not a clause of SPEC.md' % (name, x) for x in vector['clauses'] if x not in clauses]
-        errors += ['%s: %s is in the table of clauses with no vector' % (name, x) for x in vector['clauses'] if x in unlisted]
         tested = record_codes(expected)
         errors += ['%s: %s is not a code of X-7' % (name, x) for x in tested if x not in record_set]
         if expected['status'] == 'refused':
@@ -63,16 +110,23 @@ def check(root, spec_path, complete):
     cited = {clause for vector in vectors for clause in vector['clauses']}
     refused = {vector['expected'].get('reason') for vector in vectors if vector['expected']['status'] == 'refused'}
     recorded = {code for vector in vectors for code in record_codes(vector['expected'])}
-    missing = {'clauses_without_vector': [x for x in clauses if x not in cited and x not in unlisted],
+    missing = {'clauses_without_test': [x for x in clauses if x not in cited and x not in entries],
                'reason_codes_without_refusal': [x for x in reasons if x not in refused],
                'record_codes_without_vector': [x for x in record_set if x not in recorded]}
     if complete:
         errors += ['%s: %s' % (name, ', '.join(values)) for name, values in missing.items() if values]
+    # An entry replaces the citations of the vectors for its clause.
+    mapped = [entries[x] for x in clauses if x in entries]
+    with_tests = sum(isinstance(entry, dict) and 'tests' in entry for entry in mapped)
+    requirements = {'total': len(clauses), 'cited_only': sum(x in cited and x not in entries for x in clauses),
+                    'with_test_entry': with_tests, 'exceptions': len(mapped) - with_tests}
     folders = {}
     for vector in vectors:
         folders[vector['folder']] = folders.get(vector['folder'], 0) + 1
-    return {'passed': not errors, 'vectors': len(vectors), 'by_folder': folders, **missing, 'errors': errors,
-            'scope': 'The form of the set and its cover of SPEC.md only. No result of an implementation.'}
+    return {'passed': not errors, 'vectors': len(vectors), 'by_folder': folders, 'requirements': requirements,
+            **missing, 'errors': errors,
+            'scope': 'The form of the set, and the citation, the test or the exception of each clause. It does not show '
+                     'that a test observes its clause. No result of an implementation.'}
 
 
 def main(argv=None):
@@ -80,7 +134,7 @@ def main(argv=None):
     parser.add_argument('--set', default=str(HERE), help='the folder of the vector set')
     parser.add_argument('--spec', default=str(HERE.parent / 'SPEC.md'), help='the specification file')
     parser.add_argument('--complete', action='store_true',
-                        help='fail if a reason code, a code of X-7 or a clause that README.md does not list has no vector')
+                        help='fail if a clause has no vector and no entry in the map, or if a code has no vector')
     args = parser.parse_args(argv)
     try:
         report = check(Path(args.set), Path(args.spec), args.complete)

@@ -65,7 +65,7 @@ func (w *pausedWriter) WriteSent(sequence, number int, delivery []byte) (err err
 // W-1 to W-5: a second host takes the role at each point of the first host, and it does all work. After that,
 // the first host changes nothing and stops its loop, and it still takes an event of the application.
 func TestTwoHosts(t *testing.T) {
-	now, lost := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), 0
+	now, lost, results := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), 0, map[string]int{}
 	for at := 0; ; at++ {
 		if at == 100 {
 			t.Fatal("the first host does not come to its end")
@@ -87,6 +87,10 @@ func TestTwoHosts(t *testing.T) {
 			// The first host has fewer points than at, so the test has each one.
 			if err != nil || lost < 10 {
 				t.Fatalf("%s: the first host gave %v, and it lost the role %d times", name, err, lost)
+			}
+			// W-6: the script gets unknown when the first host wrote sent for the delivery.
+			if results["unknown"] == 0 || results["delivered"] == 0 {
+				t.Fatalf("the results of the delivery are %v, want each of the two results", results)
 			}
 			return
 		case <-stop.reached:
@@ -121,6 +125,7 @@ func TestTwoHosts(t *testing.T) {
 		if err := second.Run(); err != nil {
 			t.Fatalf("%s: the second host gave %v", name, err)
 		}
+		results[newTold]++
 		state, passes := storeState(t, store), contents(t, store).Progress.Passes
 		replay, err := second.Replay()
 		if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != passes || passes != 5 {
@@ -165,6 +170,8 @@ type calls struct {
 	commits []Transition
 	sent    map[int][]int // The numbers of the writes of sent for each sequence, in their order.
 	state   []byte        // The state record after the last write of sent of the first pass.
+	ran     *int          // The number of the calculations that ended.
+	before  []int         // This number at each write of sent of the first pass.
 }
 
 type callsWriter struct {
@@ -184,6 +191,9 @@ func (w callsWriter) Commit(t Transition) error {
 
 func (w callsWriter) WriteSent(sequence, number int, delivery []byte) error {
 	w.c.sent[sequence] = append(w.c.sent[sequence], number)
+	if sequence == 1 {
+		w.c.before = append(w.c.before, *w.c.ran)
+	}
 	err := w.Writer.WriteSent(sequence, number, delivery)
 	if sequence == 1 {
 		w.c.state, _, _ = w.c.Get(Ref{KindState, 1, 1})
@@ -191,12 +201,12 @@ func (w callsWriter) WriteSent(sequence, number int, delivery []byte) error {
 	return err
 }
 
-// F-12 and P-15: a pass with 64 calculations writes its state one time. The writes of sent have the order of
-// the numbers, not of the IDs, and they do not change the state record.
+// F-12, F-14 and P-15: a pass with 64 calculations writes its state one time. The writes of sent have the order
+// of the numbers, not of the IDs. Each call ends before the next write, and no write changes the state record.
 func TestManyEffects(t *testing.T) {
 	const many = 64
 	ran := 0
-	store := &calls{Memory: &Memory{}, sent: map[int][]int{}}
+	store := &calls{Memory: &Memory{}, sent: map[int][]int{}, ran: &ran}
 	c := shop(t, store, &ran)
 	var parts struct{ Calculations []map[string]any }
 	if err := json.Unmarshal(c.Declaration, &parts); err != nil {
@@ -223,9 +233,20 @@ func TestManyEffects(t *testing.T) {
 	if made < many || len(store.sent[1]) != made || ran != many {
 		t.Fatalf("the pass made %d effects, the host wrote sent for %d, and it did %d calculations", made, len(store.sent[1]), ran)
 	}
+	ended := 0
 	for i, number := range store.sent[1] {
 		if number != i+1 {
 			t.Fatalf("the numbers of the writes of sent are %v", store.sent[1])
+		}
+		if store.before[i] != ended {
+			t.Fatalf("at the write of sent for the effect %d, %d calculations ended, want %d", number, store.before[i], ended)
+		}
+		record, _, err := store.Get(Ref{KindEffect, 1, number})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if read(t, record, "kind") == "calculate" {
+			ended++
 		}
 	}
 	for _, r := range store.commits[0].Put {
