@@ -2,6 +2,7 @@ package host
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,8 +35,8 @@ func (p *paused) point(do func()) {
 	}
 }
 
-func (p *paused) Acquire() (writer Writer, err error) {
-	p.point(func() { writer, err = p.Memory.Acquire() })
+func (p *paused) Acquire(ctx context.Context) (writer Writer, err error) {
+	p.point(func() { writer, err = p.Memory.Acquire(ctx) })
 	if err != nil {
 		return nil, err
 	}
@@ -47,18 +48,18 @@ type pausedWriter struct {
 	p *paused
 }
 
-func (w *pausedWriter) Enqueue(id string, make func(int) ([]byte, error)) (queued bool, err error) {
-	w.p.point(func() { queued, err = w.Writer.Enqueue(id, make) })
+func (w *pausedWriter) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (queued bool, err error) {
+	w.p.point(func() { queued, err = w.Writer.Enqueue(ctx, id, make) })
 	return queued, err
 }
 
-func (w *pausedWriter) Commit(t Transition) (err error) {
-	w.p.point(func() { err = w.Writer.Commit(t) })
+func (w *pausedWriter) Commit(ctx context.Context, t Transition) (err error) {
+	w.p.point(func() { err = w.Writer.Commit(ctx, t) })
 	return err
 }
 
-func (w *pausedWriter) WriteSent(sequence, number int, delivery []byte) (err error) {
-	w.p.point(func() { err = w.Writer.WriteSent(sequence, number, delivery) })
+func (w *pausedWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) (err error) {
+	w.p.point(func() { err = w.Writer.WriteSent(ctx, sequence, number, delivery) })
 	return err
 }
 
@@ -81,7 +82,7 @@ func TestTwoHosts(t *testing.T) {
 		submit(t, first, form, "queued")
 		submit(t, first, action, "queued")
 		done := make(chan error, 1)
-		go func() { done <- first.Run() }()
+		go func() { done <- first.Run(ctx) }()
 		select {
 		case err := <-done:
 			// The first host has fewer points than at, so the test has each one.
@@ -96,7 +97,7 @@ func TestTwoHosts(t *testing.T) {
 		case <-stop.reached:
 		}
 		store.Revoke()
-		if err := second.Run(); err != nil {
+		if err := second.Run(ctx); err != nil {
 			t.Fatalf("%s: the second host gave %v", name, err)
 		}
 		before := contents(t, store)
@@ -109,25 +110,25 @@ func TestTwoHosts(t *testing.T) {
 			t.Fatalf("%s: the first host changed the store after it lost the role", name)
 		}
 		submit(t, first, strings.Replace(form, "form-1", "form-2", 1), "queued")
-		if _, again := first.Step(); again == nil || err != nil && !errors.Is(again, err) {
+		if _, again := first.Step(ctx); again == nil || err != nil && !errors.Is(again, err) {
 			t.Fatalf("%s: a later step of the first host gave %v", name, again)
 		}
 		if errors.Is(err, ErrWriterLost) {
 			lost++
 			// The role is free, but the host does not take it again (W-4).
-			if err := second.Release(); err != nil {
+			if err := second.Release(ctx); err != nil {
 				t.Fatalf("%s: the return of the role gave %v", name, err)
 			}
-			if _, err := first.Step(); !errors.Is(err, ErrWriterLost) {
+			if _, err := first.Step(ctx); !errors.Is(err, ErrWriterLost) {
 				t.Fatalf("%s: with a free role, the first host gave %v", name, err)
 			}
 		}
-		if err := second.Run(); err != nil {
+		if err := second.Run(ctx); err != nil {
 			t.Fatalf("%s: the second host gave %v", name, err)
 		}
 		results[newTold]++
 		state, passes := storeState(t, store), contents(t, store).Progress.Passes
-		replay, err := second.Replay()
+		replay, err := second.Replay(ctx)
 		if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != passes || passes != 5 {
 			t.Fatalf("%s: the replay of %d passes gave %s, %v", name, passes, replay.JSON(), err)
 		}
@@ -142,22 +143,22 @@ func TestRelease(t *testing.T) {
 	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	store := &Memory{}
 	first, second := start(t, desk(t, store, &now)), start(t, desk(t, store, &now))
-	if err := first.Release(); err != nil {
+	if err := first.Release(ctx); err != nil {
 		t.Fatalf("a release with no role gave %v", err)
 	}
 	submit(t, first, form, "queued")
 	step(t, first)
-	if _, err := second.Step(); !errors.Is(err, ErrWriterBusy) {
+	if _, err := second.Step(ctx); !errors.Is(err, ErrWriterBusy) {
 		t.Fatalf("the second host gave %v", err)
 	}
-	if _, err := second.Tick(); !errors.Is(err, ErrWriterBusy) {
+	if _, err := second.Tick(ctx); !errors.Is(err, ErrWriterBusy) {
 		t.Fatalf("the second host gave %v", err)
 	}
-	if err := first.Release(); err != nil {
+	if err := first.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
 	step(t, second)
-	if err := second.Release(); err != nil {
+	if err := second.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
 	submit(t, second, action, "queued")
@@ -179,24 +180,24 @@ type callsWriter struct {
 	c *calls
 }
 
-func (c *calls) Acquire() (Writer, error) {
-	writer, err := c.Memory.Acquire()
+func (c *calls) Acquire(ctx context.Context) (Writer, error) {
+	writer, err := c.Memory.Acquire(ctx)
 	return callsWriter{writer, c}, err
 }
 
-func (w callsWriter) Commit(t Transition) error {
+func (w callsWriter) Commit(ctx context.Context, t Transition) error {
 	w.c.commits = append(w.c.commits, t)
-	return w.Writer.Commit(t)
+	return w.Writer.Commit(ctx, t)
 }
 
-func (w callsWriter) WriteSent(sequence, number int, delivery []byte) error {
+func (w callsWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
 	w.c.sent[sequence] = append(w.c.sent[sequence], number)
 	if sequence == 1 {
 		w.c.before = append(w.c.before, *w.c.ran)
 	}
-	err := w.Writer.WriteSent(sequence, number, delivery)
+	err := w.Writer.WriteSent(ctx, sequence, number, delivery)
 	if sequence == 1 {
-		w.c.state, _, _ = w.c.Get(Ref{KindState, 1, 1})
+		w.c.state, _, _ = w.c.Get(ctx, Ref{KindState, 1, 1})
 	}
 	return err
 }
@@ -241,7 +242,7 @@ func TestManyEffects(t *testing.T) {
 		if store.before[i] != ended {
 			t.Fatalf("at the write of sent for the effect %d, %d calculations ended, want %d", number, store.before[i], ended)
 		}
-		record, _, err := store.Get(Ref{KindEffect, 1, number})
+		record, _, err := store.Get(ctx, Ref{KindEffect, 1, number})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -257,14 +258,14 @@ func TestManyEffects(t *testing.T) {
 	if !bytes.Equal(store.state, store.commits[0].part(KindState)) {
 		t.Fatal("a write of sent changed the state record")
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	state := storeState(t, store.Memory)
 	if got := strings.Count(string(state), `"status":"current"`); got != many {
 		t.Fatalf("the state has %d current results", got)
 	}
-	if replay, err := h.Replay(); err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(store.commits) {
+	if replay, err := h.Replay(ctx); err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(store.commits) {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
 	}
 }
@@ -284,7 +285,7 @@ func TestStoreWithWrongState(t *testing.T) {
 		store := &Memory{}
 		h := start(t, desk(t, store, &now))
 		submit(t, h, form, "queued")
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 		change(store)
@@ -293,11 +294,11 @@ func TestStoreWithWrongState(t *testing.T) {
 			t.Errorf("%s: the host did a rank call", name)
 			return nil
 		}
-		if state, err := h.State(); err == nil {
+		if state, err := h.State(ctx); err == nil {
 			t.Errorf("%s: the host gave the state %s", name, state)
 		}
 		before := contents(t, store)
-		if done, err := h.Step(); done || err == nil {
+		if done, err := h.Step(ctx); done || err == nil {
 			t.Errorf("%s: the step gave %v, %v", name, done, err)
 		}
 		if !reflect.DeepEqual(before, contents(t, store)) {

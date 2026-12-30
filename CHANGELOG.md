@@ -9,6 +9,7 @@ Each release has an entry. The newest entry is first.
   - `Commit` erases records and writes records in one transaction (P-18).
   - The store keeps the number of the effects that are `sent` beside the state (P-15). A write of `sent` does not write the state again (F-12 to F-14).
 - One writer for each store (section 17). `Store.Acquire` gives the role, and each write of the loop checks it. A second host gets `ErrWriterBusy`, and a host that lost the role gets `ErrWriterLost` and stops its loop. `Host.Release` returns the role. `Submit` needs no role (#73).
+- Change of the interfaces `host.Store`, `host.Writer` and `host.CopyStore`: each method takes a `context.Context` first. `host.Start`, `host.Passes`, `host.Copy` and each method of `Host` that uses the store also take it. The core and the calls of the application do not get it. P-19 has the rules. `Enqueue` can call `make` more than once. `storetest` has five new contract tests and the new option `FailAcquire` (#16).
 - New function `host.Passes`. It gives the committed passes of a store. The methods `Memory.Effects` and `Memory.Deliveries` are removed: use `Read`.
 - New operation `host.Copy`. It copies one user from a store to an empty store, compares each record and replays each pass from the target (section 16). A target with an incomplete copy has a mark, and no host starts with it (#64).
 - New optional interface `host.CopyStore` for a store that can take part in a copy. `Memory` has it, and `storetest.RunCopy` has its contract tests (#64).

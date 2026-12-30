@@ -59,6 +59,29 @@ A store gives the role of the writer to one host at a time (section 17 of the sp
 
 The role cannot stop a call that the earlier host started. A `rank` call or a calculation can occur two times with the same request. A delivery can get the result `unknown`, although it occurred.
 
+### The end of a wait
+
+Each method of the store takes a `context.Context`, and so does each method of the host that uses the store (P-19). Use it for a time limit or for a request that ended. A store with a network connection gives the context to its driver.
+
+| When the context ends | What is in the store | What to do |
+|---|---|---|
+| Before a call | Nothing changed | Call again with a new context |
+| During a call | The full change or nothing of it. The error does not tell which one. | Call again with a new context. For `Submit` and `Withdraw`, use the same ID: `duplicate` tells that the store has it. |
+| During a call of your application | The host keeps the result | Call `Step` or `Run` again. The host puts the result in the queue and does not repeat the call. |
+
+- An ended context does not stop the loop permanently. The same host continues with a new context, because it reads the store again in each `Step`.
+- `Run` and `Step` do not stop a script, a decision or a calculation in the middle. These calls get no context.
+- If a context ended, `Release` needs a new one. If not, the store keeps the role until it ends by itself. If a context ends during `Release`, call it again. If the second call gives `ErrWriterLost`, the role is free. Start a new `Host` to continue.
+- After a write of `sent` with an unknown result, a delivery gets the result `unknown`, as after a stop of the process (F-9).
+
+If you write a store, obey these rules also:
+
+- If a call waits for a lock, a connection or a different transaction, end this wait with the context. A check before the wait is not sufficient.
+- Do not bind the role to the context of `Acquire`. For example, do not keep a transaction that this context ends.
+- If `Acquire` gives an error, end the role that the store possibly gave.
+- Do not give `ErrWriterLost` for an ended context. The host does not continue after that error.
+- Give an error for which `errors.Is` finds the error of the context.
+
 ### Move a store of `v0.2.0`
 
 The interface `Store` changed after `v0.2.0`. These steps move the data. No byte of a record changes.
@@ -108,10 +131,11 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 | `Second` | Two processes with one store have one writer, and each one can add an event. |
 | `Revoke` | A writer that lost its role changes nothing. |
 | `NewTwo` | Two users in one database stay apart. |
+| `FailAcquire` | An `Acquire` that gives an error leaves no role. |
 | `FailCommit` | A fault during `Commit` leaves the complete earlier content. |
 | `FailWriteSent` | A fault during `WriteSent` leaves the earlier number and no delivery request. |
 
-If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `Revoke`, `FailCommit` and `FailWriteSent`. For a store that two processes can open, also give `Second`.
+If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `Revoke`, `FailAcquire`, `FailCommit` and `FailWriteSent`. For a store that two processes can open, also give `Second`.
 
 ## Change facts together
 
@@ -128,7 +152,7 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 A person can take back a value that they gave. `Host.Withdraw` puts the withdrawal of one field in the queue. In its turn, the host erases each value of the field, each fact that was made from it, and each event and record that it reached (section 19). Check the person before this call. Do not call it from a script or for a model.
 
 ```go
-status, err := h.Withdraw(host.Withdrawal{ID: "w-2026-12-20-1", Field: "member.branch"})
+status, err := h.Withdraw(ctx, host.Withdrawal{ID: "w-2026-12-20-1", Field: "member.branch"})
 ```
 
 The ID is yours, with 55 bytes maximum. A second call with the same ID gives `duplicate`. The withdrawal is complete after its `Step`: `State` does not have the fact then. If the person gives the field again, it is a new value with the next revision.

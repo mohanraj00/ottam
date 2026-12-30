@@ -2,6 +2,7 @@ package storetest
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -35,6 +36,8 @@ var copyChecks = []copyCheck{
 	{"CopyExclusive", false, copyExclusive},
 	{"CopyConsistent", false, copyConsistent},
 	{"CopyContinues", false, copyContinues},
+	{"CopyEndedContext", false, copyEndedContext},
+	{"CopyWaitEnds", false, copyWaitEnds},
 	{"CopyReopen", true, copyReopen},
 	{"CopyVersionReopen", true, copyVersionReopen},
 }
@@ -83,7 +86,7 @@ func (w want) contents() host.Contents {
 
 func readContents(t testing.TB, s host.CopyStore) host.Contents {
 	t.Helper()
-	c, err := s.Contents()
+	c, err := s.Contents(ctx)
 	if err != nil {
 		t.Fatalf("Contents gave %v", err)
 	}
@@ -106,16 +109,85 @@ func sameContents(t testing.TB, what string, got, want host.Contents) {
 
 func begin(t testing.TB, s host.CopyStore, c host.Contents) {
 	t.Helper()
-	if empty, err := s.BeginCopy(c); !empty || err != nil {
+	if empty, err := s.BeginCopy(ctx, c); !empty || err != nil {
 		t.Fatalf("BeginCopy of an empty store gave %v, %v", empty, err)
 	}
 }
 
 func end(t testing.TB, s host.CopyStore) {
 	t.Helper()
-	if err := s.EndCopy(); err != nil {
+	if err := s.EndCopy(ctx); err != nil {
 		t.Fatalf("EndCopy gave %v", err)
 	}
+}
+
+// P-19: with a context that ended before the call, each method of a copy gives the error of that context and changes
+// nothing. The same copy then works with a new context.
+func copyEndedContext(t testing.TB, o CopyOptions) {
+	source, target := o.New(t), o.New(t)
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	refused := func(name string, err error) {
+		t.Helper()
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s with a context that ended gave %v, want context.Canceled", name, err)
+		}
+	}
+	w := full(t, source)
+	c := readContents(t, source)
+	_, err := source.Contents(ended)
+	refused("Contents", err)
+	_, err = target.BeginCopy(ended, c)
+	refused("BeginCopy", err)
+	begin(t, target, c)
+	refused("EndCopy", target.EndCopy(ended))
+	if _, _, err := target.Read(ctx); !errors.Is(err, host.ErrCopyIncomplete) {
+		t.Fatalf("a read after EndCopy with a context that ended gave %v, want ErrCopyIncomplete", err)
+	}
+	called := false
+	_, err = source.IfVersion(ended, c.Version, func() error { called = true; return nil })
+	refused("IfVersion", err)
+	if called {
+		t.Fatal("IfVersion called do with a context that ended")
+	}
+	end(t, target)
+	sameContents(t, "the target", readContents(t, target), w.contents())
+}
+
+// waitLimit is the time after which a call that did not return is a fault.
+var waitLimit = 5 * time.Second
+
+// P-19, B-3: an event that waits for IfVersion returns when its context ends, before do returns. It changes nothing.
+func copyWaitEnds(t testing.TB, o CopyOptions) {
+	s := o.New(t)
+	w := full(t, s)
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	done, waits := make(chan error, 1), false
+	same, err := s.IfVersion(ctx, readContents(t, s).Version, func() error {
+		go func() {
+			_, err := s.Enqueue(short, "a-late", func(int) ([]byte, error) { return []byte("a late event"), nil })
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			done <- err
+		case <-time.After(waitLimit):
+			waits = true
+		}
+		return nil
+	})
+	if !same || err != nil {
+		t.Fatalf("IfVersion of the present version gave %v, %v", same, err)
+	}
+	late := <-done
+	if waits {
+		t.Fatal("Enqueue waits after the end of its context")
+	}
+	if late == nil {
+		t.Fatal("Enqueue changed the store while do of IfVersion ran")
+	}
+	sameContents(t, "the store", readContents(t, s), w.contents())
 }
 
 // B-2: Contents gives the exact bytes of each record, before and after a copy. It gives no erased record, but
@@ -144,7 +216,7 @@ func copyNotEmpty(t testing.TB, o CopyOptions) {
 		w want
 		s host.CopyStore
 	}{{want{user: "a", events: 1}, event}, {full(t, all), all}} {
-		if empty, err := item.s.BeginCopy(want{user: "b", events: 2, passes: 1}.contents()); empty || err != nil {
+		if empty, err := item.s.BeginCopy(ctx, want{user: "b", events: 2, passes: 1}.contents()); empty || err != nil {
 			t.Fatalf("BeginCopy of a store with %d events gave %v, %v, want false and no error", item.w.events, empty, err)
 		}
 		item.w.check(t, item.s)
@@ -154,13 +226,13 @@ func copyNotEmpty(t testing.TB, o CopyOptions) {
 // incomplete tells that a store with the mark of B-4 refuses each operation of Store.
 func incomplete(t testing.TB, s host.CopyStore, content host.Contents) {
 	t.Helper()
-	_, acquired := s.Acquire()
-	_, enqueued := s.Enqueue("new", func(int) ([]byte, error) { return []byte("{}"), nil })
-	_, _, read := s.Read(host.KindState)
-	_, _, progress := s.Read()
-	_, _, get := s.Get(ref(host.KindEvent, 1, 1))
+	_, acquired := s.Acquire(ctx)
+	_, enqueued := s.Enqueue(ctx, "new", func(int) ([]byte, error) { return []byte("{}"), nil })
+	_, _, read := s.Read(ctx, host.KindState)
+	_, _, progress := s.Read(ctx)
+	_, _, get := s.Get(ctx, ref(host.KindEvent, 1, 1))
 	refusals(t, map[string]error{"Acquire": acquired, "Enqueue": enqueued, "Read": read, "Read of the progress": progress, "Get": get})
-	if empty, err := s.BeginCopy(content); empty || err != nil {
+	if empty, err := s.BeginCopy(ctx, content); empty || err != nil {
 		t.Fatalf("a second BeginCopy gave %v, %v, want false and no error", empty, err)
 	}
 	sameContents(t, "the store during a copy", readContents(t, s), content)
@@ -182,8 +254,8 @@ func copyMark(t testing.TB, o CopyOptions) {
 	writer := acquire(t, s)
 	begin(t, s, w.contents())
 	incomplete(t, s, w.contents())
-	_, enqueued := writer.Enqueue("new", func(int) ([]byte, error) { return []byte("{}"), nil })
-	refusals(t, map[string]error{"Enqueue of the writer": enqueued, "Commit": writer.Commit(transition("a", 3)), "WriteSent": writer.WriteSent(2, 2, nil)})
+	_, enqueued := writer.Enqueue(ctx, "new", func(int) ([]byte, error) { return []byte("{}"), nil })
+	refusals(t, map[string]error{"Enqueue of the writer": enqueued, "Commit": writer.Commit(ctx, transition("a", 3)), "WriteSent": writer.WriteSent(ctx, 2, 2, nil)})
 	release(t, writer)
 	incomplete(t, s, w.contents())
 	end(t, s)
@@ -210,11 +282,11 @@ func copyVersion(t testing.TB, o CopyOptions) {
 		{"WriteSent", func() { sent(t, w, 1, 1, nil) }},
 	} {
 		calls, fault := 0, errors.New("a fault of do")
-		if same, err := s.IfVersion(version, func() error { calls++; return fault }); !same || !errors.Is(err, fault) || calls != 1 {
+		if same, err := s.IfVersion(ctx, version, func() error { calls++; return fault }); !same || !errors.Is(err, fault) || calls != 1 {
 			t.Fatalf("IfVersion with the present version gave %v, %v and %d calls", same, err, calls)
 		}
 		change.do()
-		if same, err := s.IfVersion(version, func() error { calls++; return nil }); same || err != nil || calls != 1 {
+		if same, err := s.IfVersion(ctx, version, func() error { calls++; return nil }); same || err != nil || calls != 1 {
 			t.Fatalf("after %s, IfVersion with the earlier version gave %v, %v and %d calls", change.name, same, err, calls)
 		}
 		if version = readContents(t, s).Version; seen[version] {
@@ -276,9 +348,9 @@ func copyExclusive(t testing.TB, o CopyOptions) {
 		err    error
 	}
 	written, during := make(chan result, 1), false
-	same, err := s.IfVersion(readContents(t, s).Version, func() error {
+	same, err := s.IfVersion(ctx, readContents(t, s).Version, func() error {
 		go func() {
-			queued, err := s.Enqueue("a-2", func(int) ([]byte, error) { return eventBytes("a", 2), nil })
+			queued, err := s.Enqueue(ctx, "a-2", func(int) ([]byte, error) { return eventBytes("a", 2), nil })
 			written <- result{queued, err}
 		}()
 		select {
@@ -306,7 +378,7 @@ func copyConsistent(t testing.TB, o CopyOptions) {
 	done := make(chan error, 1)
 	go func() {
 		for sequence := 2; sequence <= passes; sequence++ {
-			if err := errors.Join(w.WriteSent(sequence-1, 1, nil), w.WriteSent(sequence-1, 2, nil), w.Commit(transition("a", sequence))); err != nil {
+			if err := errors.Join(w.WriteSent(ctx, sequence-1, 1, nil), w.WriteSent(ctx, sequence-1, 2, nil), w.Commit(ctx, transition("a", sequence))); err != nil {
 				done <- err
 				return
 			}

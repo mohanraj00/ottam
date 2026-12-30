@@ -2,10 +2,12 @@ package host
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/mohanraj00/ottam/core"
 )
@@ -30,19 +32,22 @@ type CopyStore interface {
 	Store
 	// Contents gives the content in one consistent read, for example in one transaction (B-3). A different
 	// goroutine or process can write at the same time. Contents also reads a store with the mark of B-4.
-	Contents() (Contents, error)
+	Contents(ctx context.Context) (Contents, error)
 	// IfVersion calls do only if the store has this version, and it gives false if not. No record changes
 	// from the check until do returns (B-3): a write of a different goroutine or process waits, or it gives
 	// an error and changes nothing. do does not call this store.
-	IfVersion(version string, do func() error) (bool, error)
+	IfVersion(ctx context.Context, version string, do func() error) (bool, error)
 	// BeginCopy writes the mark of B-4 and then the content. If the store has the mark or had an event, it
 	// changes nothing and gives false. The check and the write of the mark are one transaction. The store
 	// can write the records in later transactions. After an error, the mark can be in the store.
-	BeginCopy(c Contents) (bool, error)
+	BeginCopy(ctx context.Context, c Contents) (bool, error)
 	// EndCopy removes the mark. Before it, each method of Store and of Writer gives ErrCopyIncomplete, with
 	// one exception: Release returns the role.
-	EndCopy() error
+	EndCopy(ctx context.Context) error
 }
+
+// releaseWait is the time limit for the return of the role after a copy.
+const releaseWait = 10 * time.Second
 
 // Copied is the result of a complete copy: the number of the records of each kind (B-6). It can go to a log.
 type Copied map[Kind]int
@@ -54,12 +59,12 @@ type Copied map[Kind]int
 //
 // Copy takes the role of the writer of the two stores and returns it at the end (W-1). Thus no host does a pass
 // during the copy.
-func Copy(source, target CopyStore, files [][]byte) (out Copied, err error) {
+func Copy(ctx context.Context, source, target CopyStore, files [][]byte) (out Copied, err error) {
 	for _, store := range []struct {
 		name string
 		CopyStore
 	}{{"source", source}, {"target", target}} {
-		writer, taken := store.Acquire()
+		writer, taken := store.Acquire(ctx)
 		switch {
 		case errors.Is(taken, ErrCopyIncomplete):
 			return nil, copyRefusal("copy-incomplete", store.name)
@@ -70,17 +75,20 @@ func Copy(source, target CopyStore, files [][]byte) (out Copied, err error) {
 		}
 		// If the role ended during the copy, a different host possibly wrote to the store.
 		defer func() {
-			if released := writer.Release(); released != nil && err == nil {
+			// The role goes back also when ctx ended.
+			back, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseWait)
+			defer cancel()
+			if released := writer.Release(back); released != nil && err == nil {
 				out, err = nil, released
 			}
 		}()
 	}
-	return copyRecords(source, target, files)
+	return copyRecords(ctx, source, target, files)
 }
 
 // copyRecords does the steps 2 to 8 of B-5. The caller has the role of the writer of the two stores.
-func copyRecords(source, target CopyStore, files [][]byte) (Copied, error) {
-	from, err := source.Contents()
+func copyRecords(ctx context.Context, source, target CopyStore, files [][]byte) (Copied, error) {
+	from, err := source.Contents(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -90,12 +98,12 @@ func copyRecords(source, target CopyStore, files [][]byte) (Copied, error) {
 	if !agrees(from) {
 		return nil, copyRefusal("source-invalid", "source")
 	}
-	if empty, err := target.BeginCopy(from); err != nil {
+	if empty, err := target.BeginCopy(ctx, from); err != nil {
 		return nil, err
 	} else if !empty {
 		return nil, copyRefusal("target-not-empty", "target")
 	}
-	to, err := target.Contents()
+	to, err := target.Contents(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +131,7 @@ func copyRecords(source, target CopyStore, files [][]byte) (Copied, error) {
 	if good != len(results.Passes) || good != to.Progress.Passes {
 		return nil, copyRefusal("replay-not-equal", "source")
 	}
-	if unchanged, err := source.IfVersion(from.Version, target.EndCopy); err != nil {
+	if unchanged, err := source.IfVersion(ctx, from.Version, func() error { return target.EndCopy(ctx) }); err != nil {
 		return nil, err
 	} else if !unchanged {
 		return nil, copyRefusal("source-changed", "source")

@@ -66,7 +66,7 @@ func edit(id string, changes ...string) string {
 // sends an edit from the earlier revision.
 func Example_group() {
 	t, store := &testing.T{}, &Memory{}
-	h, err := Start(family(t, store))
+	h, err := Start(ctx, family(t, store))
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -78,12 +78,12 @@ func Example_group() {
 		edit("form-3", "kind 1 single", "persons 1 1", "second_name 1 -"),
 		edit("form-4", "kind 1 family", "persons 1 3"),
 	} {
-		if _, err := h.Submit([]byte(event)); err != nil {
+		if _, err := h.Submit(ctx, []byte(event)); err != nil {
 			fmt.Println(err)
 			return
 		}
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		fmt.Println(err)
 		return
 	}
@@ -102,7 +102,7 @@ func Example_group() {
 		}
 		fmt.Println(strings.Join(entries, ", "))
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	fmt.Println(strings.Count(string(replay.JSON()), `"result":"equal"`), "of", len(passes), "passes equal,", err)
 	// Output:
 	// kind admitted 1, persons admitted 1, second_name admitted 1
@@ -119,7 +119,7 @@ func TestGroupWithNoCall(t *testing.T) {
 	c.DecideGroup = nil
 	h := start(t, c)
 	submit(t, h, edit("form-1", "kind 0 family"), "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	passes, _ := store.Passes()

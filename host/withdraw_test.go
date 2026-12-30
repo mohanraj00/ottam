@@ -24,7 +24,7 @@ func book(id, title, fine string) string {
 // withdraw asks for a withdrawal and checks the status.
 func withdraw(t testing.TB, h *Host, id, field, want string) {
 	t.Helper()
-	if status, err := h.Withdraw(Withdrawal{ID: id, Field: field}); err != nil || status.Status != want {
+	if status, err := h.Withdraw(ctx, Withdrawal{ID: id, Field: field}); err != nil || status.Status != want {
 		t.Fatalf("the status of the withdrawal is %q, %v, want %q", status.Status, err, want)
 	}
 }
@@ -56,7 +56,7 @@ func TestWithdrawal(t *testing.T) {
 	h := start(t, echo(t, store, &now))
 	run := func() {
 		t.Helper()
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,17 +88,17 @@ func TestWithdrawal(t *testing.T) {
 	submit(t, h, book("form-3", "Maps", "5"), "queued")
 	submit(t, h, book("form-2", "Zanzibar", "4"), "duplicate")
 	run()
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || !regexp.MustCompile(`^\{"status":"ok","passes":\[(\{"sequence":"\d+","result":"(equal|erased|state-erased|start)"\},?)+\]\}$`).Match(replay.JSON()) ||
 		strings.Count(string(replay.JSON()), "erased") < 3 || strings.Count(string(replay.JSON()), "equal") < 3 {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
 	}
-	passes, err := Passes(store)
+	passes, err := Passes(ctx, store)
 	if err != nil || len(passes) == 0 || len(passes) >= contents(t, store).Progress.Passes {
 		t.Errorf("the store has %d passes, %v", len(passes), err)
 	}
 	for id, field := range map[string]string{"W": "loan.fine", "w2": "fine", strings.Repeat("a", 56): "loan.fine"} {
-		if status, err := h.Withdraw(Withdrawal{ID: id, Field: field}); err == nil {
+		if status, err := h.Withdraw(ctx, Withdrawal{ID: id, Field: field}); err == nil {
 			t.Errorf("a withdrawal with the ID %s and the field %s gave %v", id, field, status)
 		}
 	}
@@ -116,17 +116,17 @@ func TestStopDuringWithdrawal(t *testing.T) {
 		process := func() error {
 			h := start(t, c)
 			for _, event := range []string{form, book("form-2", "Zanzibar", "4"), action} {
-				if _, err := h.Submit([]byte(event)); err != nil {
+				if _, err := h.Submit(ctx, []byte(event)); err != nil {
 					return err
 				}
 			}
-			if _, err := h.Withdraw(Withdrawal{ID: "w1", Field: "reservation.title"}); err != nil {
+			if _, err := h.Withdraw(ctx, Withdrawal{ID: "w1", Field: "reservation.title"}); err != nil {
 				return err
 			}
-			if err := h.Run(); err != nil {
+			if err := h.Run(ctx); err != nil {
 				return err
 			}
-			return h.Release()
+			return h.Release(ctx)
 		}
 		store.boot(at/2+1, at%2 == 1)
 		switch err := process(); {
@@ -148,7 +148,7 @@ func TestStopDuringWithdrawal(t *testing.T) {
 		if starts := kindsOf(content.Records, KindStart); len(starts) != 1 || !bytes.Contains(starts[0].Bytes, []byte(`"value":"4"`)) {
 			t.Fatalf("stop %d: the store has %d start records, or the fine is not there", at, len(starts))
 		}
-		if _, err := Copy(store.Memory, &Memory{}, files(c)); err != nil {
+		if _, err := Copy(ctx, store.Memory, &Memory{}, files(c)); err != nil {
 			t.Fatalf("stop %d: the copy gave %v", at, err)
 		}
 	}
@@ -168,12 +168,12 @@ func TestWithdrawalWithUnknownSources(t *testing.T) {
 			earlierPass(t, h, c, form, second)
 			if passes == 1 {
 				submit(t, h, book("form-2", "Maps", "4"), "queued")
-				if err := h.Run(); err != nil {
+				if err := h.Run(ctx); err != nil {
 					t.Fatal(err)
 				}
 			}
 			before := contents(t, store)
-			status, err := h.Withdraw(Withdrawal{ID: "w1", Field: "member.branch"})
+			status, err := h.Withdraw(ctx, Withdrawal{ID: "w1", Field: "member.branch"})
 			if err != nil || status.Status != "refused" || status.Refusal == nil || status.Refusal.Reason != "sources-unknown" {
 				t.Fatalf("the withdrawal gave %+v, %v", status, err)
 			}
@@ -181,20 +181,20 @@ func TestWithdrawalWithUnknownSources(t *testing.T) {
 				t.Fatal("the refused withdrawal changed the store")
 			}
 			submit(t, h, book("form-3", "Atlas", "5"), "queued")
-			if err := h.Run(); err != nil {
+			if err := h.Run(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if state := storeState(t, store); !bytes.Contains(state, []byte("North")) || !bytes.Contains(state, []byte("LIB0042")) || !bytes.Contains(state, []byte("Atlas")) {
 				t.Fatalf("the state after the next event is %s", state)
 			}
-			if _, err := h.Withdraw(Withdrawal{ID: "w1", Field: "member.branch", UnknownSources: "keep"}); err == nil {
+			if _, err := h.Withdraw(ctx, Withdrawal{ID: "w1", Field: "member.branch", UnknownSources: "keep"}); err == nil {
 				t.Fatal("a withdrawal with UnknownSources keep gave no error")
 			}
 			accepted := Withdrawal{ID: "w1", Field: "member.branch", UnknownSources: "erase"}
-			if status, err := h.Withdraw(accepted); err != nil || status.Status != "queued" {
+			if status, err := h.Withdraw(ctx, accepted); err != nil || status.Status != "queued" {
 				t.Fatalf("the accepted withdrawal gave %+v, %v", status, err)
 			}
-			if err := h.Run(); err != nil {
+			if err := h.Run(ctx); err != nil {
 				t.Fatal(err)
 			}
 			for _, r := range contents(t, store).Records {
@@ -205,7 +205,7 @@ func TestWithdrawalWithUnknownSources(t *testing.T) {
 			// The state has no set all now, so the next withdrawal needs no UnknownSources.
 			submit(t, h, book("form-4", "Birds", "6"), "queued")
 			withdraw(t, h, "w2", "reservation.title", "queued")
-			if err := h.Run(); err != nil {
+			if err := h.Run(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if state := storeState(t, store); bytes.Contains(state, []byte("Birds")) || !bytes.Contains(state, []byte(`"field":"loan.fine","value":"6"`)) {
@@ -220,12 +220,12 @@ func TestSuggestionAfterWithdrawal(t *testing.T) {
 	now, store := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), &Memory{}
 	h := start(t, desk(t, store, &now))
 	submit(t, h, form, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	const suggestion = `{"id":"%s","source":"desk-app","type":"desk-suggestion","data":{"rank":"e1-1","suggested":["renew-loan"]}}`
 	submit(t, h, fmt.Sprintf(suggestion, "sug-1"), "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if event, _, _ := store.Queued(3); !bytes.Contains(event, []byte("renew-loan")) {
@@ -233,14 +233,14 @@ func TestSuggestionAfterWithdrawal(t *testing.T) {
 	}
 	withdraw(t, h, "w1", "member.branch", "queued")
 	submit(t, h, fmt.Sprintf(suggestion, "sug-2"), "queued") // In the queue at the withdrawal.
-	if _, err := h.Step(); err != nil {
+	if _, err := h.Step(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if event, _, _ := store.Queued(5); !bytes.Contains(event, []byte(`"suggested":[]`)) {
 		t.Fatalf("the withdrawal did not change the event %s", event)
 	}
 	submit(t, h, fmt.Sprintf(suggestion, "sug-3"), "queued") // After the withdrawal.
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range contents(t, store).Records {
@@ -248,7 +248,7 @@ func TestSuggestionAfterWithdrawal(t *testing.T) {
 			t.Errorf("the record %v has the step: %s", r.Ref, r.Bytes)
 		}
 	}
-	if replay, err := h.Replay(); err != nil || strings.Contains(string(replay.JSON()), "different") || replay.Status != "ok" {
+	if replay, err := h.Replay(ctx); err != nil || strings.Contains(string(replay.JSON()), "different") || replay.Status != "ok" {
 		t.Errorf("the replay gave %s, %v", replay.JSON(), err)
 	}
 }
@@ -260,18 +260,18 @@ func TestResultAfterRelease(t *testing.T) {
 	h := start(t, desk(t, store, &now))
 	submit(t, h, form, "queued")
 	store.fault = "result-e1-1"
-	if err := h.Run(); err == nil {
+	if err := h.Run(ctx); err == nil {
 		t.Fatal("the write of the result gave no error")
 	}
 	if len(h.results) != 1 {
 		t.Fatalf("the host keeps %d results", len(h.results))
 	}
-	if err := h.Release(); err != nil || len(h.results) != 0 {
+	if err := h.Release(ctx); err != nil || len(h.results) != 0 {
 		t.Fatalf("the host keeps %d results after it returned the role, %v", len(h.results), err)
 	}
 	second := start(t, desk(t, store, &now))
 	withdraw(t, second, "w1", "member.branch", "queued")
-	if err := errors.Join(second.Run(), second.Release(), h.Run()); err != nil {
+	if err := errors.Join(second.Run(ctx), second.Release(ctx), h.Run(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range contents(t, store.Memory).Records {
@@ -288,12 +288,12 @@ func TestCopyAfterWithdrawal(t *testing.T) {
 	h := start(t, c)
 	withdraw(t, h, "w1", "member.branch", "queued")
 	submit(t, h, book("form-3", "Maps", "5"), "queued")
-	if err := errors.Join(h.Run(), h.Release()); err != nil {
+	if err := errors.Join(h.Run(ctx), h.Release(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	whole := contents(t, source)
 	target := &Memory{}
-	if out, err := Copy(source, target, files(c)); err != nil || out[KindStart] != 1 || !same(whole, contents(t, target)) {
+	if out, err := Copy(ctx, source, target, files(c)); err != nil || out[KindStart] != 1 || !same(whole, contents(t, target)) {
 		t.Fatalf("the copy gave %v, %v", out, err)
 	}
 	start := kindsOf(whole.Records, KindStart)[0]
@@ -322,10 +322,10 @@ func TestCopyAfterWithdrawal(t *testing.T) {
 		broken := &Memory{}
 		content := contents(t, source)
 		content.Records = test.change(content.Records)
-		if ok, err := broken.BeginCopy(content); err != nil || !ok || broken.EndCopy() != nil {
+		if ok, err := broken.BeginCopy(ctx, content); err != nil || !ok || broken.EndCopy(ctx) != nil {
 			t.Fatal("the test did not make the store")
 		}
-		if _, err := Copy(broken, &Memory{}, files(c)); reason(err) != test.reason {
+		if _, err := Copy(ctx, broken, &Memory{}, files(c)); reason(err) != test.reason {
 			t.Errorf("%s: the copy gave %v, want %s", name, err, test.reason)
 		}
 	}
@@ -402,7 +402,7 @@ func story(t *testing.T, seed int64, c Config, now *time.Time, fields map[string
 			withdraw(t, h, "w1", withdrawn, "queued")
 			other = false
 		}
-		state, err := h.State()
+		state, err := h.State(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -461,17 +461,17 @@ func story(t *testing.T, seed int64, c Config, now *time.Time, fields map[string
 		submit(t, h, `{"id":"`+id+`","source":"app","type":"`+typ+`","data":`+data+`}`, "queued")
 		if r.Intn(6) == 0 {
 			*now = now.Add(24 * time.Hour) // Each timer that is set is due.
-			if _, err := h.Tick(); err != nil {
+			if _, err := h.Tick(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
 		for range r.Intn(4) {
-			if _, err := h.Step(); err != nil {
+			if _, err := h.Step(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return h, at
@@ -507,14 +507,14 @@ func TestWithdrawalLeavesNoTrace(t *testing.T) {
 					c := test.config(store)
 					c.Clock = func() time.Time { return now }
 					h, _ := story(t, seed, c, &now, test.fields, test.form, field, i == 1)
-					replay, err := h.Replay()
+					replay, err := h.Replay(ctx)
 					if err != nil || replay.Status != "ok" || strings.Contains(string(replay.JSON()), "different") || strings.Contains(string(replay.JSON()), "unavailable") {
 						t.Fatalf("%s, seed %d, %s: the replay gave %s, %v", name, seed, field, replay.JSON(), err)
 					}
-					if h.Release() != nil {
+					if h.Release(ctx) != nil {
 						t.Fatal("the host did not return the role")
 					}
-					if _, err := Copy(store, &Memory{}, files(c)); err != nil {
+					if _, err := Copy(ctx, store, &Memory{}, files(c)); err != nil {
 						t.Fatalf("%s, seed %d, %s: the copy gave %v", name, seed, field, err)
 					}
 					stores[i] = contents(t, store)
@@ -551,10 +551,10 @@ func TestWithdrawalOfManyPasses(t *testing.T) {
 		submit(t, h, fmt.Sprintf(`{"id":"f-%d","source":"app","type":"order-form","data":{"proposals":[{"id":"p1","field":"%s","value":"%s","source":"model"}],"confirms":[]}}`, i, field, value), "queued")
 	}
 	withdraw(t, h, "w1", "parcel.note", "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || strings.Count(string(replay.JSON()), `"result":"erased"`) != 1500 || strings.Count(string(replay.JSON()), `"result":"state-erased"`) != 1499 {
 		t.Errorf("the replay gave %d bytes, %v", len(replay.JSON()), err)
 	}

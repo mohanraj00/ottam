@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -75,12 +76,12 @@ func list(items []string) string {
 	return strings.Join(items, ", ")
 }
 
-func run(out io.Writer) error {
+func run(ctx context.Context, out io.Writer) error {
 	// The clock of the example gives a fixed time and adds one second for each read. Thus each run has
 	// the same events. An application gives the host a real clock.
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	store := &host.Memory{}
-	h, err := host.Start(host.Config{
+	h, err := host.Start(ctx, host.Config{
 		Activation: activation, Declaration: declaration, Graph: graph, Table: table,
 		Decide: decide, Authorize: authorize,
 		Scripts: map[string]host.Call{"renew": script, "reserve": script, "collect": script},
@@ -97,18 +98,18 @@ func run(out io.Writer) error {
 	fmt.Fprintln(out, "\nStart: ok, version 1 of the declaration")
 	// The first Run does two passes: the submission, and the result of its rank effect.
 	for _, event := range []string{form, renew, collect} {
-		status, err := h.Submit([]byte(event))
+		status, err := h.Submit(ctx, []byte(event))
 		if err != nil {
 			return err
 		}
 		if status.Status != "queued" {
 			return errors.New("an event did not go into the queue: " + status.Status)
 		}
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			return err
 		}
 	}
-	passes, err := host.Passes(store)
+	passes, err := host.Passes(ctx, store)
 	if err != nil {
 		return err
 	}
@@ -146,7 +147,7 @@ func run(out io.Writer) error {
 		fmt.Fprintf(out, "  needs met: %s\n  effects: %s\n  task instances: %s\n", list(r.Needs), list(effects), list(tasks))
 	}
 	// The replay reads only the store and the three files. It calls no application (Y-1).
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil {
 		return err
 	}
@@ -169,7 +170,7 @@ func run(out io.Writer) error {
 }
 
 func main() {
-	if err := run(os.Stdout); err != nil {
+	if err := run(context.Background(), os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "library-desk:", err)
 		os.Exit(1)
 	}

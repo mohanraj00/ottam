@@ -5,6 +5,7 @@ package storetest
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -34,6 +35,10 @@ type Options struct {
 	// NewTwo gives two new stores for two different users in one database. A store for one user leaves it nil.
 	NewTwo func(t testing.TB) (host.Store, host.Store)
 
+	// FailAcquire makes the next Acquire of a free role give an error after the store gave the role, as after a lost
+	// answer or the end of a context during the call. The Acquire after that one must not fail.
+	FailAcquire func(t testing.TB, s host.Store)
+
 	// FailCommit makes the next Commit of the store fail after the start of its writes, as late as the store
 	// permits. The Commit after that one must not fail.
 	FailCommit func(t testing.TB, s host.Store)
@@ -41,6 +46,9 @@ type Options struct {
 	// FailWriteSent does the same for the next WriteSent.
 	FailWriteSent func(t testing.TB, s host.Store)
 }
+
+// ctx is the context of each call that has no end.
+var ctx = context.Background()
 
 // check is one contract test.
 type check struct {
@@ -90,6 +98,9 @@ var checks = []check{
 	{"ReleasedWriter", nothing, releasedWriter},
 	{"RevokedWriter", needRevoke, revokedWriter},
 	{"EnqueueWithNoRole", nothing, enqueueWithNoRole},
+	{"EndedContext", nothing, endedContext},
+	{"ContextOfAcquire", nothing, contextOfAcquire},
+	{"AcquireFault", need("FailAcquire", func(o Options) bool { return o.FailAcquire != nil }), acquireFault},
 	{"Reopen", needReopen, reopen},
 	{"ReopenWriter", needReopen, reopenWriter},
 	{"TwoProcesses", need("Second", func(o Options) bool { return o.Second != nil }), twoProcesses},
@@ -179,13 +190,13 @@ func transition(user string, sequence int) host.Transition {
 
 // queue is the part of host.Store and host.Writer that takes an event.
 type queue interface {
-	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error)
 }
 
 func enqueue(t testing.TB, q queue, user string, sequence int) {
 	t.Helper()
 	given := 0
-	queued, err := q.Enqueue(fmt.Sprintf("%s-%d", user, sequence), func(next int) ([]byte, error) {
+	queued, err := q.Enqueue(ctx, fmt.Sprintf("%s-%d", user, sequence), func(next int) ([]byte, error) {
 		given = next
 		return eventBytes(user, sequence), nil
 	})
@@ -200,7 +211,7 @@ func enqueue(t testing.TB, q queue, user string, sequence int) {
 // again puts an event with an ID that the store knows.
 func again(t testing.TB, q queue, id string) {
 	t.Helper()
-	queued, err := q.Enqueue(id, func(int) ([]byte, error) { return []byte("a second event"), nil })
+	queued, err := q.Enqueue(ctx, id, func(int) ([]byte, error) { return []byte("a second event"), nil })
 	if queued || err != nil {
 		t.Fatalf("Enqueue of a second event with one ID gave %v, %v, want false and no error", queued, err)
 	}
@@ -208,7 +219,7 @@ func again(t testing.TB, q queue, id string) {
 
 func acquire(t testing.TB, s host.Store) host.Writer {
 	t.Helper()
-	w, err := s.Acquire()
+	w, err := s.Acquire(ctx)
 	if err != nil || w == nil {
 		t.Fatalf("Acquire of a free role gave %v, %v", w, err)
 	}
@@ -217,21 +228,21 @@ func acquire(t testing.TB, s host.Store) host.Writer {
 
 func release(t testing.TB, w host.Writer) {
 	t.Helper()
-	if err := w.Release(); err != nil {
+	if err := w.Release(ctx); err != nil {
 		t.Fatalf("Release gave %v", err)
 	}
 }
 
 func commit(t testing.TB, w host.Writer, tr host.Transition) {
 	t.Helper()
-	if err := w.Commit(tr); err != nil {
+	if err := w.Commit(ctx, tr); err != nil {
 		t.Fatalf("Commit of the transition %d gave %v", tr.Sequence, err)
 	}
 }
 
 func sent(t testing.TB, w host.Writer, sequence, number int, delivery []byte) {
 	t.Helper()
-	if err := w.WriteSent(sequence, number, delivery); err != nil {
+	if err := w.WriteSent(ctx, sequence, number, delivery); err != nil {
 		t.Fatalf("WriteSent of the effect %d of the commit %d gave %v", number, sequence, err)
 	}
 }
@@ -314,7 +325,7 @@ func (w want) check(t testing.TB, s host.Store) {
 	w.read(t, s, all, kinds...)
 	w.read(t, s, nil)
 	for _, r := range all {
-		if data, ok, err := s.Get(r.Ref); err != nil || !ok || !bytes.Equal(data, r.Bytes) {
+		if data, ok, err := s.Get(ctx, r.Ref); err != nil || !ok || !bytes.Equal(data, r.Bytes) {
 			t.Fatalf("Get of %v gave %q, %v, %v, want %q", r.Ref, data, ok, err, r.Bytes)
 		}
 	}
@@ -329,7 +340,7 @@ func (w want) check(t testing.TB, s host.Store) {
 		}
 	}
 	for _, r := range absent {
-		if data, ok, err := s.Get(r); ok || err != nil || len(data) > 0 {
+		if data, ok, err := s.Get(ctx, r); ok || err != nil || len(data) > 0 {
 			t.Fatalf("Get of %v gave %q, %v, %v, want no record and no error", r, data, ok, err)
 		}
 	}
@@ -338,7 +349,7 @@ func (w want) check(t testing.TB, s host.Store) {
 // read compares one call of Read. The text of a fault has only the synthetic data of these tests.
 func (w want) read(t testing.TB, s host.Store, want []host.Record, kinds ...host.Kind) {
 	t.Helper()
-	progress, got, err := s.Read(kinds...)
+	progress, got, err := s.Read(ctx, kinds...)
 	if err != nil || progress != w.progress() {
 		t.Fatalf("Read of %v gave the progress %+v, %v, want %+v", kinds, progress, err, w.progress())
 	}
@@ -392,7 +403,7 @@ func enqueueSameID(t testing.TB, o Options) {
 func enqueueFailedMake(t testing.TB, o Options) {
 	s := o.New(t)
 	fault := errors.New("no event")
-	if queued, err := s.Enqueue("a-1", func(int) ([]byte, error) { return nil, fault }); queued || !errors.Is(err, fault) {
+	if queued, err := s.Enqueue(ctx, "a-1", func(int) ([]byte, error) { return nil, fault }); queued || !errors.Is(err, fault) {
 		t.Fatalf("Enqueue with a failed make gave %v, %v, want false and the error of make", queued, err)
 	}
 	want{user: "a"}.check(t, s)
@@ -416,7 +427,7 @@ func readKinds(t testing.TB, o Options) {
 	enqueue(t, s, "a", 1)
 	commit(t, acquire(t, s), transition("a", 1))
 	for _, call := range [][]host.Kind{{}, {host.KindEvent, host.KindPass}, {host.KindState}, {"other"}} {
-		_, records, err := s.Read(call...)
+		_, records, err := s.Read(ctx, call...)
 		if err != nil {
 			t.Fatalf("Read of %v gave %v", call, err)
 		}
@@ -432,7 +443,7 @@ func readKinds(t testing.TB, o Options) {
 func copyOfInput(t testing.TB, o Options) {
 	s := o.New(t)
 	event := eventBytes("a", 1)
-	if queued, err := s.Enqueue("a-1", func(int) ([]byte, error) { return event, nil }); !queued || err != nil {
+	if queued, err := s.Enqueue(ctx, "a-1", func(int) ([]byte, error) { return event, nil }); !queued || err != nil {
 		t.Fatalf("Enqueue gave %v, %v", queued, err)
 	}
 	clear(event)
@@ -457,11 +468,11 @@ func copyOfOutput(t testing.TB, o Options) {
 	s := o.New(t)
 	enqueue(t, s, "a", 1)
 	commit(t, acquire(t, s), transition("a", 1))
-	_, records, _ := s.Read(kinds...)
+	_, records, _ := s.Read(ctx, kinds...)
 	for _, r := range records {
 		clear(r.Bytes)
 	}
-	event, _, _ := s.Get(ref(host.KindEvent, 1, 1))
+	event, _, _ := s.Get(ctx, ref(host.KindEvent, 1, 1))
 	clear(event)
 	want{user: "a", events: 1, passes: 1}.check(t, s)
 }
@@ -482,7 +493,7 @@ func commitOrder(t testing.TB, o Options) {
 // refused does a commit that the store must refuse.
 func refused(t testing.TB, w host.Writer, tr host.Transition, reason string) {
 	t.Helper()
-	if err := w.Commit(tr); err == nil {
+	if err := w.Commit(ctx, tr); err == nil {
 		t.Fatalf("Commit of the sequence %d gave no error: %s", tr.Sequence, reason)
 	}
 }
@@ -653,7 +664,7 @@ func writeSentOrder(t testing.TB, o Options) {
 	w := acquire(t, s)
 	wrong := func(sequence, number int) {
 		t.Helper()
-		if err := w.WriteSent(sequence, number, deliveryBytes("a", "wrong")); err == nil {
+		if err := w.WriteSent(ctx, sequence, number, deliveryBytes("a", "wrong")); err == nil {
 			t.Fatalf("WriteSent of the effect %d of the commit %d gave no error", number, sequence)
 		}
 	}
@@ -682,7 +693,7 @@ func writeSentFault(t testing.TB, o Options) {
 	enqueue(t, s, "a", 1)
 	commit(t, w, transition("a", 1))
 	o.FailWriteSent(t, s)
-	if err := w.WriteSent(1, 1, deliveryBytes("a", "n1")); err == nil {
+	if err := w.WriteSent(ctx, 1, 1, deliveryBytes("a", "n1")); err == nil {
 		t.Fatal("WriteSent with a fault gave no error")
 	}
 	want{user: "a", events: 1, passes: 1}.check(t, s)
@@ -693,7 +704,7 @@ func writeSentFault(t testing.TB, o Options) {
 // busy makes a request for the role while a host has it.
 func busy(t testing.TB, s host.Store) {
 	t.Helper()
-	if _, err := s.Acquire(); !errors.Is(err, host.ErrWriterBusy) {
+	if _, err := s.Acquire(ctx); !errors.Is(err, host.ErrWriterBusy) {
 		t.Fatalf("Acquire gave %v while a host has the role, want ErrWriterBusy", err)
 	}
 }
@@ -711,17 +722,88 @@ func oneWriter(t testing.TB, o Options) {
 	want{user: "a", events: 1, passes: 1, sent: 2}.check(t, s)
 }
 
+// P-19: with a context that ended before the call, each method gives the error of that context and changes nothing. The
+// writer keeps its role, and the same call works with a new context.
+func endedContext(t testing.TB, o Options) {
+	s := o.New(t)
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	refused := func(name string, err error) {
+		t.Helper()
+		if !errors.Is(err, context.Canceled) || errors.Is(err, host.ErrWriterLost) {
+			t.Fatalf("%s with a context that ended gave %v, want context.Canceled", name, err)
+		}
+	}
+	event := func(int) ([]byte, error) { return []byte("a late event"), nil }
+	_, err := s.Acquire(ended)
+	refused("Acquire", err)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 1)
+	enqueue(t, w, "a", 2)
+	_, err = s.Enqueue(ended, "a-3", event)
+	refused("Enqueue of the store", err)
+	_, err = w.Enqueue(ended, "a-3", event)
+	refused("Enqueue of the writer", err)
+	_, _, err = s.Read(ended, host.KindEvent)
+	refused("Read", err)
+	_, _, err = s.Get(ended, ref(host.KindEvent, 1, 1))
+	refused("Get", err)
+	refused("Commit", w.Commit(ended, transition("a", 1)))
+	refused("Release", w.Release(ended))
+	want{user: "a", events: 2}.check(t, s)
+	busy(t, s)
+	commit(t, w, transition("a", 1))
+	refused("WriteSent", w.WriteSent(ended, 1, 1, deliveryBytes("a", "n1")))
+	want{user: "a", events: 2, passes: 1}.check(t, s)
+	sent(t, w, 1, 1, nil)
+	sent(t, w, 1, 2, nil)
+	pass(t, w, "a", 2)
+	enqueue(t, s, "a", 3)
+	release(t, w)
+	want{user: "a", events: 3, passes: 2, sent: 2}.check(t, s)
+}
+
+// P-19: the role does not end with the context of the call that gave it.
+func contextOfAcquire(t testing.TB, o Options) {
+	s := o.New(t)
+	one, cancel := context.WithCancel(ctx)
+	w, err := s.Acquire(one)
+	if err != nil {
+		t.Fatalf("Acquire of a free role gave %v", err)
+	}
+	cancel()
+	enqueue(t, s, "a", 1)
+	busy(t, s)
+	pass(t, w, "a", 1)
+	release(t, w)
+	want{user: "a", events: 1, passes: 1, sent: 2}.check(t, s)
+}
+
+// P-19: an Acquire that gives an error leaves no role. The next request gets it.
+func acquireFault(t testing.TB, o Options) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	o.FailAcquire(t, s)
+	if _, err := s.Acquire(ctx); err == nil {
+		t.Fatal("Acquire with a fault gave no error")
+	}
+	w := acquire(t, s)
+	pass(t, w, "a", 1)
+	release(t, w)
+	want{user: "a", events: 1, passes: 1, sent: 2}.check(t, s)
+}
+
 // noRole tells that each method of a writer with no role gives ErrWriterLost, also when a different check
 // would fail. next is a sequence whose commit the store would take from a writer.
 func noRole(t testing.TB, w host.Writer, next int) {
 	t.Helper()
-	_, enqueued := w.Enqueue("late", func(int) ([]byte, error) { return []byte("a late event"), nil })
-	_, known := w.Enqueue("a-1", func(int) ([]byte, error) { return []byte("a late event"), nil })
+	_, enqueued := w.Enqueue(ctx, "late", func(int) ([]byte, error) { return []byte("a late event"), nil })
+	_, known := w.Enqueue(ctx, "a-1", func(int) ([]byte, error) { return []byte("a late event"), nil })
 	for name, err := range map[string]error{
 		"Enqueue": enqueued, "Enqueue of a known ID": known,
-		"Commit": w.Commit(transition("a", next)), "Commit of a wrong sequence": w.Commit(transition("a", next+7)),
-		"WriteSent": w.WriteSent(next-1, 1, deliveryBytes("a", "late")), "WriteSent of a wrong number": w.WriteSent(next-1, 9, nil),
-		"Release": w.Release(),
+		"Commit": w.Commit(ctx, transition("a", next)), "Commit of a wrong sequence": w.Commit(ctx, transition("a", next+7)),
+		"WriteSent": w.WriteSent(ctx, next-1, 1, deliveryBytes("a", "late")), "WriteSent of a wrong number": w.WriteSent(ctx, next-1, 9, nil),
+		"Release": w.Release(ctx),
 	} {
 		if !errors.Is(err, host.ErrWriterLost) {
 			t.Fatalf("%s with no role gave %v, want ErrWriterLost", name, err)
@@ -845,7 +927,7 @@ func twoUsers(t testing.TB, o Options) {
 	enqueue(t, a, "a", 1)
 	want{user: "b"}.check(t, b)
 	// One event ID can occur for each user.
-	if queued, err := b.Enqueue("a-1", func(next int) ([]byte, error) { return eventBytes("b", next), nil }); !queued || err != nil {
+	if queued, err := b.Enqueue(ctx, "a-1", func(next int) ([]byte, error) { return eventBytes("b", next), nil }); !queued || err != nil {
 		t.Fatalf("Enqueue for the second user gave %v, %v, want true and no error", queued, err)
 	}
 	enqueue(t, a, "a", 2)
