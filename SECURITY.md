@@ -1,6 +1,6 @@
 # Security boundary
 
-This page gives the security boundary of the code of the release `v0.1.0`: the Go core in `core/`, the host for one process in `host/` and the two commands. The release has the first form of the loop. The [release notes](docs/releases/v0.1.0.md) give the parts that are for a later release.
+This page gives the security boundary of the code of the release `v0.2.0`: the Go core in `core/`, the host for one process in `host/` and the two commands. The [release notes](docs/releases/v0.2.0.md) give the parts that are for a later release.
 
 ## Inputs
 
