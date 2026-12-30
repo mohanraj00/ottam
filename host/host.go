@@ -144,7 +144,7 @@ func Start(c Config) (*Host, error) {
 	// The host keeps its own copy of each file and of the scripts. Thus a change of a buffer of the caller
 	// after the start cannot change the declaration that the activation record names (H-2).
 	c.Activation, c.Declaration = bytes.Clone(c.Activation), bytes.Clone(c.Declaration)
-	c.Graph, c.Table = bytes.Clone(c.Graph), bytes.Clone(c.Table)
+	c.Graph, c.Table, c.Earlier = bytes.Clone(c.Graph), bytes.Clone(c.Table), copyAll(c.Earlier)
 	c.Scripts, c.Calculations = maps.Clone(c.Scripts), maps.Clone(c.Calculations)
 	scripts := make([]string, 0, len(c.Scripts))
 	for name, script := range c.Scripts {
