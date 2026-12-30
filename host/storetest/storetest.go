@@ -272,12 +272,22 @@ func copyOfInput(t testing.TB, o Options) {
 	clear(tr.State)
 	clear(tr.Record)
 	clear(tr.Key)
+	for _, effect := range tr.Effects {
+		clear(effect)
+	}
+	if o.Effects != nil {
+		same(t, "the effect records", o.Effects(t, s), transition("a", 1).Effects)
+	}
 	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
-	sent := stateBytes("a", 1, "sent")
-	if err := s.WriteSent(sent, nil); err != nil {
+	sent, delivery := stateBytes("a", 1, "sent"), deliveryBytes("a", "n1")
+	if err := s.WriteSent(sent, delivery); err != nil {
 		t.Fatalf("WriteSent gave %v", err)
 	}
 	clear(sent)
+	clear(delivery)
+	if o.Deliveries != nil {
+		same(t, "the delivery requests", o.Deliveries(t, s), [][]byte{deliveryBytes("a", "n1")})
+	}
 	want{user: "a", state: stateBytes("a", 1, "sent"), events: 1, passes: 1}.check(t, s)
 }
 

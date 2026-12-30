@@ -133,7 +133,10 @@ func (p *planted) Commit(t host.Transition) error {
 	}
 	if p.fault != "loses the effects" {
 		for _, e := range t.Effects {
-			r.effects = append(r.effects, p.keep(e))
+			if p.fault != "keeps the buffers of the effects" {
+				e = p.keep(e)
+			}
+			r.effects = append(r.effects, e)
 		}
 	}
 	if p.fail == "commit" {
@@ -157,7 +160,10 @@ func (p *planted) WriteSent(state, delivery []byte) error {
 		r.state = p.keep(state)
 	}
 	if delivery != nil && p.fault != "loses the delivery" {
-		r.deliveries = append(r.deliveries, p.keep(delivery))
+		if p.fault != "keeps the buffer of the delivery" {
+			delivery = p.keep(delivery)
+		}
+		r.deliveries = append(r.deliveries, delivery)
 	}
 	if p.fail == "sent" {
 		p.fail = ""
@@ -283,8 +289,8 @@ func TestPlantedFaults(t *testing.T) {
 	if c := checks[slices.IndexFunc(checks, func(c check) bool { return c.name == "CommitFault" })]; !fails(t, c, options("no transaction for the key")) {
 		t.Error("a store that writes the key outside the transaction passes the test CommitFault")
 	}
-	// A wrong transaction border fails exactly one test.
-	for _, fault := range []string{"no transaction in Commit", "no transaction in WriteSent"} {
+	// Each of these faults fails exactly one test.
+	for _, fault := range []string{"no transaction in Commit", "no transaction in WriteSent", "keeps the buffers of the effects", "keeps the buffer of the delivery"} {
 		count := 0
 		for _, c := range checks {
 			if fails(t, c, options(fault)) {
