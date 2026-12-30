@@ -97,6 +97,7 @@ type Store interface {
 	// them as the record of the kind event with that sequence and the number 1. If the store had an event with
 	// this ID, the store changes nothing and gives false (E-5), also after an erase of that event. If make
 	// gives an error, the store changes nothing and gives that error. Then the ID and the sequence stay free.
+	// The store can call make again, for example when a different event took the sequence. The bytes of the last call count.
 	Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error)
 	// Read gives the progress and each record of these kinds, in one read. The records are in the order of
 	// the kinds of the call, then of the sequences and then of the numbers. It gives no record of a different

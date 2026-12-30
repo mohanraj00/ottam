@@ -237,6 +237,33 @@ func TestContextDuringCall(t *testing.T) {
 	}
 }
 
+// moved is a store that calls make two times for each event, as after a different event took the first sequence.
+type moved struct{ *Memory }
+
+func (m moved) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (bool, error) {
+	return m.Memory.Enqueue(ctx, id, func(sequence int) ([]byte, error) {
+		if _, err := make(sequence + 7); err != nil {
+			return nil, err
+		}
+		return make(sequence)
+	})
+}
+
+// P-2: the host gives the sequence and the bytes of the last call of make.
+func TestEventMadeAgain(t *testing.T) {
+	now, store := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), &Memory{}
+	h := start(t, desk(t, moved{store}, &now))
+	if status, err := h.Submit(ctx, []byte(form)); err != nil || status.Status != "queued" || status.Sequence != 1 {
+		t.Fatalf("the event gave %+v, %v", status, err)
+	}
+	if event, _, _ := store.Queued(1); !bytes.Contains(event, []byte(`"sequence":"1"`)) {
+		t.Fatalf("the event is %s", event)
+	}
+	if err := h.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // ending is a store that ends a context when a copy starts.
 type ending struct {
 	*Memory
