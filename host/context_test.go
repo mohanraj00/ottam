@@ -237,6 +237,52 @@ func TestContextDuringCall(t *testing.T) {
 	}
 }
 
+// P-19: while a different call has the store in memory, each method returns when its context ends.
+func TestMemoryWaitEnds(t *testing.T) {
+	store := &Memory{}
+	writer, err := store.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := func(int) ([]byte, error) { return []byte("{}"), nil }
+	methods := map[string]func(context.Context) error{
+		"Acquire":   func(c context.Context) error { _, err := store.Acquire(c); return err },
+		"Enqueue":   func(c context.Context) error { _, err := store.Enqueue(c, "a", event); return err },
+		"Read":      func(c context.Context) error { _, _, err := store.Read(c); return err },
+		"Get":       func(c context.Context) error { _, _, err := store.Get(c, Ref{KindEvent, 1, 1}); return err },
+		"Contents":  func(c context.Context) error { _, err := store.Contents(c); return err },
+		"BeginCopy": func(c context.Context) error { _, err := store.BeginCopy(c, Contents{}); return err },
+		"EndCopy":   store.EndCopy,
+		"IfVersion": func(c context.Context) error {
+			_, err := store.IfVersion(c, "0", func() error { return nil })
+			return err
+		},
+		"Enqueue of the writer": func(c context.Context) error { _, err := writer.Enqueue(c, "a", event); return err },
+		"Commit":                func(c context.Context) error { return writer.Commit(c, Transition{}) },
+		"WriteSent":             func(c context.Context) error { return writer.WriteSent(c, 1, 1, nil) },
+		"Release":               writer.Release,
+	}
+	if same, err := store.IfVersion(ctx, "0", func() error {
+		for name, method := range methods {
+			short, cancel := context.WithTimeout(ctx, time.Millisecond)
+			done := make(chan error, 1)
+			go func() { done <- method(short) }()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("%s gave %v", name, err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Errorf("%s waits after the end of its context", name)
+			}
+			cancel()
+		}
+		return nil
+	}); !same || err != nil {
+		t.Fatalf("IfVersion gave %v, %v", same, err)
+	}
+}
+
 // moved is a store that calls make two times for each event, as after a different event took the first sequence.
 type moved struct{ *Memory }
 

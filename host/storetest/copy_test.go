@@ -90,6 +90,13 @@ func (c *copyFault) Acquire(ctx context.Context) (host.Writer, error) {
 	return w, err
 }
 
+func (c *copyFault) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (bool, error) {
+	if c.fault == "waits after the end of the context" {
+		ctx = context.WithoutCancel(ctx)
+	}
+	return c.Memory.Enqueue(ctx, id, make)
+}
+
 func (c *copyFault) EndCopy(ctx context.Context) error {
 	ctx = c.context(ctx, "EndCopy")
 	c.ended = true
@@ -140,6 +147,8 @@ func TestMemoryCopy(t *testing.T) {
 // A store with no fault passes each test. For each test, a store with one planted fault fails that test.
 func TestPlantedCopyFaults(t *testing.T) {
 	RunCopy(t, copyOptions(""))
+	defer func(limit time.Duration) { waitLimit = limit }(waitLimit)
+	waitLimit = 200 * time.Millisecond // For the fault of CopyWaitEnds.
 	faults := map[string]string{
 		"CopyContents":      "loses an unknown kind",
 		"CopyNotEmpty":      "takes a full store",
@@ -149,6 +158,7 @@ func TestPlantedCopyFaults(t *testing.T) {
 		"CopyConsistent":    "reads in two parts",
 		"CopyContinues":     "loses the IDs",
 		"CopyEndedContext":  "no check of the context in Contents",
+		"CopyWaitEnds":      "waits after the end of the context",
 		"CopyReopen":        "loses the mark at a stop",
 		"CopyVersionReopen": "counts the version from the open",
 	}

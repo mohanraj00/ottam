@@ -78,7 +78,8 @@ var ErrCopyIncomplete = errors.New("ottam: the store has an incomplete copy")
 // store, and a change of a result does not change it.
 //
 // Each method takes a context that can end the wait of the caller (P-19). If the context ended before the call, the method
-// gives an error and changes nothing. If it ends during the call, the store has the full change or nothing of it, and the
+// gives an error and changes nothing. A method that waits in the store, for example for a lock, returns when the context
+// ends. If it ends during the call, the store has the full change or nothing of it, and the
 // error does not tell which. For such an error, errors.Is with the error of the context must be true. An ended context is
 // not a loss of the role: a method must not give ErrWriterLost for it.
 //
@@ -125,13 +126,34 @@ type Writer interface {
 	Release(ctx context.Context) error
 }
 
+// turn is a lock whose wait ends with a context (P-19). The zero value is free.
+type turn struct {
+	once sync.Once
+	busy chan struct{} // It has room for one value: the call that has the lock.
+}
+
+func (t *turn) lock(ctx context.Context) error {
+	t.once.Do(func() { t.busy = make(chan struct{}, 1) })
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case t.busy <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (t *turn) unlock() { <-t.busy }
+
 // Memory is a store that keeps the records of one user in memory. The zero value is an empty store.
 type Memory struct {
 	// CommitFault is for a test of a failed transaction. If it is not nil, Commit calls it before the
 	// write. If it gives an error, the commit fails with that error.
 	CommitFault func(Transition) error
 
-	mu       sync.Mutex
+	turn     turn
 	ids      []string // The ID of each event, in the order of the sequence.
 	known    map[string]bool
 	records  map[Kind]map[Ref][]byte
@@ -154,11 +176,10 @@ var errRef = errors.New("a reference of the transition is not correct, is there 
 
 // Acquire gives the role of the writer (W-1). The role ends at Release or at Revoke.
 func (m *Memory) Acquire(ctx context.Context) (Writer, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return nil, err
 	}
+	defer m.turn.unlock()
 	if m.copying {
 		return nil, ErrCopyIncomplete
 	}
@@ -172,8 +193,8 @@ func (m *Memory) Acquire(ctx context.Context) (Writer, error) {
 // Revoke ends the role of the present writer, as a store does after a stop of the process of the writer. It
 // is for a test, and for an application that knows that the host of the role does not operate.
 func (m *Memory) Revoke() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	_ = m.turn.lock(context.Background()) // This context does not end.
+	defer m.turn.unlock()
 	m.writer = nil
 }
 
@@ -190,11 +211,10 @@ func (w *memoryWriter) check() error {
 
 // Release needs no check of the mark of B-4: the role can end during a copy.
 func (w *memoryWriter) Release(ctx context.Context) error {
-	w.m.mu.Lock()
-	defer w.m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := w.m.turn.lock(ctx); err != nil {
 		return err
 	}
+	defer w.m.turn.unlock()
 	if w.m.writer != w {
 		return ErrWriterLost
 	}
@@ -203,11 +223,10 @@ func (w *memoryWriter) Release(ctx context.Context) error {
 }
 
 func (m *Memory) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return false, err
 	}
+	defer m.turn.unlock()
 	if m.copying {
 		return false, ErrCopyIncomplete
 	}
@@ -215,11 +234,10 @@ func (m *Memory) Enqueue(ctx context.Context, id string, make func(sequence int)
 }
 
 func (w *memoryWriter) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
-	w.m.mu.Lock()
-	defer w.m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := w.m.turn.lock(ctx); err != nil {
 		return false, err
 	}
+	defer w.m.turn.unlock()
 	if err := w.check(); err != nil {
 		return false, err
 	}
@@ -261,11 +279,10 @@ func (m *Memory) write(r Record) {
 }
 
 func (m *Memory) Read(ctx context.Context, kinds ...Kind) (Progress, []Record, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return Progress{}, nil, err
 	}
+	defer m.turn.unlock()
 	if m.copying {
 		return Progress{}, nil, ErrCopyIncomplete
 	}
@@ -285,11 +302,10 @@ func (m *Memory) read(kinds []Kind) []Record {
 }
 
 func (m *Memory) Get(ctx context.Context, ref Ref) ([]byte, bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return nil, false, err
 	}
+	defer m.turn.unlock()
 	if m.copying {
 		return nil, false, ErrCopyIncomplete
 	}
@@ -299,11 +315,10 @@ func (m *Memory) Get(ctx context.Context, ref Ref) ([]byte, bool, error) {
 
 func (w *memoryWriter) Commit(ctx context.Context, t Transition) error {
 	m := w.m
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return err
 	}
+	defer m.turn.unlock()
 	if err := w.check(); err != nil {
 		return err
 	}
@@ -353,11 +368,10 @@ func (w *memoryWriter) Commit(ctx context.Context, t Transition) error {
 
 func (w *memoryWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
 	m := w.m
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return err
 	}
+	defer m.turn.unlock()
 	if err := w.check(); err != nil {
 		return err
 	}
@@ -374,11 +388,10 @@ func (w *memoryWriter) WriteSent(ctx context.Context, sequence, number int, deli
 
 // Contents gives the complete content in one consistent read (B-3).
 func (m *Memory) Contents(ctx context.Context) (Contents, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return Contents{}, err
 	}
+	defer m.turn.unlock()
 	kinds := make([]Kind, 0, len(m.records))
 	for kind := range m.records {
 		kinds = append(kinds, kind)
@@ -389,11 +402,10 @@ func (m *Memory) Contents(ctx context.Context) (Contents, error) {
 
 // IfVersion calls do only if nothing changed after the version (B-3).
 func (m *Memory) IfVersion(ctx context.Context, version string, do func() error) (bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return false, err
 	}
+	defer m.turn.unlock()
 	if version != strconv.Itoa(m.version) {
 		return false, nil
 	}
@@ -402,11 +414,10 @@ func (m *Memory) IfVersion(ctx context.Context, version string, do func() error)
 
 // BeginCopy writes the mark and the content into an empty store (B-4).
 func (m *Memory) BeginCopy(ctx context.Context, c Contents) (bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return false, err
 	}
+	defer m.turn.unlock()
 	if m.copying || m.progress != (Progress{}) {
 		return false, nil
 	}
@@ -423,11 +434,10 @@ func (m *Memory) BeginCopy(ctx context.Context, c Contents) (bool, error) {
 
 // EndCopy removes the mark (B-4).
 func (m *Memory) EndCopy(ctx context.Context) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := m.turn.lock(ctx); err != nil {
 		return err
 	}
+	defer m.turn.unlock()
 	m.copying = false
 	return nil
 }

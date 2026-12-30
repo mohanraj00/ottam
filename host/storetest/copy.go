@@ -37,6 +37,7 @@ var copyChecks = []copyCheck{
 	{"CopyConsistent", false, copyConsistent},
 	{"CopyContinues", false, copyContinues},
 	{"CopyEndedContext", false, copyEndedContext},
+	{"CopyWaitEnds", false, copyWaitEnds},
 	{"CopyReopen", true, copyReopen},
 	{"CopyVersionReopen", true, copyVersionReopen},
 }
@@ -151,6 +152,42 @@ func copyEndedContext(t testing.TB, o CopyOptions) {
 	}
 	end(t, target)
 	sameContents(t, "the target", readContents(t, target), w.contents())
+}
+
+// waitLimit is the time after which a call that did not return is a fault.
+var waitLimit = 5 * time.Second
+
+// P-19, B-3: an event that waits for IfVersion returns when its context ends, before do returns. It changes nothing.
+func copyWaitEnds(t testing.TB, o CopyOptions) {
+	s := o.New(t)
+	w := full(t, s)
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	done, waits := make(chan error, 1), false
+	same, err := s.IfVersion(ctx, readContents(t, s).Version, func() error {
+		go func() {
+			_, err := s.Enqueue(short, "a-late", func(int) ([]byte, error) { return []byte("a late event"), nil })
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			done <- err
+		case <-time.After(waitLimit):
+			waits = true
+		}
+		return nil
+	})
+	if !same || err != nil {
+		t.Fatalf("IfVersion of the present version gave %v, %v", same, err)
+	}
+	late := <-done
+	if waits {
+		t.Fatal("Enqueue waits after the end of its context")
+	}
+	if late == nil {
+		t.Fatal("Enqueue changed the store while do of IfVersion ran")
+	}
+	sameContents(t, "the store", readContents(t, s), w.contents())
 }
 
 // B-2: Contents gives the exact bytes of each record, before and after a copy. It gives no erased record, but

@@ -531,7 +531,7 @@ Example: the first event of a user. The state before the pass:
 
 The event has the sequence `1`. The `sequence` of the state after the pass is `1`. An event with the sequence `2` for this state is refused with `out-of-order`.
 
-**P-19.** A caller can end its wait for the store, for example with a time limit. This end belongs to one call. It is not data of the loop, and the core does not get it. These rules apply to each operation of the store:
+**P-19.** A caller can end its wait for the store, for example with a time limit. This end belongs to one call. It is not data of the loop, and the core does not get it. If a call waits in the store, for example for a different transaction, the store MUST end the call when the wait of its caller ends. These rules apply to each operation of the store:
 
 1. If the wait ended before the call, the store MUST give an error, and the call changes nothing.
 2. If the wait ends during the call, the store has the full transaction or nothing of it. The error does not tell which one. The host MUST read the store again before it does the next pass, effect or withdrawal. The application sends an event or a withdrawal again with the same ID, and `duplicate` tells that the store has it (E-5).

@@ -76,6 +76,7 @@ Each method of the store takes a `context.Context`, and so does each method of t
 
 If you write a store, obey these rules also:
 
+- If a call waits for a lock, a connection or a different transaction, end this wait with the context. A check before the wait is not sufficient.
 - Do not bind the role to the context of `Acquire`. For example, do not keep a transaction that this context ends.
 - If `Acquire` gives an error, end the role that the store possibly gave.
 - Do not give `ErrWriterLost` for an ended context. The host does not continue after that error.

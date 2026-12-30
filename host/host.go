@@ -94,7 +94,7 @@ type Status struct {
 
 // Host is the loop of one user in one process.
 type Host struct {
-	turn    chan struct{} // It has room for one value: the call that uses the host.
+	turn    turn // The call that uses the host has it. A call of the application can be long.
 	c       Config
 	stopped error
 	// writer is the role of the writer of the store, or nil when the host does not have it (W-2).
@@ -174,7 +174,7 @@ func Start(ctx context.Context, c Config) (*Host, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	return &Host{turn: make(chan struct{}, 1), c: c, rank: localRank, digest: r.Digest}, nil
+	return &Host{c: c, rank: localRank, digest: r.Digest}, nil
 }
 
 // envelope gives an event with its full envelope (E-1), as one JSON object.
@@ -199,22 +199,6 @@ func encode(v any) ([]byte, error) {
 	}
 	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
-
-// lock waits until no other call uses the host, or until ctx ends (P-19). A call can wait for a long call of the
-// application that a different goroutine started.
-func (h *Host) lock(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	select {
-	case h.turn <- struct{}{}:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (h *Host) unlock() { <-h.turn }
 
 // take gets the role of the writer, if the host does not have it (W-2). While a different host has the role,
 // it gives ErrWriterBusy, and a later Step or Tick can try again.
@@ -249,10 +233,10 @@ func (h *Host) written(err error) error {
 // is not ErrWriterLost, call it again with a context that did not end. If the store already took the role back, the second
 // call gives ErrWriterLost. The role is then free, and a new Host continues.
 func (h *Host) Release(ctx context.Context) error {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	if h.writer == nil {
 		return nil
 	}
@@ -290,10 +274,10 @@ func (h *Host) enqueueOwn(ctx context.Context, id, kind string, data json.RawMes
 // goes into the queue only if intake accepts it (E-3, E-4) and the store has no event with its ID (E-5). It
 // needs no role, so it works while a different host is the writer (W-5).
 func (h *Host) Submit(ctx context.Context, event []byte) (Status, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return Status{}, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	if h.stopped != nil {
 		return Status{}, h.stopped
 	}
@@ -331,10 +315,10 @@ type Withdrawal struct {
 // tell the person the limits of G-12. If the withdrawal erases a value of a different field only because its sources are
 // not known, the status is refused with the reason sources-unknown, and the store does not change. Withdraw needs no role.
 func (h *Host) Withdraw(ctx context.Context, w Withdrawal) (Status, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return Status{}, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	if h.stopped != nil {
 		return Status{}, h.stopped
 	}
@@ -469,10 +453,10 @@ func withSent(state []byte, sent int) ([]byte, error) {
 
 // State gives the state of the user after the last committed pass (P-6), with the effects that are sent (F-13).
 func (h *Host) State(ctx context.Context) ([]byte, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return nil, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	return h.state(ctx)
 }
 
@@ -657,10 +641,10 @@ func (h *Host) effects(ctx context.Context, state []byte) error {
 // the transition, and the next Step does the pass again from the same state (P-9). A refusal of pass stops the
 // loop of the user (P-5): each later call gives the same *Refusal.
 func (h *Host) Step(ctx context.Context) (bool, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return false, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	if err := h.take(ctx); err != nil {
 		return false, err
 	}
@@ -748,10 +732,10 @@ func transition(sequence int, r core.Result, key []byte) Transition {
 // ID and the set of its timer, so a second Tick does not queue the event again (E-5). It takes the role of the
 // writer as Step does.
 func (h *Host) Tick(ctx context.Context) (int, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return 0, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	if err := h.take(ctx); err != nil {
 		return 0, err
 	}
@@ -816,10 +800,10 @@ func (h *Host) Run(ctx context.Context) error {
 // after a withdrawal (G-9), replay-3 for a store with a record/3 (V-10), replay-2 for a store with a key (Y-11), and
 // replay in each other case (Y-2). It calls no application and does no effect.
 func (h *Host) Replay(ctx context.Context) (core.Result, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return core.Result{}, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	// One read gives the kinds and the last commit, so a pass of a different host during the replay changes nothing here.
 	progress, records, err := h.c.Store.Read(ctx, KindEvent, KindPass, KindKey, KindStart)
 	if err != nil {
@@ -881,10 +865,10 @@ func passes(records []Record) ([]numbered, error) {
 // values (M-9). It gives the IDs of the calculations whose value is different, in byte order. A result of
 // an earlier declaration is not current, so the check does not read it. The check changes nothing in the store.
 func (h *Host) CheckCalculations(ctx context.Context) ([]string, error) {
-	if err := h.lock(ctx); err != nil {
+	if err := h.turn.lock(ctx); err != nil {
 		return nil, err
 	}
-	defer h.unlock()
+	defer h.turn.unlock()
 	state, err := h.state(ctx)
 	if err != nil {
 		return nil, err
