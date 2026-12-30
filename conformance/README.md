@@ -138,7 +138,7 @@ The check reads each vector and `SPEC.md`. It fails for these faults:
 - An entry of the requirement map with a clause ID that `SPEC.md` does not define, with a missing member, or with a test that does not exist.
 - With `--complete`: a clause with no vector and no entry in the requirement map, a reason code of X-6 with no refusal vector, or a code of X-7 with no vector.
 
-The report gives the number of clauses, of those that only vectors cite, of those with a test entry, and of exceptions.
+The report gives the number of clauses, of those that only vectors cite, of those with a test entry, of exceptions and of duties. An entry with two forms counts in each of them. The report also gives the number of entries with only a `duty`.
 
 ## Add or change a vector
 
@@ -152,15 +152,16 @@ Do not write an expected result from the output of an implementation. If an impl
 
 ## Requirement map
 
-A vector tests one call of an operation. One call cannot show some clauses in full, for example a duty of the host or of a store. The file [tests/requirements.json](../tests/requirements.json) has an entry for each of these clauses. The entry replaces the citations of the vectors for that clause. An entry has one of two forms:
+A vector tests one call of an operation. One call cannot show some clauses in full, for example a duty of the host, of a store or of the application. The file [tests/requirements.json](../tests/requirements.json) has an entry for each of these clauses. The entry replaces the citations of the vectors for that clause. An entry has one or more of three forms:
 
 | Members | Meaning |
 |---|---|
 | `tests` and `fault` | `tests` names one or more tests that observe the clause. `fault` names one wrong behavior and the assertion that then fails. |
 | `reason` and `issue` | An exception: no test of this repository can observe the clause. `issue` names the issue that has the work or the decision. |
+| `duty` | A part of the clause that another party must do, for example the application. `party` names the party. `text` is the exact sentence of the clause that gives the duty. `reason` tells why ottam cannot observe it. |
+
+Do not use `duty` for a rule that ottam must obey. If the clause also has such a rule, the entry also needs one of the two other forms.
 
 A test has a `tier` and a `test`. For the tier `vector`, `test` is the ID of a vector. For the tier `unit`, `test` is `<file>::<function>`, with the path from the root of the repository. The contract tests of a store are not functions with the name `Test`. An entry for one of them names `TestMemory` and `TestPlantedFaults`, and its `fault` names the contract test.
 
-The check proves that each clause has a test or an exception, and that each test exists. It does not prove that the test observes the clause. For each new or changed entry, read `fault` and find the assertion in the test. If the assertion cannot fail for that fault, the entry is wrong.
-
-Some clauses also give a duty to the application, and no test of this repository can see it: the pure calls of P-8, the pure calculations of M-5, and the one loop for the two stores of B-1.
+The check proves that each clause has a test, an exception or a duty, and that each test exists. It does not prove that the test observes the clause. For each new or changed entry, read `fault` and find the assertion in the test. If the assertion cannot fail for that fault, the entry is wrong. For each new or changed `duty`, read the full clause. The check does not find a rule for ottam that the entry does not name.
