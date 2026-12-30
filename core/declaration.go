@@ -67,6 +67,7 @@ const (
 	maxListeners      = 64
 	maxCalculations   = 64
 	maxCalcFields     = 64
+	maxCalcText       = 1 << 20
 	maxChoiceValues   = 256
 	maxChoiceBytes    = 256
 	maxTextLength     = 65536
@@ -453,6 +454,22 @@ func inLimits(top value) bool {
 		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
 }
 
+// calcTextInLimit is the limit of C-4 for the text that the calculations read. A field counts one time for
+// each calculation that reads it.
+func (d *declaration) calcTextInLimit(fields []*field) bool {
+	length := map[string]int{}
+	for _, f := range fields {
+		length[f.path] = f.maxLength
+	}
+	total := 0
+	for _, c := range d.calcs {
+		for _, path := range c.fields {
+			total += length[path]
+		}
+	}
+	return total <= maxCalcText
+}
+
 // graphIDs gives the outcome IDs and the step IDs of a graph that vazhi accepted.
 func graphIDs(graph []byte) (map[string]bool, map[string]bool) {
 	outcomes, steps := map[string]bool{}, map[string]bool{}
@@ -559,7 +576,7 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 	if f := duplicate(top); f != nil {
 		return nil, f
 	}
-	if !inLimits(top) {
+	if !inLimits(top) || !d.calcTextInLimit(fields) {
 		return nil, refuse("too-many-items", in)
 	}
 	if digest(graph) != d.graph {

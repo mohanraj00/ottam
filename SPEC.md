@@ -66,7 +66,7 @@ In this specification, these terms have one meaning:
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
 | `invalid-range` | The range of a field or of the result of a calculation is not valid for its type. | subject | D-4, M-1, C-2 |
 | `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, C-2 |
-| `too-many-items` | A declaration has more entries than a limit of C-4. | | C-4, C-2 |
+| `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
@@ -317,6 +317,9 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 | Listeners of an event type | 64 |
 | Calculations | 64 |
 | Fields that a calculation reads | 64 |
+| Sum of `max_length` of the text fields that the calculations read | 1,048,576 |
+
+For the sum, a field counts one time for each calculation that reads it. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. A path that no fact type has does not count. It fails check 17.
 
 **C-5.** If each check passes, the result MUST be `ok` with these members and no other: `status`, `version`, the version of the declaration, `digest`, the digest of the declaration, `list_limit`, the list limit as a count (D-9), and `warnings`, the array `warnings` of the result of vazhi `check`, with no change.
 
