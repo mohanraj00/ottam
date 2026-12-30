@@ -32,6 +32,10 @@ After the activation of a new declaration, the first pass starts each calculatio
 
 `CheckCalculations` runs each calculation with a current result again and names each one with a different value. A replay does not call a calculation.
 
+## A new declaration
+
+A pass record names the digest of its declaration. If a store has passes of an earlier declaration, give the files of that declaration in `Config.Earlier`. Only `Replay` reads them. Without these files, the replay gives `inputs-unavailable` for each such pass and for each later pass. Thus keep the files of each declaration that you activated.
+
 ## Write a store
 
 A store keeps the records of one user. It has the methods of the interface `Store` in [store.go](store.go). The store `Memory` keeps the records only in memory.

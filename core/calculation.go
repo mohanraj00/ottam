@@ -37,7 +37,7 @@ func (p *pass) waiting(effect string) *calcState {
 	return &p.s.calcs[at]
 }
 
-// calculate selects each calculation whose inputs or declaration changed, and applies the marks of the pass
+// calculate selects each calculation whose inputs or declaration changed or whose call did not occur, and applies the marks of the pass
 // (M-4, M-7). With a declaration of the first form, the state has no calculation.
 func (p *pass) calculate() {
 	p.s.hasCalcs = p.d.second
@@ -49,20 +49,37 @@ func (p *pass) calculate() {
 			held = earlier[at]
 		}
 		inputs, values, missing := p.inputs(c)
-		if held.id == "" || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) {
+		if held.id == "" || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || (held.status == "waiting" && held.effect == "") {
 			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, marks: held.marks}
 			if missing != "" {
 				held.fail("calculation-input-missing")
 				held.field = missing
 				p.codes = append(p.codes, held.code)
 			} else {
-				p.effect(effect{kind: "calculate", request: obj("calculation", c.id, "digest", c.digest, "inputs", values)})
+				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values)})
 				held.status, held.effect = "waiting", p.made[len(p.made)-1].id
 			}
 		}
 		held.marks = marksAfter(c, held.marks, p.offers)
 		p.s.calcs = append(p.s.calcs, held)
 	}
+}
+
+// CalculationInput is one input of a calculation: a field, the revision of its fact and the value (M-4).
+type CalculationInput struct{ Field, Revision, Value string }
+
+// CalculationRequest gives the bytes of the request of a calculate effect (M-4). The inputs have the byte
+// order of their fields. A check of a current result needs the same bytes as the first call (M-9).
+func CalculationRequest(id, digest string, inputs []CalculationInput) []byte {
+	values := arr()
+	for _, in := range inputs {
+		values.items = append(values.items, obj("field", in.Field, "revision", in.Revision, "value", in.Value))
+	}
+	return calculationRequest(id, digest, values).json()
+}
+
+func calculationRequest(id, digest string, inputs value) value {
+	return obj("calculation", id, "digest", digest, "inputs", inputs)
 }
 
 // inputs gives the facts of the fields of a calculation, their values for the request, and the first field

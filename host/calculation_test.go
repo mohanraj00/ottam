@@ -131,6 +131,65 @@ func TestCalculation(t *testing.T) {
 	}
 }
 
+// Y-2: after a change of the declaration, the replay needs the files of the earlier declaration.
+func TestReplayAfterChangedDeclaration(t *testing.T) {
+	calls, store := 0, &Memory{}
+	first := shop(t, store, &calls)
+	run := func(c Config, event string) {
+		t.Helper()
+		h := start(t, c)
+		submit(t, h, event, "queued")
+		if err := h.Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(first, order("form-1", "weight", "2", "zone", "4"))
+	second := first
+	second.Declaration = []byte(strings.Replace(string(first.Declaration), `"version": "1"`, `"version": "2"`, 1))
+	second.Activation = activation("2", second.Declaration)
+	run(second, order("form-2", "zone", "5"))
+	passes, _ := store.Passes()
+	for name, want := range map[string]struct {
+		earlier [][]byte
+		result  string
+	}{
+		"the earlier file": {[][]byte{first.Declaration}, "equal"},
+		"no file":          {nil, "inputs-unavailable"},
+		"a wrong file":     {[][]byte{append([]byte(" "), first.Declaration...)}, "inputs-unavailable"},
+	} {
+		c := second
+		c.Earlier = want.earlier
+		replay, err := start(t, c).Replay()
+		if got := strings.Count(string(replay.JSON()), `"result":"`+want.result+`"`); err != nil || got != len(passes) {
+			t.Errorf("%s: the replay gave %s, %v", name, replay.JSON(), err)
+		}
+	}
+}
+
+// M-9: the check gives the calculation the same bytes as the first call, also for a value with a line end.
+func TestCheckCalculationBytes(t *testing.T) {
+	calls, requests := 0, []string{}
+	c := shop(t, &Memory{}, &calls)
+	c.Declaration = []byte(strings.Replace(string(c.Declaration), `["parcel.weight", "parcel.zone"],
+     "result"`, `["parcel.note"],
+     "result"`, 1))
+	c.Activation = activation("1", c.Declaration)
+	calculation := c.Calculations["delivery-price"]
+	calculation.Run = func(request []byte) (string, error) {
+		requests = append(requests, string(request))
+		return "1.00", nil
+	}
+	c.Calculations = map[string]Calculation{"delivery-price": calculation}
+	h := start(t, c)
+	submit(t, h, order("form-1", "note", `a\nb <\u00e9>`), "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if different, err := h.CheckCalculations(); err != nil || len(different) != 0 || len(requests) != 2 || requests[0] != requests[1] {
+		t.Errorf("the check gave %v, %v, and the requests are %q", different, err, requests)
+	}
+}
+
 func TestStartWithCalculations(t *testing.T) {
 	calls := 0
 	for reason, change := range map[string]func(*Config){

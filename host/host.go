@@ -40,6 +40,11 @@ type Config struct {
 	// calculation as its name (H-6, M-5).
 	Calculations map[string]Calculation
 
+	// Earlier has the files of each earlier declaration of the store, with its graph and its table, in each
+	// order. Only Replay reads them: it finds each file by its digest (Y-2, Y-3). A pass whose files are not
+	// here gets the result inputs-unavailable, and each later pass also (Y-8).
+	Earlier [][]byte
+
 	Store Store            // The store of the user.
 	Clock func() time.Time // The clock of the host (P-2, T-3). The core reads no clock.
 }
@@ -283,9 +288,6 @@ func effectRecords(state []byte) (map[string]json.RawMessage, []map[string]json.
 	return members, raw, records, nil
 }
 
-// noCall is the result of an effect whose declaration is not the activated one (F-10).
-func noCall() []byte { return []byte(`{}`) }
-
 // call gives the call of an effect and, for a delivery, the request that the host records (R-4, T-7).
 // Each check of the request occurs here, before the write of sent. Thus no fault of the request can leave
 // an effect that is sent and has no call. For an effect of a different declaration, no call occurs (F-10).
@@ -313,7 +315,11 @@ func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
 		return nil, nil, errors.New("ottam: the state has an effect of a kind that the host does not know")
 	}
 	if r.declaration != h.digest {
-		return noCall, nil, nil
+		result := `{"call":"none"}`
+		if r.kind == "deliver" {
+			result = `{"delivery":"unknown"}`
+		}
+		return func() []byte { return []byte(result) }, nil, nil
 	}
 	return call, delivery, nil
 }
@@ -401,12 +407,15 @@ func (h *Host) effects(state []byte) error {
 			return err
 		}
 		// The host writes sent before it starts the call (F-4). If the write fails, no call occurs. The
-		// store can have the write also after an error, so the next Step does the search of F-9 again.
+		// store can have the write also after an error, and the call can stop with a panic. In these cases,
+		// search stays true, so the next Step does the search of F-9 again.
+		h.search = true
 		if err := h.c.Store.WriteSent(sent, delivery); err != nil {
-			h.search = true
 			return err
 		}
-		if err := h.putResult(r.id, call()); err != nil {
+		result := call()
+		h.search = false
+		if err := h.putResult(r.id, result); err != nil {
 			return err
 		}
 	}
@@ -543,7 +552,7 @@ func (h *Host) Replay() (core.Result, error) {
 	for _, pass := range passes {
 		events, records = append(events, pass.Event), append(records, pass.Record)
 	}
-	files := [][]byte{h.c.Declaration, h.c.Graph, h.c.Table}
+	files := append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...)
 	kept, err := h.c.Store.Keys()
 	if err != nil {
 		return core.Result{}, err
@@ -580,33 +589,21 @@ func (h *Host) CheckCalculations() ([]string, error) {
 	if err := json.Unmarshal(state, &held); err != nil {
 		return nil, err
 	}
-	type input struct {
-		Field    string `json:"field"`
-		Revision string `json:"revision"`
-		Value    string `json:"value"`
-	}
 	different := []string{}
 	for _, entry := range held.Calculations {
 		if entry.Status != "current" || entry.Declaration != h.digest {
 			continue
 		}
-		calculation, inputs := h.c.Calculations[entry.ID], []input{}
+		calculation, inputs := h.c.Calculations[entry.ID], []core.CalculationInput{}
 		// The entry is current, so the facts have the revisions of its inputs (M-4).
 		for _, in := range entry.Inputs {
 			for _, fact := range held.Facts {
 				if fact.Field == in.Field && fact.Revision == in.Revision {
-					inputs = append(inputs, input{in.Field, in.Revision, fact.Value})
+					inputs = append(inputs, core.CalculationInput{Field: in.Field, Revision: in.Revision, Value: fact.Value})
 				}
 			}
 		}
-		request, err := encode(struct {
-			Calculation string  `json:"calculation"`
-			Digest      string  `json:"digest"`
-			Inputs      []input `json:"inputs"`
-		}{entry.ID, calculation.Digest, inputs})
-		if err != nil {
-			return nil, err
-		}
+		request := core.CalculationRequest(entry.ID, calculation.Digest, inputs)
 		stored, err := encode(map[string]string{"value": entry.Value})
 		if err != nil {
 			return nil, err

@@ -13,14 +13,15 @@ Each release has an entry. The newest entry is first.
 - New operation `replay-2` (Y-11 to Y-13). It finds each change of an event, for example a changed value of a model proposal. A store with passes of `v0.1.0` continues: the replay gives them the rules of `replay` (#42).
 - The specification says what the result `equal` proves (Y-10) (#42).
 - **Change of the store contract:** `Transition` has the member `Key`, and `Store` has the new method `Keys`. A store must write the key in the transaction of `Commit` and must keep it apart from the records (P-13). `Host.Replay` gives the member `after` in its result when the store has a key (#42).
-- After a stop, the host gives a result to each effect that is `sent` and has no result (F-9). It does a `rank` call again. It never repeats a delivery: the result is `unknown`, the pass record has the new code `delivery-unknown`, and the script of the task gets the event (T-8). An effect of a different declaration gets no call (F-10) (#65).
-- `pass-2` removes each completed effect from the state, apart from the last `rank` effect (F-8). Thus the state does not grow with the revisions of a fact. The first pass after an update from `v0.1.0` removes the earlier completed effects. The form `state/1` does not change (#62).
-- `pass-2` removes a notification also when its delivery result is discarded (T-9) (#65).
+- After a stop, the host gives a result to each effect that is `sent` and has no result (F-9). It does a `rank` call again. It never repeats a delivery: the result is `unknown`, the pass record has the new code `delivery-unknown`, and the script of the task gets the event (T-8). An effect of a different declaration gets no call (F-10). If the earlier declaration is active again, the pass makes a new `rank` effect and has the new code `no-call` (F-11) (#65).
+- `pass-2` removes each completed effect from the state, apart from the last `rank` effect (F-8). Thus the list of the effects does not grow with the revisions of a fact. The first pass after an update from `v0.1.0` removes the earlier completed effects. The form `state/1` does not change (#62).
+- `pass-2` removes a notification also when its delivery result is discarded, and it removes such a notification of an earlier `pass` (T-9) (#65).
 - New second form of the declaration, `declaration/2`, with local calculations (section 15). The host runs a calculation after a pass that changes one of its inputs, as an effect of the kind `calculate`. The state says if a result is current, and the record has the inputs by their revisions. An earlier result goes out in the transition that changes an input. A missing input gives the code `calculation-input-missing` and no value. A replay calls no calculation (#67).
 - The state of a calculation names each input whose last value from the user was refused (M-7) (#67).
 - `start` takes the registered calculations (H-6), and `Host.CheckCalculations` runs each current calculation again and compares the values (M-9) (#67).
 - New public package `host/storetest` with the contract tests of a store. Each store can run them (#63).
-- The set has 272 conformance vectors. The operations `check`, `start` and `intake` accept `declaration/1` with no change.
+- `Config.Earlier` gives `Host.Replay` the files of earlier declarations, so a store with a change of its declaration can replay each pass (#72).
+- The set has 279 conformance vectors. The operations `check`, `start` and `intake` accept `declaration/1` with no change.
 
 ## v0.1.0
 
