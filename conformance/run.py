@@ -19,11 +19,13 @@ INPUTS = {'check': ['declaration', 'graph', 'table'],
           'pass-3': ['declaration', 'graph', 'table', 'state', 'event', 'calls', 'key'],
           'replay': ['files', 'events', 'records'],
           'replay-2': ['files', 'events', 'records', 'after', 'keys'],
-          'replay-3': ['files', 'events', 'records', 'after', 'sourced', 'keys']}
+          'withdraw': ['declaration', 'graph', 'table', 'state', 'event', 'records', 'queued', 'key'],
+          'replay-3': ['files', 'events', 'records', 'after', 'sourced', 'keys'],
+          'replay-4': ['files', 'last', 'events', 'records', 'keys', 'starts', 'start_keys']}
 # H-2: a start with no activation record has no input activation. H-6: a start can have no input calculations.
 OPTIONAL = {'start': {'activation', 'calculations'}}
-# Y-2 and Y-11: these inputs of a replay are arrays of inputs.
-LISTS = {'files', 'events', 'records', 'keys'}
+# Y-2, Y-11, G-4 and G-9: these inputs are arrays of inputs.
+LISTS = {'files', 'events', 'records', 'keys', 'queued', 'starts', 'start_keys'}
 FORMS = ['file', 'text', 'base64', 'json', 'parts']
 
 
