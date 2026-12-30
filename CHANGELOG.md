@@ -13,8 +13,11 @@ Each release has an entry. The newest entry is first.
 - New operation `replay-2` (Y-11 to Y-13). It finds each change of an event, for example a changed value of a model proposal. A store with passes of `v0.1.0` continues: the replay gives them the rules of `replay` (#42).
 - The specification says what the result `equal` proves (Y-10) (#42).
 - **Change of the store contract:** `Transition` has the member `Key`, and `Store` has the new method `Keys`. A store must write the key in the transaction of `Commit` and must keep it apart from the records (P-13). `Host.Replay` gives the member `after` in its result when the store has a key (#42).
+- After a stop, the host gives a result to each effect that is `sent` and has no result (F-9). It does a `rank` call again. It never repeats a delivery: the result is `unknown`, the pass record has the new code `delivery-unknown`, and the script of the task gets the event (T-8). An effect of a different declaration gets no call (F-10) (#65).
+- `pass-2` removes each completed effect from the state, apart from the last `rank` effect (F-8). Thus the state does not grow with the revisions of a fact. The first pass after an update from `v0.1.0` removes the earlier completed effects. The form `state/1` does not change (#62).
+- `pass-2` removes a notification also when its delivery result is discarded (T-9) (#65).
 - New public package `host/storetest` with the contract tests of a store. Each store can run them (#63).
-- The set has 205 conformance vectors.
+- The set has 222 conformance vectors.
 
 ## v0.1.0
 

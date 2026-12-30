@@ -13,11 +13,12 @@
 - the needs, the task instances, the router call, the action check and the suggested step (#8);
 - the pass record and the replay with its four results (#9);
 - the check that the receipt of a `rank` result agrees with its list and its request (#61);
-- the operations `pass-2` and `replay-2` with the keyed tag of each event (#42).
+- the operations `pass-2` and `replay-2` with the keyed tag of each event (#42);
+- the effects after a stop of the host and the completed effects in the state (#65, #62).
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay and the tag of the event. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event and the effects after a stop. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
 ## Core
 
@@ -38,7 +39,7 @@ The module has two commands:
 - `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11).
 - The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
 
-The host has one limit at a stop. If the queue does not accept a result event, the host keeps the result only in the memory of its process. After a stop, that effect stays `sent` with no result (#65).
+After a stop, the first `Step` gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
 The first release has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 

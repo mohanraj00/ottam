@@ -493,11 +493,11 @@ func (p *pass) timer() bool {
 	return true
 }
 
-// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, R-4).
-func resultShape(kind string, result value) bool {
+// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4).
+func resultShape(kind string, result value, second bool) bool {
 	if kind == "deliver" {
 		return isObject(result, "delivery") && isString(result, "delivery") &&
-			(result.text("delivery") == "delivered" || result.text("delivery") == "failed")
+			(result.text("delivery") == "delivered" || result.text("delivery") == "failed" || (second && result.text("delivery") == "unknown"))
 	}
 	list, _ := result.get("list")
 	receipt, _ := result.get("receipt")
@@ -510,6 +510,10 @@ func resultShape(kind string, result value) bool {
 		return isString(result, "reason")
 	}
 	return false
+}
+
+func (p *pass) removeNotification(id string) {
+	p.s.notifications = slices.DeleteFunc(p.s.notifications, func(n notification) bool { return n.id == id })
 }
 
 // receiptAgrees is the check of R-9: the receipt of a rank result with the status ok is pending, and it
@@ -527,7 +531,7 @@ func receiptAgrees(request, result value) bool {
 		sameMember(receipt, inner, "state") && sameMember(receipt, inner, "policy") && sameMember(receipt, result, "list")
 }
 
-// result is the pass of a result event (F-7, R-9, R-5, R-6, T-4, K-6).
+// result is the pass of a result event (F-7, R-9, R-5, R-6, T-4, T-8, T-9, K-6).
 func (p *pass) result() {
 	result, _ := p.e.data.get("result")
 	at := slices.IndexFunc(p.s.effects, func(e effect) bool { return e.id == p.e.data.text("effect") })
@@ -544,7 +548,7 @@ func (p *pass) result() {
 	switch {
 	case e.declaration != p.d.digest:
 		code = "declaration-changed"
-	case !resultShape(e.kind, result), e.kind == "rank" && !receiptAgrees(e.request, result):
+	case !resultShape(e.kind, result, p.form.second), e.kind == "rank" && !receiptAgrees(e.request, result):
 		code = "invalid-result"
 	case e.kind == "rank" && p.newerRank(e.sequence):
 		code = "superseded"
@@ -552,6 +556,9 @@ func (p *pass) result() {
 	if code != "" {
 		e.state, e.reason = "failed", code
 		p.codes = append(p.codes, code)
+		if p.form.second && e.kind == "deliver" {
+			p.removeNotification(e.request.text("notification")) // T-9
+		}
 		return
 	}
 	e.state = "done"
@@ -572,8 +579,12 @@ func (p *pass) result() {
 		p.ranked = &ranked
 		return
 	}
-	id, task := e.request.text("notification"), e.task
-	p.s.notifications = slices.DeleteFunc(p.s.notifications, func(n notification) bool { return n.id == id })
+	if result.text("delivery") == "unknown" {
+		e.state, e.reason = "failed", "delivery-unknown"
+		p.codes = append(p.codes, e.reason)
+	}
+	task := e.task
+	p.removeNotification(e.request.text("notification"))
 	to := slices.IndexFunc(p.s.tasks, func(t instance) bool { return t.id == task && t.status == "active" })
 	if to < 0 {
 		p.codes = append(p.codes, "task-not-active")
@@ -707,6 +718,9 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 		return nil, refuse("invalid-calls", "calls")
 	}
 	s.sequence = e.sequence
+	if f.second {
+		s.removeCompleted()
+	}
 	s.sort()
 	t := &transition{state: s, record: p.record(reads, routerBefore)}
 	for _, made := range p.made {
