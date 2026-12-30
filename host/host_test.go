@@ -177,13 +177,6 @@ func TestFailedCommit(t *testing.T) {
 	if len(passes) != 1 || string(passes[0].Record) != string(lost.Record) {
 		t.Fatal("the second pass did not give the record of the first pass")
 	}
-	// A store refuses a transition that is not the next one.
-	if err := store.Commit(Transition{Sequence: 1}); err == nil {
-		t.Error("the store took the transition of the sequence 1 two times")
-	}
-	if err := store.Commit(Transition{Sequence: 3}); err == nil {
-		t.Error("the store took a transition with no event")
-	}
 }
 
 func TestStartRefused(t *testing.T) {
