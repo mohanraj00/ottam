@@ -2,6 +2,10 @@
 
 Each release has an entry. The newest entry is first.
 
+## Unreleased
+
+- The set has 473 conformance vectors. The new ones show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change (#81).
+
 ## v0.3.0
 
 Release v0.3.0 is the third release. The formats and the API are not stable before 1.0. The [release notes](docs/releases/v0.3.0.md) give the content, the compatibility with the earlier releases and the limits of the release. Read their first section before an update: there is no way back, and the first withdrawal in a store of an earlier release can erase each value of a person.

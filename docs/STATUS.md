@@ -63,7 +63,7 @@ The host has no delivery channel (T-7): the host records each delivery request i
 
 Each release has three tags on one commit, for example `v0.3.0`, `core/v0.3.0` and `host/v0.3.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
 
-After the tags of `v0.1.0` and of `v0.2.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`. For `v0.3.0`, this check comes after the tags.
+After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
 
 ## Next
 
