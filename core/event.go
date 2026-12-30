@@ -20,6 +20,9 @@ func dataShape(kind string, data value) bool {
 	}
 	switch kind {
 	case "submission":
+		if isGroup(data) {
+			return groupShape(data)
+		}
 		if !isObject(data, "proposals", "confirms") || !isArray(data, "proposals") || !isArray(data, "confirms") {
 			return false
 		}
@@ -56,6 +59,42 @@ func dataShape(kind string, data value) bool {
 // isIDMember tells if the member with this name is a string that is an ID (N-2).
 func isIDMember(v value, name string) bool { return isString(v, name) && isID(v.text(name)) }
 
+// maxGroup is the maximum number of changes in a group, and of its checks (E-7).
+const maxGroup = 1024
+
+// isGroup tells if the data of a submission has the group form (E-7).
+func isGroup(data value) bool {
+	_, group := data.get("group")
+	return group
+}
+
+// groupShape tells if data has the members of the group form and follows its rules (E-7).
+func groupShape(data value) bool {
+	if !isObject(data, "group", "checks") || !isArray(data, "group") || !isArray(data, "checks") ||
+		len(data.list("group")) == 0 || len(data.list("group")) > maxGroup || len(data.list("checks")) > maxGroup {
+		return false
+	}
+	known := func(v value) bool {
+		_, ok := count(v.text("expected_revision"))
+		return isString(v, "expected_revision") && ok && isString(v, "field") && isFieldPath(v.text("field"))
+	}
+	var ids, fields []string
+	for _, c := range data.list("group") {
+		if !isObject(c, "id", "field", "source", "expected_revision", "value") || !isIDMember(c, "id") || !known(c) ||
+			!isString(c, "source") || c.text("source") != "user" || !isString(c, "value") {
+			return false
+		}
+		ids, fields = append(ids, c.text("id")), append(fields, c.text("field"))
+	}
+	for _, c := range data.list("checks") {
+		if !isObject(c, "field", "expected_revision") || !known(c) {
+			return false
+		}
+		fields = append(fields, c.text("field"))
+	}
+	return !hasTwice(ids) && !hasTwice(fields)
+}
+
 // submissionRules tells if a submission follows the rules of A-3: no two proposals with one id or one
 // field, and no two equal confirmations.
 func submissionRules(data value) bool {
@@ -89,8 +128,9 @@ func (d *declaration) kindOf(typ string) (string, bool) {
 	return t.kind, ok
 }
 
-// readEvent reads an event of the queue: the envelope of E-1 and the shape of its kind (E-6).
-func readEvent(d *declaration, data []byte) (*event, bool) {
+// readEvent reads an event of the queue: the envelope of E-1 and the shape of its kind (E-6). second is for
+// pass-2, which has the group form of a submission (E-7).
+func readEvent(d *declaration, data []byte, second bool) (*event, bool) {
 	v, err := readJSON(data)
 	if err != nil || !envelope(v) {
 		return nil, false
@@ -102,6 +142,9 @@ func readEvent(d *declaration, data []byte) (*event, bool) {
 	// A submission that does not follow A-3 is not a valid event. With one proposal two times, the pass
 	// can give a state that P-6 does not permit, so the pass refuses that event.
 	if !ok || !dataShape(kind, e.data) || (kind == "submission" && !submissionRules(e.data)) {
+		return nil, false
+	}
+	if kind == "submission" && isGroup(e.data) && !second {
 		return nil, false
 	}
 	e.kind = kind

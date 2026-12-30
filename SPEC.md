@@ -114,8 +114,10 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `wrong-type` | A value does not have the form of the type of its field. | A-5 |
 | `out-of-range` | A value is not in the range of its field. | A-5, A-6 |
 | `source-not-permitted` | The source of a proposal is not in `sources` of its field. | A-5 |
-| `refused-by-application` | The decision of the application is `refuse`. | A-5, A-8, A-9 |
-| `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8. | A-8, A-9 |
+| `refused-by-application` | The decision of the application is `refuse`. | A-5, A-8, A-9, A-18 |
+| `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8, or the output of a `decide-group` call does not have the shape of A-18. | A-8, A-9, A-18 |
+| `stale-edit` | The expected revision of a field is not its revision before the pass. | A-17, L-6 |
+| `group-refused` | A different part of the group is the cause of its refusal. | A-19 |
 | `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
 | `task-not-active` | The result of a `deliver` effect is for a task instance that is not `active`. | K-6 |
 | `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state, or the result of a `calculate` effect is not the result that the calculation waits for. | R-5, M-6 |
@@ -370,7 +372,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 
 | Kind | Sender | Members of `data` | Clauses |
 |---|---|---|---|
-| `submission` | The application, for a submission of the user | `proposals` and `confirms` | E-6 |
+| `submission` | The application, for a submission of the user | `proposals` and `confirms`, or `group` and `checks` | E-6, E-7 |
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
@@ -399,11 +401,18 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 
 | Kind | Members of `data` |
 |---|---|
-| `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. |
+| `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. E-7 gives the second form. |
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
+
+**E-7.** A submission can have the group form. Then `data` MUST have exactly the members `group` and `checks`:
+
+- `group` is an array of 1 to 1,024 changes. A change is an object with exactly the members `id`, an ID, `field`, a field path, `source`, the string `user`, `expected_revision`, a count, and `value`, a string.
+- `checks` is an array of 0 to 1,024 objects, each with exactly the members `field`, a field path, and `expected_revision`, a count. It names the fields that the person read for the edit and did not change.
+
+Two changes MUST NOT have the same `id`, and a path MUST NOT occur two times in the two arrays together. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8). The operation `pass` does not have this form and refuses it with `invalid-event` (P-5, check 3). A confirmation and a proposal of a model are only for the other form. A group with one change is an edit of one field from a known revision.
 
 Section 11 gives the meaning of the members of a submission. Section 12 gives the meaning of the members of an action and of a suggestion.
 
@@ -467,7 +476,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action or of a refused suggestion to a listener (U-2, U-6). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion or of a refused group to a listener (U-2, U-6, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -615,6 +624,38 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 **A-15.** The pass of a submission MUST do the admission first. Then it gives the event to the listeners of its type (P-10).
 
 **A-16.** These parts are for a later form: the withdrawal of a fact and the erase of its values, the link between a fact and a component of the UI, the admission of facts from a document, and the screen of chat text for identifiers.
+
+**A-17.** A submission of the group form (E-7) has one group of changes. The gate MUST admit all changes of the group or none. The rules of A-4 and A-9 for separate proposals and for confirmations are only for the other form. For a group, the gate MUST do these checks in this order. It MUST do each check for each change and, for the checks 1 and 2, for each entry of `checks`. If a check fails one time or more, the gate does not do the next check, and it refuses the group.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The declaration has the field. | `unknown-field` |
+| 2 | `expected_revision` is the revision of the field before the pass. | `stale-edit` |
+| 3 | The value has the type of the field, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). | The code of A-5 |
+| 4 | The application admits the group (A-18). | `refused-by-application` or `invalid-decision-output` |
+
+The revision of a field is the revision of its fact. It is `0` for a field that never had a fact. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
+
+**A-18.** The decision of the application on a group is one call, `decide-group`. Its input is an object with these members: `event`, the ID of the event, `group`, the array of E-7, `before`, the facts before the pass of the fields that the group changes, and `facts`, each fact of the state that the group makes (A-20). The two arrays have the objects of A-11 in the byte order of the paths. The output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `failures`, an array of 1 or more objects, each with exactly two members: `id`, the ID of a change of the group, and `code`, an ID that the application selects. Two entries of `failures` MUST NOT have the same `id`. The application names each change that is a cause of its refusal. If the output has a different shape, each change gets the code `invalid-decision-output`. An application with no such call gives an empty output, and the core MUST NOT use the call `decide` in its place.
+
+**A-19.** If the gate refuses a group, no fact and no revision changes, the pass makes no `rank` effect, and it MUST NOT give the event to a listener. The receipt (A-14) has one entry of `admission` for each change, in the order of `group`, with the members `event`, `proposal`, the ID of the change, `field`, `result` with the value `refused`, and `code`:
+
+- a change that failed a check of A-17 has the code of that check;
+- a change that the application named in `failures` has the code `refused-by-application`, and `application_code` has the code of the application;
+- each other change has the code `group-refused`: a different part of the group is the cause.
+
+**A-20.** If each check passes, the pass writes each change to the facts by A-12, and each entry of `admission` has the result `admitted` and the revision. For the rank effect (R-2), the listeners (P-10) and the calculations (M-4), the group is one admission: they read the facts after the last change.
+
+Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
+
+```json
+{"group": [
+   {"id": "p1", "field": "member.kind", "source": "user", "expected_revision": "3", "value": "single"},
+   {"id": "p2", "field": "member.persons", "source": "user", "expected_revision": "1", "value": "1"}],
+ "checks": [{"field": "member.branch", "expected_revision": "2"}]}
+```
+
+If the desk refuses the number, the type does not change, and its entry has the code `group-refused`. If the person sends the same edit from a second page after that, the type has the revision `4`, and the entry of the type has the code `stale-edit`.
 
 Example: the library desk declaration of section 4. A member selects the branch `North`. The proposal `{"id": "p1", "field": "member.branch", "value": "North", "source": "user"}` passes the checks 1 to 4. The application decides `admit`. The fact `member.branch` gets the value `North` with the revision `1`. The receipt has the entry:
 
@@ -781,7 +822,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 | `declaration` | An object with exactly two members: `version` and `digest`, of the declaration of the pass | Always |
 | `reads` | The inputs that the pass read: an array with one object for each fact of the state before the pass, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
 | `router` | The `effect` of the member `router` of the state before the pass | Only when that state has the member `router` |
-| `calls` | An array with one object for each call of the application, in the order of the calls (P-8), with exactly three members: `call`, the name of the call (`decide`, `authorize` or the task ID of a script), `input`, and `output` or `output_bytes` (P-8) | Always |
+| `calls` | An array with one object for each call of the application, in the order of the calls (P-8), with exactly three members: `call`, the name of the call (`decide`, `decide-group`, `authorize` or the task ID of a script), `input`, and `output` or `output_bytes` (P-8) | Always |
 | `admission` | The entries of A-14 | Only for an event of the kind `submission` |
 | `action` | The result of the action check (U-8) | Only for an event of the kind `action` |
 | `suggestion` | The result of the suggestion check (U-8) | Only for an event of the kind `suggestion` |
@@ -800,6 +841,8 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 **L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A pass record MUST NOT have a digest with no key over a value of a user, because a reader can calculate the digest of each value of a small set. L-5 gives the one keyed digest of a pass record. The member `effects` does not have the request of an effect, because a request can have a value of a user. Thus the replay does not compare the requests of the effects in the first form.
 
 **L-4.** The record of `pass-2` MUST have the marker `record/2`, the members of L-1 by the same conditions, and the member `event_tag` (L-5). When the state after the pass has the member `calculations`, the record MUST also have the member `calculations` (M-8), after `codes` in the order of L-1.
+
+**L-6.** If the check 1 or 2 of A-17 fails for an entry of `checks`, a `record/2` MUST have the member `check_failures`: an array with one object for each such entry, in the order of `checks`, with exactly the members `field` and `code`. In each other case the record MUST NOT have it. Row 8 of Y-4 compares it. An entry of `checks` gets no entry in `admission`, because the submission does not offer a value for that field.
 
 **L-5.** `event_tag` MUST be the string `hmac-sha256:` and the HMAC-SHA-256 value (RFC 2104) of the exact bytes of the event (P-14), with the key of the pass, as 64 lowercase hex digits. The core MUST NOT change the bytes of the event before the calculation. Thus a change of white space is a change of the event. With no key, a reader of the record cannot find a value of the event from the tag.
 
@@ -943,6 +986,8 @@ The entry of a selected calculation is replaced in the same transition, so an ea
 - an admitted value for the field removes the mark, also when the value makes no new revision (A-12).
 
 A proposal with the source `model`, a refused confirmation and a proposal for a field that the calculation does not read change no mark. A mark does not change the status of a result. When M-4 replaces an entry, the new entry keeps the marks of the fields that the calculation reads.
+
+**M-10.** Each entry of `admission` of a group (A-19, A-20) is a result for M-7. Thus each change of a refused group gives the mark of its field, also with the code `group-refused`: the person sees a value that is not admitted. An entry of `checks` gives no mark.
 
 **M-8.** The member `calculations` of a `record/2` MUST have the entries of the state after the pass, without the member `value`. The value stays in the result event, and the inputs stay in the effect record, so the record has no second copy (L-2, L-3). The values of the inputs and of the result are data of the user. The host MUST NOT write them to a log or to telemetry.
 

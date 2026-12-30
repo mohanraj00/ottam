@@ -342,6 +342,24 @@ func (s *state) factList(factType string) value {
 	return out
 }
 
+// set writes an admitted value to its field (A-12). It gives the revision of the field, and it tells if the
+// revision is new. An equal value does not change the fact.
+func (s *state) set(f fact) (int, bool) {
+	// A-11: the facts stay in the byte order of the paths. A later call of this pass reads them.
+	at, held := slices.BinarySearchFunc(s.facts, f.field, func(h fact, field string) int { return compare(h.field, field) })
+	switch {
+	case !held:
+		f.revision = 1
+		s.facts = slices.Insert(s.facts, at, f)
+	case s.facts[at].value == f.value:
+		return s.facts[at].revision, false
+	default:
+		f.revision = s.facts[at].revision + 1
+		s.facts[at] = f
+	}
+	return f.revision, true
+}
+
 // revisions gives each fact by its field and its revision (L-3).
 func (s *state) revisions() value {
 	out := arr()

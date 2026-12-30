@@ -32,9 +32,11 @@ type Config struct {
 	Graph       []byte // The vazhi graph file of the declaration.
 	Table       []byte // The vazhi table file of the declaration.
 
-	Decide    Call            // The decision on the admission of a value (A-8).
-	Authorize Call            // The decision on the actor and the tenant of an action (U-3).
-	Scripts   map[string]Call // The script of each task, with the ID of the task as its name (K-4).
+	Decide Call // The decision on the admission of a value (A-8).
+	// DecideGroup is the decision on a group of changes (A-18). If it is nil, the gate refuses each group.
+	DecideGroup Call
+	Authorize   Call            // The decision on the actor and the tenant of an action (U-3).
+	Scripts     map[string]Call // The script of each task, with the ID of the task as its name (K-4).
 
 	// Calculations has the implementation of each local calculation of the declaration, with the ID of the
 	// calculation as its name (H-6, M-5).
@@ -121,8 +123,9 @@ type kept struct {
 // application gives the calls of the configuration to the core.
 type application struct{ c *Config }
 
-func (a application) Decide(input []byte) []byte    { return call(a.c.Decide, input) }
-func (a application) Authorize(input []byte) []byte { return call(a.c.Authorize, input) }
+func (a application) Decide(input []byte) []byte      { return call(a.c.Decide, input) }
+func (a application) DecideGroup(input []byte) []byte { return call(a.c.DecideGroup, input) }
+func (a application) Authorize(input []byte) []byte   { return call(a.c.Authorize, input) }
 func (a application) Script(task string, input []byte) []byte {
 	return call(a.c.Scripts[task], input)
 }

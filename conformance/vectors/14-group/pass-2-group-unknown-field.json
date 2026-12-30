@@ -1,0 +1,20 @@
+{
+  "id": "pass-2-group-unknown-field",
+  "clauses": ["A-17", "A-19"],
+  "title": "The first change names a field that the declaration does not have.",
+  "operation": "pass-2",
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "declaration": {"file": "fixtures/desk-family.declaration.json", "sha256": "3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07"},
+  "state": {"json": {"ottam": "state/1", "sequence": "5", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}, {"field": "membership.kind", "value": "family", "revision": "3", "source": "user", "event": "form-4"}, {"field": "membership.persons", "value": "2", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []}},
+  "event": {"text": "{\"id\":\"form-6\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"6\",\"data\":{\"group\":[{\"id\":\"p1\",\"field\":\"membership.colour\",\"source\":\"user\",\"expected_revision\":\"0\",\"value\":\"red\"},{\"id\":\"p2\",\"field\":\"membership.persons\",\"source\":\"user\",\"expected_revision\":\"1\",\"value\":\"1\"}],\"checks\":[{\"field\":\"member.branch\",\"expected_revision\":\"2\"}]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/1", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}, {"field": "membership.kind", "value": "family", "revision": "3", "source": "user", "event": "form-4"}, {"field": "membership.persons", "value": "2", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []},
+    "effects": [],
+    "record": {"ottam": "record/2", "event": {"id": "form-6", "type": "member-form", "sequence": "6"}, "event_tag": "hmac-sha256:13f922c63e7754477a07fc0200e0a2df4de6a03429dcc3511d29fb009e7642c0", "declaration": {"version": "1", "digest": "sha256:3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07"}, "reads": [{"field": "member.branch", "revision": "2"}, {"field": "membership.kind", "revision": "3"}, {"field": "membership.persons", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "member.branch", "revision": "2"}, {"field": "membership.kind", "revision": "3"}, {"field": "membership.persons", "revision": "1"}], "needs": [], "codes": [], "admission": [{"event": "form-6", "proposal": "p1", "field": "membership.colour", "result": "refused", "code": "unknown-field"}, {"event": "form-6", "proposal": "p2", "field": "membership.persons", "result": "refused", "code": "group-refused"}]}
+  },
+  "pair": "pass-2-group-admitted"
+}
