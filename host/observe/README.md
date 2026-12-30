@@ -27,7 +27,7 @@ The actual device store, withdrawal list, restore, typed binding and render stil
 
 ## Stage 2 integration points (#14 and #54)
 
-The integration uses the host contract after #93 and #71. It needs a compatible release of that contract. The current base of the fixture is `8aeb9b1`, with the local core and host modules and the released vazhi core v0.2.0. Ottam `v0.2.0`, `core/v0.2.0` and `host/v0.2.0` all name `a9abf03e34472e7dc66889b0d6eee1c88a01881f`.
+The integration uses the host contract after #93 and #71. It needs a compatible release of that contract. The first fixture base was `8aeb9b1`. The draft uses the context API on `4001316` (#93), with the local core and host modules and the released vazhi core v0.2.0. Ottam `v0.2.0`, `core/v0.2.0` and `host/v0.2.0` all name `a9abf03e34472e7dc66889b0d6eee1c88a01881f`.
 
 | Part | Contract and acceptance case |
 |---|---|

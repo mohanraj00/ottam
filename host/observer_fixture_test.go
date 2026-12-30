@@ -62,16 +62,16 @@ type observerDisk struct {
 	timeoutCommit bool
 }
 
-func (d *observerDisk) Enqueue(id string, makeEvent func(int) ([]byte, error)) (bool, error) {
+func (d *observerDisk) Enqueue(ctx context.Context, id string, makeEvent func(int) ([]byte, error)) (bool, error) {
 	if d.cancelQueue {
 		d.cancelQueue = false
 		return false, context.Canceled
 	}
-	return d.disk.Enqueue(id, makeEvent)
+	return d.disk.Enqueue(ctx, id, makeEvent)
 }
 
-func (d *observerDisk) Acquire() (Writer, error) {
-	w, err := d.disk.Acquire()
+func (d *observerDisk) Acquire(ctx context.Context) (Writer, error) {
+	w, err := d.disk.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -83,24 +83,24 @@ type observerWriter struct {
 	disk *observerDisk
 }
 
-func (w *observerWriter) Commit(tr Transition) (err error) {
+func (w *observerWriter) Commit(ctx context.Context, tr Transition) (err error) {
 	end := w.disk.meter.begin(observe.Commit)
 	defer func() { end(observerFailure(err)) }()
 	if w.disk.timeoutCommit {
 		w.disk.timeoutCommit = false
 		return context.DeadlineExceeded
 	}
-	return w.Writer.Commit(tr)
+	return w.Writer.Commit(ctx, tr)
 }
 
-func (w *observerWriter) WriteSent(sequence, number int, delivery []byte) error {
+func (w *observerWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
 	if delivery == nil {
-		return w.Writer.WriteSent(sequence, number, delivery)
+		return w.Writer.WriteSent(ctx, sequence, number, delivery)
 	}
 	// The synthetic process always stops after this write. A write of sent alone is not evidence of
 	// delivery. The next process uses the retained store to reconcile the result.
 	end := w.disk.meter.begin(observe.Effect)
-	err := w.Writer.WriteSent(sequence, number, delivery)
+	err := w.Writer.WriteSent(ctx, sequence, number, delivery)
 	end(observe.Unknown)
 	return err
 }
@@ -150,7 +150,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	send := func(event, want string, wantErr error) {
 		t.Helper()
 		end := meter.begin(observe.Queue)
-		status, err := h.Submit([]byte(event))
+		status, err := h.Submit(ctx, []byte(event))
 		result := observerFailure(err)
 		switch status.Status {
 		case "refused":
@@ -168,19 +168,19 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	send(form, "queued", nil)
 	send(form, "duplicate", nil)
 	send(`{}`, "refused", nil)
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	edit := `{"id":"edit-1","source":"desk-app","type":"member-form","data":{"proposals":[{"id":"p3","field":"member.branch","value":"South","source":"user"}],"confirms":[]}}`
 	send(edit, "queued", nil)
 	disk.timeoutCommit = true
-	if ok, err := h.Step(); ok || !errors.Is(err, context.DeadlineExceeded) {
+	if ok, err := h.Step(ctx); ok || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("timeout = %v, %v", ok, err)
 	}
 	if p, err := disk.Passes(); err != nil || len(p) != 2 {
 		t.Fatalf("the timeout wrote a pass: %d, %v", len(p), err)
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	passes, err := disk.Passes()
@@ -189,7 +189,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	}
 	send(action, "queued", nil)
 	disk.arm(2, true) // The action commit and the write of sent for its delivery.
-	if done, err := h.Step(); !done || !errors.Is(err, errStop) {
+	if done, err := h.Step(ctx); !done || !errors.Is(err, errStop) {
 		t.Fatalf("stop = %v, %v", done, err)
 	}
 	if len(disk.Deliveries()) != 1 || told != "" {
@@ -199,7 +199,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	endRecovery := meter.begin(observe.Recovery)
 	h = start(t, c)
 	observerRank(h, meter)
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		endRecovery(observerFailure(err))
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	}
 	// The first result wins (E-5, F-9). The earlier process gives a late result with the same event ID.
 	endLate := meter.begin(observe.Queue)
-	queued, err := h.enqueueOwn("result-e4-1", "effect-result", []byte(`{"effect":"e4-1","result":{"delivery":"delivered"}}`))
+	queued, err := h.enqueueOwn(ctx, "result-e4-1", "effect-result", []byte(`{"effect":"e4-1","result":{"delivery":"delivered"}}`))
 	if queued || err != nil {
 		t.Fatalf("late result = %v, %v", queued, err)
 	}
@@ -227,7 +227,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	}
 	beforeWrites := disk.writes
 	endReplay := meter.begin(observe.Replay)
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 5 {
 		endReplay(observe.Failed)
 		t.Fatalf("replay = %s, %v", replay.JSON(), err)
@@ -353,15 +353,15 @@ func TestObserverCalculation(t *testing.T) {
 	c.Calculations["delivery-price"] = calc
 	h := start(t, c)
 	submit(t, h, order("form-1", "weight", "2", "zone", "4"), "queued")
-	if err := h.Run(); err != nil || shownPrice(t, h) != "current 6.00" || calls != 1 {
+	if err := h.Run(ctx); err != nil || shownPrice(t, h) != "current 6.00" || calls != 1 {
 		t.Fatalf("calculation gave %v, with %d calls", err, calls)
 	}
 	submit(t, h, order("form-2", "zone", "5"), "queued")
-	if err := h.Run(); err != nil || shownPrice(t, h) != "failed calculation-failed" || calls != 2 {
+	if err := h.Run(ctx); err != nil || shownPrice(t, h) != "failed calculation-failed" || calls != 2 {
 		t.Fatalf("failed calculation gave %v with %d calls", err, calls)
 	}
 	passes, _ := store.Passes()
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(passes) || calls != 2 {
 		t.Fatalf("replay = %s, %v, calls = %d", replay.JSON(), err, calls)
 	}
