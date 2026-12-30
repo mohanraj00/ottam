@@ -700,6 +700,14 @@ The revision of a field is the revision of its fact, or its revision in the memb
 
 A removal says that the value does not apply now. It is not a withdrawal (G-1) and MUST NOT be shown to a person as an erase: the events, the records and the calls keep the earlier value, and a replay of an earlier pass does not change. The rules for a field with no fact apply after the removal: a need can become not met (S-2), and a calculation can have a missing input (M-4). An open proposal for the field stays open.
 
+**A-22.** An open proposal ends when the model offers a value for the same field again. At the end of the admission of a submission in `pass-3`, after the confirmations, the core MUST look at each proposal of this submission that got the result `proposed`. It MUST remove each open proposal of the same field from an earlier event. These rules apply:
+
+- A refused proposal removes nothing. A proposal of the user removes nothing.
+- A confirmation in the same submission can name an earlier proposal of the field, because A-9 reads the state before the pass.
+- A later confirmation of a removed proposal gets `unknown-proposal`, as for a closed proposal (A-9). The application then shows the newer proposal.
+
+A submission has one proposal for each field maximum (A-3). Thus the state has one open proposal for each field maximum, apart from the proposals of an earlier release. These stay until the model offers a value for the field again. The event and its receipt keep each removed proposal. The operations `pass` and `pass-2` do not do this rule.
+
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 
 ```json
@@ -751,7 +759,9 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 **K-5.** When a pass gives an event to a listener (P-10), it uses the `active` instance of that task. If the task has no `active` instance, the pass starts one, and then it makes the call. Thus an event can start other tasks.
 
-**K-6.** A pass gives the result of a `deliver` effect to the task instance of the effect record. If that instance is not `active`, or a withdrawal took it out of the state (G-5), the pass makes no call, and the pass record has the code `task-not-active`.
+**K-6.** A pass gives the result of a `deliver` effect to the task instance of the effect record. If that instance is not `active`, or it is not in the state (K-7, G-5), the pass makes no call, and the pass record has the code `task-not-active`.
+
+**K-7.** At the end of each `pass-3`, after each other change of the pass, the core MUST remove each task instance with the status `completed` or `terminated` from the state. The pass record MUST name these instances one time more: its member `tasks` has each instance that the state had directly before this removal (L-1), and `from` has the set of each one (V-9). Thus the state has only `active` instances, one for each task maximum (K-3), and it does not grow with the number of the completed tasks. The records of the passes keep the history. A script gets only its own instance (T-6), so no script loses an input. An ID of an instance does not occur again, because it has the sequence of its event (K-2). The operations `pass` and `pass-2` remove no instance. After an earlier release, the first `pass-3` removes each completed instance of the state.
 
 ### Router call
 
@@ -884,7 +894,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 | `ranked` | An object with exactly two members: `list`, the list of the vazhi result, and `limited`, the list after the list limit (R-7) | Only for a pass of a `rank` result that vazhi accepted |
 | `vazhi_reason` | The reason code of a vazhi refusal of a `rank` request | Only for a pass of a `rank` result that vazhi refused |
 | `effects` | An array with one object for each effect record that the pass made, in their order, with exactly two members: `id` and `kind` | Always |
-| `tasks` | The task instances after the pass: an array with one object for each instance of the state (K-1), with exactly three members, `id`, `task` and `status`, in the byte order of the IDs | Always |
+| `tasks` | The task instances after the pass: an array with one object for each instance of the state (K-1), before the removal of K-7, with exactly three members, `id`, `task` and `status`, in the byte order of the IDs | Always |
 | `router_after` | The `effect` of the member `router` of the state after the pass | Only when that state has the member `router` |
 | `facts` | The facts after the pass: an array with one object for each fact, with exactly two members, `field` and `revision`, in the byte order of the paths | Always |
 | `needs` | An array of the outcomes of the needs with the status `met` after the pass, in byte order (S-1) | Always |
@@ -1192,14 +1202,14 @@ A refused output does not change the set of its call. No call adds a set to a di
 
 An item that does not change keeps its set. A fact with an equal offer, an effect with a new `state`, a `router` with a completed receipt and a calculation entry with a new `status` are examples. When an item leaves the state, its set leaves with it. This does not change a set of the event, of a call or of a new effect.
 
-**V-8.** After each other change of the pass, also after F-8, the core MUST make the table again. `fields` MUST have each path that is in one bitmap or more of the new state, in byte order, and no other path. A set `all` adds no path. The core MUST write each bitmap over this table.
+**V-8.** After each other change of the pass, also after F-8 and K-7, the core MUST make the table again. `fields` MUST have each path that is in one bitmap or more of the new state, in byte order, and no other path. A set `all` adds no path. The core MUST write each bitmap over this table.
 
 **V-9.** The record of a `pass-3` MUST have the marker `record/3`, the members of a `record/2` by the same conditions, and the member `from`. `from` MUST be the string `all` or an array of field paths in byte order with no path two times. It is the union of these sets:
 
 - the set of the event;
 - the set of each call;
 - the set of each outcome in `needs`;
-- the set of each task instance in `tasks`;
+- the set of each task instance in `tasks`, also of an instance that K-7 removes;
 - the set `result` and the set of each mark of each entry in `calculations`.
 
 The other members add nothing: `reads`, `facts` and `check_failures` have only names and revisions of fields, and `router` and `router_after` have only the ID of an effect. A withdrawal does not need the set of a new effect here, because V-7 makes it from the sets of this list. The vazhi `act` operation gets the outcomes in `needs` (S-3), so a refusal of vazhi also needs no more. For the part `record` of Y-4 and for Y-7, the order of the members after `codes` is `calculations`, `check_failures`, `from`. `event_tag` is not in this comparison (Y-12).
@@ -1271,7 +1281,7 @@ The check 8 reads only facts and open proposals, because only they have a value 
 3. Remove each affected calculation result and each affected mark. A result and a mark have separate sets, so a mark can stay when the result goes.
 4. Make one effect of the kind `rank` (R-2) with the facts that stay. Its set is the union of the sets of the outcomes in `met` of its request.
 5. Do the rules of M-3 and M-4 for the facts that stay. An entry with no result is an entry that the state does not have (M-4), and the new entry keeps the marks that stay (M-7). The code `calculation-input-missing` goes only into the entry, because there is no pass record.
-6. Do F-8, set `sequence` to the sequence of the event, and make the table again (V-8).
+6. Do F-8 and K-7, set `sequence` to the sequence of the event, and make the table again (V-8).
 
 Each other item stays with its value, its revision and its set. An effect that stays keeps its state, and its result comes later. The `event`, the `task` and the `effect` of an item can name a record or an instance that is not there now. They are only IDs, and no operation reads that record. After these changes, no set of the state has the field, and no set is `all`.
 

@@ -1,7 +1,7 @@
 {
   "id": "pass-3-unknown-effect",
   "clauses": ["V-5", "V-9"],
-  "title": "The state has no effect for the result. The sources of the result are not known, so from is all. The task does not get the event and keeps its set.",
+  "title": "The state has no effect for the result. The sources of the result are not known, so from is all. The completed task does not get the event and leaves the state.",
   "operation": "pass-3",
   "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
@@ -13,7 +13,7 @@
   "pair": "pass-3-delivery-result",
   "expected": {
     "status": "ok",
-    "state": {"ottam": "state/2", "sequence": "7", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "completed", "event": "timer-r1-3"}], "sources": {"fields": ["member.branch"], "facts": [], "proposals": [], "tasks": ["8"], "timers": [], "notifications": [], "effects": []}},
+    "state": {"ottam": "state/2", "sequence": "7", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "sources": {"fields": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}},
     "effects": [],
     "record": {"ottam": "record/3", "event": {"id": "result-e5-1", "type": "effect-result", "sequence": "7"}, "event_tag": "hmac-sha256:353d2ec83a1eb5c4ba3580ecc1710e128435cbf37746cf5b3aedf1fdd62da56c", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "completed"}], "facts": [], "needs": [], "codes": ["unknown-effect"], "result": "e5-1", "from": "all"}
   }

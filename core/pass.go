@@ -319,6 +319,9 @@ func (p *pass) admit() {
 		p.settle(entry.with("field", str(o.field)), code, applicationCode,
 			fact{field: o.field, value: o.value, source: "model", event: o.event, confirmed: p.e.id, from: from})
 	}
+	if p.form.third {
+		p.s.endProposals(p.e.id)
+	}
 }
 
 // met gives the outcomes of the needs with the status met, in byte order (S-1, S-2).
@@ -822,6 +825,9 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	}
 	s.sort()
 	t := &transition{state: s, record: p.record(reads, routerBefore)}
+	if f.third {
+		s.endTasks() // After the record, which names each instance (K-7).
+	}
 	for _, made := range p.made {
 		t.effects = append(t.effects, made.json())
 	}

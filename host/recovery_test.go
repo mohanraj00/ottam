@@ -157,7 +157,7 @@ func TestStopAtEachWrite(t *testing.T) {
 			effects := read(t, state, "effects").([]any)
 			if len(effects) != 1 || effects[0].(map[string]any)["kind"] != "rank" || effects[0].(map[string]any)["state"] != "done" ||
 				len(read(t, state, "notifications").([]any)) != 0 || read(t, state, "router", "effect") != "e1-1" ||
-				read(t, state, "tasks").([]any)[0].(map[string]any)["status"] != "completed" {
+				!taskCompleted(t, store.Memory) {
 				t.Fatalf("%s: the state is %s", name, state)
 			}
 			deliveries := len(store.Deliveries())

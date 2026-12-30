@@ -137,6 +137,14 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 
 If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `Revoke`, `FailAcquire`, `FailCommit` and `FailWriteSent`. For a store that two processes can open, also give `Second`.
 
+## Tasks and proposals that leave the state
+
+`State` gives only the entries that are open. The pass records keep the history, and `host.Passes` gives them.
+
+- A task instance leaves the state at the end of the pass in which its script gives `completed` or `terminated` (K-7). The pass record of that pass has its last status.
+- An open proposal of a model leaves the state when the person confirms it, or when the model proposes a value for the same field again (A-22). Show the proposals of `State`, and not a list that the application keeps. A confirmation of a proposal that ended gets `unknown-proposal`. Then show the newer proposal, and ask the person again.
+- A value that the person gives does not end an open proposal for the same field.
+
 ## Change facts together
 
 A submission can have a group of changes (E-7 and A-17 to A-20 of the specification). The gate admits all changes of the group or none. Use a group when one change is correct only with a different change, for example a membership type and the number of its persons.
