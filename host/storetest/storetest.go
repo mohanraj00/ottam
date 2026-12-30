@@ -68,6 +68,7 @@ var checks = []check{
 	{"CopyOfOutput", nothing, copyOfOutput},
 	{"CommitOrder", nothing, commitOrder},
 	{"CommitWrongSequence", nothing, commitWrongSequence},
+	{"CommitKeys", nothing, commitKeys},
 	{"CommitFault", need("FailCommit", func(o Options) bool { return o.FailCommit != nil }), commitFault},
 	{"CommitEffects", need("Effects", func(o Options) bool { return o.Effects != nil }), commitEffects},
 	{"WriteSentState", nothing, writeSentState},
@@ -115,8 +116,14 @@ func deliveryBytes(user, name string) []byte {
 	return fmt.Appendf(nil, "{ \"notification\":\"%s\",\"body\":{\"user\":\"%s <&>\"}}", name, user)
 }
 
+// keyBytes gives a synthetic key of 32 bytes that is not text: it has the bytes 0 and 255.
+func keyBytes(user string, sequence int) []byte {
+	key := bytes.Repeat([]byte{0, 255, user[0], byte(sequence)}, 8)
+	return key
+}
+
 func transition(user string, sequence int) host.Transition {
-	return host.Transition{Sequence: sequence, State: stateBytes(user, sequence, "committed"), Record: recordBytes(user, sequence),
+	return host.Transition{Sequence: sequence, Key: keyBytes(user, sequence), State: stateBytes(user, sequence, "committed"), Record: recordBytes(user, sequence),
 		Effects: [][]byte{effectBytes(user, sequence, 1), effectBytes(user, sequence, 2)}}
 }
 
@@ -142,7 +149,8 @@ func commit(t testing.TB, s host.Store, tr host.Transition) {
 	}
 }
 
-// want compares the complete visible content of a store: the state, the events of the queue and the passes.
+// want compares the complete visible content of a store: the state, the events of the queue, the passes
+// and the key of each pass.
 type want struct {
 	user   string
 	state  []byte // nil is a store with no committed pass.
@@ -176,6 +184,28 @@ func (w want) check(t testing.TB, s host.Store) {
 	for i, pass := range passes {
 		if !bytes.Equal(pass.Event, eventBytes(w.user, i+1)) || !bytes.Equal(pass.Record, recordBytes(w.user, i+1)) {
 			t.Fatalf("the pass %d is %q with the record %q", i+1, pass.Event, pass.Record)
+		}
+	}
+	keys := make([]host.PassKey, 0, w.passes)
+	for sequence := 1; sequence <= w.passes; sequence++ {
+		keys = append(keys, host.PassKey{Sequence: sequence, Key: keyBytes(w.user, sequence)})
+	}
+	sameKeys(t, s, keys)
+}
+
+// sameKeys compares the keys of a store. The text of a fault names the sequences and no byte of a key.
+func sameKeys(t testing.TB, s host.Store, want []host.PassKey) {
+	t.Helper()
+	got, err := s.Keys()
+	if err != nil {
+		t.Fatalf("Keys gave %v", err)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("Keys gave %d keys, want %d", len(got), len(want))
+	}
+	for i, k := range got {
+		if k.Sequence != want[i].Sequence || !bytes.Equal(k.Key, want[i].Key) {
+			t.Fatalf("the key %d of the store is not the key of the pass %d", i+1, want[i].Sequence)
 		}
 	}
 }
@@ -241,6 +271,7 @@ func copyOfInput(t testing.TB, o Options) {
 	commit(t, s, tr)
 	clear(tr.State)
 	clear(tr.Record)
+	clear(tr.Key)
 	for _, effect := range tr.Effects {
 		clear(effect)
 	}
@@ -273,6 +304,10 @@ func copyOfOutput(t testing.TB, o Options) {
 	for _, pass := range passes {
 		clear(pass.Event)
 		clear(pass.Record)
+	}
+	keys, _ := s.Keys()
+	for _, k := range keys {
+		clear(k.Key)
 	}
 	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
 }
@@ -315,6 +350,20 @@ func commitWrongSequence(t testing.TB, o Options) {
 	commit(t, s, transition("a", 3))
 	refused(4, "the queue has no event 4")
 	want{user: "a", state: stateBytes("a", 3, "committed"), events: 3, passes: 3}.check(t, s)
+}
+
+// P-13: a pass of the release v0.1.0 has no key, and Keys does not name it. Each later pass has its key.
+func commitKeys(t testing.TB, o Options) {
+	s := o.New(t)
+	for sequence := 1; sequence <= 4; sequence++ {
+		enqueue(t, s, "a", sequence)
+		tr := transition("a", sequence)
+		if sequence <= 2 {
+			tr.Key = nil
+		}
+		commit(t, s, tr)
+	}
+	sameKeys(t, s, []host.PassKey{{Sequence: 3, Key: keyBytes("a", 3)}, {Sequence: 4, Key: keyBytes("a", 4)}})
 }
 
 // P-9: after a fault during a commit, the store has the complete earlier state, and the host can do the

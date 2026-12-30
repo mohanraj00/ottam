@@ -9,7 +9,12 @@ Each release has an entry. The newest entry is first.
 - The specification gives two rules that the core of `v0.1.0` has already: `pass` refuses a submission with two proposals or two confirmations that A-3 does not permit (P-5), and a time does not have the second `60` (N-7) (#32, #34).
 - **Change of behavior:** the pass discards a `rank` result with `invalid-result` when its receipt does not agree with its list or with the request of its effect (R-9). A replay of such a pass gives `different` with the part `ranked-list` (Y-5). The result of the vazhi core always agrees, so a store that only the host wrote gives the same replay (#61).
 - The host writes `sent` before it starts a `rank` call, as F-4 says. In `v0.1.0`, the call came first (#60).
-- The set has 175 conformance vectors.
+- New operation `pass-2` with a key for each pass (P-12 to P-14). Its record has the marker `record/2` and the member `event_tag`, a keyed tag of the exact event bytes (L-4, L-5). The host uses it for each new pass and makes the key (#42).
+- New operation `replay-2` (Y-11 to Y-13). It finds each change of an event, for example a changed value of a model proposal. A store with passes of `v0.1.0` continues: the replay gives them the rules of `replay` (#42).
+- The specification says what the result `equal` proves (Y-10) (#42).
+- **Change of the store contract:** `Transition` has the member `Key`, and `Store` has the new method `Keys`. A store must write the key in the transaction of `Commit` and must keep it apart from the records (P-13). `Host.Replay` gives the member `after` in its result when the store has a key (#42).
+- New public package `host/storetest` with the contract tests of a store. Each store can run them (#63).
+- The set has 205 conformance vectors.
 
 ## v0.1.0
 

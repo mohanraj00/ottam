@@ -12,15 +12,16 @@
 - the admission gate: the proposal, the checks, the decision of the application, the revision and the receipt (#7);
 - the needs, the task instances, the router call, the action check and the suggested step (#8);
 - the pass record and the replay with its four results (#9);
-- the check that the receipt of a `rank` result agrees with its list and its request (#61).
+- the check that the receipt of a `rank` result agrees with its list and its request (#61);
+- the operations `pass-2` and `replay-2` with the keyed tag of each event (#42).
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications and the replay. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay and the tag of the event. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass` and `replay`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
 
 The module has two commands:
 
@@ -34,8 +35,8 @@ The module has two commands:
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
 - `Step` does the pass of the next event, commits the transition in one transaction and does each effect. It writes `sent` before it starts the call of an effect (F-4). `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
-- `Replay` does the operation `replay` on each committed pass of the store.
-- The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store.
+- `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11).
+- The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
 
 The host has one limit at a stop. If the queue does not accept a result event, the host keeps the result only in the memory of its process. After a stop, that effect stays `sent` with no result (#65).
 

@@ -1,0 +1,17 @@
+{
+  "id": "replay-2-tag-malformed",
+  "clauses": ["Y-11", "L-5"],
+  "title": "The hex digits of event_tag are uppercase.",
+  "operation": "replay-2",
+  "files": [{"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"}, {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"}],
+  "events": [{"text": "{\"id\":\"chat-1\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:05:00Z\",\"sequence\":\"1\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"member.branch\",\"value\":\"South\",\"source\":\"model\"}],\"confirms\":[]}}"}],
+  "records": [{"json": {"ottam": "record/2", "event": {"id": "chat-1", "type": "member-form", "sequence": "1"}, "event_tag": "hmac-sha256:EA14077AA0A2E730D5EDD6BA6F3602ABE0410C62DD7F5C6CF45D47E351BD7564", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": [{"event": "chat-1", "proposal": "p1", "field": "member.branch", "result": "proposed"}]}}],
+  "after": {"text": "0"},
+  "keys": [{"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}],
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-replay-input",
+    "input": "records"
+  },
+  "pair": "replay-2-model-proposal-equal"
+}

@@ -2,7 +2,7 @@
 
 This folder has the conformance vectors of [SPEC.md](../SPEC.md) and their runner. An implementation of the ottam core in any language conforms when it passes each vector.
 
-Each expected outcome comes from the specification or from a calculation by hand. No expected outcome comes from an implementation run. A digest in a vector is the SHA-256 value of the exact bytes of an input (N-6). A standard tool calculates it, and no implementation of ottam does.
+Each expected outcome comes from the specification or from a calculation by hand. No expected outcome comes from an implementation run. A digest in a vector is the SHA-256 value of the exact bytes of an input (N-6). A standard tool calculates it, and no implementation of ottam does. The value of `event_tag` in a vector comes from the module `hmac` of Python.
 
 ## Files
 
@@ -50,7 +50,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass` or `replay`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `replay` or `replay-2`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -63,11 +63,13 @@ The inputs of each operation have these names. The specification uses the same n
 | `start` | `activation`, `declaration`, `graph`, `table`, `scripts` | H-2, H-3, H-5 |
 | `intake` | `declaration`, `graph`, `table`, `event` | E-3 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
+| `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `replay` | `files`, `events`, `records`, each an array of inputs | Y-2 |
+| `replay-2` | The inputs of `replay`, `after`, and `keys`, an array of inputs | Y-11 |
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). The inputs `scripts` and `calls` are JSON texts: the array of H-5 and the array of P-8.
 
-The codes of X-7 of a `pass` vector are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
+The codes of X-7 of a `pass` vector or of a `pass-2` vector are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
 
 ## Input
 
@@ -87,7 +89,7 @@ The forms `file`, `text` and `parts` can have the member `pad_to`. The runner th
 
 ## Command
 
-The runner starts the command one time for each vector. It does not use a shell. The command reads one JSON object from the standard input. That object has the member `operation` and one member for each input of the vector. Each input is a base64 string of its exact bytes. An input of `replay` is an array of these strings, in the order of the vector. The command takes no file path.
+The runner starts the command one time for each vector. It does not use a shell. The command reads one JSON object from the standard input. That object has the member `operation` and one member for each input of the vector. Each input is a base64 string of its exact bytes. The inputs `files`, `events`, `records` and `keys` are arrays of these strings, in the order of the vector. The command takes no file path.
 
 The command writes the result of the operation as one JSON object to the standard output, and it ends with the exit code 0.
 
@@ -141,6 +143,6 @@ A vector tests one call of an operation. These clauses give a rule that one call
 | X-4 | The runner ignores `detail`, and a test of the runner shows it. An implementation is free to give `detail` or not. |
 | X-5 | An internal fault of an implementation has no expected result. |
 | E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
-| P-1, P-3, P-9 | The queue, the order of the passes and the transaction are duties of the host. |
+| P-1, P-3, P-9, P-13 | The queue, the order of the passes, the transaction and the keys are duties of the host. |
 | T-7 | The host of the example records each delivery. |
 | A-16, U-9, Y-9 | These parts are for a later form. |

@@ -2,6 +2,7 @@ package host
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -330,12 +331,16 @@ func (h *Host) Step() (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	r := core.Pass(h.c.Declaration, h.c.Graph, h.c.Table, state, event, application{&h.c})
+	// P-13: each new pass gets its own key. rand.Read gives no error: it stops the program if the
+	// system has no random source.
+	key := make([]byte, 32)
+	rand.Read(key)
+	r := core.Pass2(h.c.Declaration, h.c.Graph, h.c.Table, state, event, application{&h.c}, key)
 	if r.Status != "ok" {
 		h.stopped = &Refusal{Operation: "pass", Result: r}
 		return false, h.stopped
 	}
-	if err := h.c.Store.Commit(Transition{Sequence: sequence + 1, State: r.State, Effects: r.Effects, Record: r.Record}); err != nil {
+	if err := h.c.Store.Commit(Transition{Sequence: sequence + 1, State: r.State, Effects: r.Effects, Record: r.Record, Key: key}); err != nil {
 		return false, err
 	}
 	return true, h.effects(r.State)
@@ -406,8 +411,10 @@ func (h *Host) Run() error {
 	}
 }
 
-// Replay does the operation replay of the core on each committed pass of the store (Y-1, Y-2), with
-// the files of the configuration. It calls no application and does no effect.
+// Replay does the operation replay-2 of the core on each committed pass of the store (Y-11), with the
+// files of the configuration. The range starts at the first pass that has a key. For a store with no key,
+// for example a store that only the release v0.1.0 wrote, it does the operation replay (Y-2). It calls no
+// application and does no effect.
 func (h *Host) Replay() (core.Result, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -419,5 +426,19 @@ func (h *Host) Replay() (core.Result, error) {
 	for _, pass := range passes {
 		events, records = append(events, pass.Event), append(records, pass.Record)
 	}
-	return core.Replay([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, events, records), nil
+	files := [][]byte{h.c.Declaration, h.c.Graph, h.c.Table}
+	kept, err := h.c.Store.Keys()
+	if err != nil {
+		return core.Result{}, err
+	}
+	if len(kept) == 0 {
+		return core.Replay(files, events, records), nil
+	}
+	// A lost key gives a refusal: the number of the keys or the form of an earlier record is not correct.
+	keys := make([][]byte, 0, len(kept))
+	for _, k := range kept {
+		keys = append(keys, k.Key)
+	}
+	after := strconv.Itoa(kept[0].Sequence - 1)
+	return core.Replay2(files, events, records, []byte(after), keys), nil
 }

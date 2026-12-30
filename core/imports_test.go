@@ -14,7 +14,7 @@ import (
 // vazhi core is the one other dependency (constitution, principle 14), and only router.go imports it.
 func TestImports(t *testing.T) {
 	const router = "github.com/mohanraj00/vazhi/core"
-	permitted := map[string]bool{"crypto/sha256": true, "encoding/base64": true, "encoding/hex": true, "errors": true,
+	permitted := map[string]bool{"crypto/hmac": true, "crypto/sha256": true, "encoding/base64": true, "encoding/hex": true, "errors": true,
 		"slices": true, "unicode/utf8": true}
 	files, err := os.ReadDir(".")
 	if err != nil {
