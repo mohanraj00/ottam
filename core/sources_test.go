@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -243,5 +244,29 @@ func TestSourcesShowEachValue(t *testing.T) {
 		if independent < 1000 || dependent < 1000 {
 			t.Errorf("%s: the test compared %d independent items and found %d dependent items", name, independent, dependent)
 		}
+	}
+}
+
+// The memory of a pass grows with the number of the unknown fields of a submission, and not with its square: four times
+// the fields need less than five times the memory. With one set of all fields for each field, it was seven times.
+func TestManyUnknownFields(t *testing.T) {
+	declaration, graph, table := fixture(t, "desk.declaration.json"), fixture(t, "desk.graph.json"), fixture(t, "desk.table.json")
+	used := func(fields int) uint64 {
+		proposals := []string{}
+		for i := range fields {
+			proposals = append(proposals, fmt.Sprintf(`{"id":"p%d","field":"x.f%d","value":"","source":"user"}`, i, i))
+		}
+		event := []byte(`{"id":"form-1","source":"app","type":"member-form","time":"2026-12-15T09:00:00Z","sequence":"1","data":{"proposals":[` +
+			strings.Join(proposals, ",") + `],"confirms":[]}}`)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		if out := core.Pass3(declaration, graph, table, []byte(firstState), event, &desk{}, make([]byte, 32)); out.Status != "ok" {
+			t.Fatal(string(out.JSON()))
+		}
+		runtime.ReadMemStats(&after)
+		return after.TotalAlloc - before.TotalAlloc
+	}
+	if few, many := used(4000), used(16000); many > 5*few {
+		t.Errorf("4000 fields used %d bytes, and 16000 fields used %d bytes", few, many)
 	}
 }

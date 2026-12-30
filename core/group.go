@@ -31,10 +31,12 @@ func (s *state) remove(field string, from set) {
 func (p *pass) admitGroup() bool {
 	group, checks := p.e.data.list("group"), p.e.data.list("checks")
 	codes := make([]string, len(group))
-	var changes set // The field of each change (V-6).
+	// The field of each change (V-6).
+	fields := make([]set, 0, len(group))
 	for _, c := range group {
-		changes = union(changes, p.s.names.field(c.text("field")))
+		fields = append(fields, p.s.names.field(c.text("field")))
 	}
+	changes := union(fields...)
 	// Each check looks at the complete group. The first check that fails refuses it.
 	for _, code := range []func(value) string{
 		func(c value) string {
