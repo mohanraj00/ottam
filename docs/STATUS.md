@@ -11,7 +11,8 @@
 - the event, the queue, the pass, the effect record, the timers and the notifications (#6);
 - the admission gate: the proposal, the checks, the decision of the application, the revision and the receipt (#7);
 - the needs, the task instances, the router call, the action check and the suggested step (#8);
-- the pass record and the replay with its four results (#9).
+- the pass record and the replay with its four results (#9);
+- the check that the receipt of a `rank` result agrees with its list and its request (#61).
 
 ## Conformance vectors
 
@@ -32,9 +33,11 @@ The module has two commands:
 
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
-- `Step` does the pass of the next event, commits the transition in one transaction and does each effect. `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
+- `Step` does the pass of the next event, commits the transition in one transaction and does each effect. It writes `sent` before it starts the call of an effect (F-4). `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
 - `Replay` does the operation `replay` on each committed pass of the store.
 - The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store.
+
+The host has one limit at a stop. If the queue does not accept a result event, the host keeps the result only in the memory of its process. After a stop, that effect stays `sent` with no result (#65).
 
 The first release has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 

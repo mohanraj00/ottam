@@ -98,7 +98,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `unknown-effect` | A result event names an effect that the state does not have. | F-7 |
 | `effect-not-sent` | A result event names an effect that is not `sent`. | F-7 |
 | `declaration-changed` | The effect of a result event has the digest of a different declaration. | F-7 |
-| `invalid-result` | The result of an effect does not have the shape of its kind. | F-7, T-5 |
+| `invalid-result` | The result of an effect does not have the shape of its kind, or the receipt of a `rank` result does not agree with its list or with the request of the effect. | F-7, T-5, R-9 |
 | `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 | `unknown-field` | A proposal names a field that no fact type of the declaration has. | A-5, A-9 |
@@ -624,13 +624,22 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 **R-4.** The host does the `rank` effect as a local call of the vazhi core, with the graph bytes and the table bytes of the two digests. The result of vazhi is `result` of the result event, with no change. For check 4 of F-7, the result of a `rank` effect MUST be an object whose member `status` is `ok` or `refused`. A result with the status `ok` MUST have the members `list` and `receipt` (vazhi R-11). A result with the status `refused` MUST have the member `reason` (vazhi X-3).
 
-**R-5.** The pass of the result of a `rank` effect MUST also do this check, after the checks of F-7: no effect of the kind `rank` in the state has a larger sequence of its event (F-3). The order of the sequences is the order of their values, not the byte order of the IDs. If the check fails, the result is discarded with the code `superseded`, and the effect becomes `failed`. Thus the result of an older call does not replace a newer one.
+**R-5.** The pass of the result of a `rank` effect MUST also do this check, after the checks of F-7 and of R-9: no effect of the kind `rank` in the state has a larger sequence of its event (F-3). The order of the sequences is the order of their values, not the byte order of the IDs. If the check fails, the result is discarded with the code `superseded`, and the effect becomes `failed`. Thus the result of an older call does not replace a newer one.
 
 **R-6.** If vazhi accepted the request, the pass MUST write the member `router` of the state, an object with exactly four members: `effect`, the ID of the effect, `state`, the vazhi state of the request, `receipt`, the pending receipt of the vazhi result, and `list`, the list after the list limit (R-7). The new values replace the earlier ones in the same transaction. If vazhi refused the request, the pass does not change the member `router`, and the pass record keeps the vazhi reason code in `vazhi_reason` (P-11).
 
 **R-7.** The list after the list limit is the first entries of the `list` of the vazhi result, up to the list limit of the declaration. Ottam MUST NOT change the order of the list, and MUST NOT add, remove or change an entry in another way.
 
 **R-8.** Before the first `rank` result that vazhi accepts, the state has no member `router`.
+
+**R-9.** The pass of the result of a `rank` effect with the status `ok` MUST check, after the checks of F-7 and before the check of R-5, that `receipt` agrees with the request of the effect (R-2) and with `list`. The receipt agrees when each of these conditions is true:
+
+- `receipt` has no member `suggested`: it is a pending receipt (vazhi D-3);
+- `graph` and `table` of `receipt` are equal to `graph` and `table` of the request of the effect;
+- `state` and `policy` of `receipt` are equal to `state` and `policy` of the vazhi `rank` request in that request;
+- `list` of `receipt` is equal to `list` of the result.
+
+Two values are equal when they are equal as JSON values. If the receipt does not agree, the result is discarded with the code `invalid-result`, and the effect becomes `failed`. This check does not calculate the list again. The vazhi `replay` operation does that in a replay (Y-5).
 
 ### Action for a step
 
@@ -767,7 +776,7 @@ The result events in this list are the recorded results of the effects. Each eve
 
 Two values are equal when they are equal as JSON values. The first part that is not equal gives the result `different`.
 
-**Y-5.** The replay calls the vazhi `replay` operation only for the part `ranked-list` (Y-4, row 6), only when each record has the member `ranked`, and only after the two lists are equal. Thus a part before `ranked-list` that is not equal stops the comparison first, and a list that is not equal needs no call. The call has the graph bytes and the table bytes of the declaration of the pass, and the pending receipt of the recorded result. F-7 gives the effect the state `failed` with `declaration-changed` when the declaration changed after the effect, and then the record has no `ranked`. Thus the declaration of the pass is also the declaration of the effect. If vazhi refuses, the part `ranked-list` is not equal. The vazhi core is a part of the core (constitution, principle 14), so this call is not a call outside the core. The result of Y-5 MUST NOT change the state that the new pass calculated (Y-8).
+**Y-5.** The replay calls the vazhi `replay` operation only for the part `ranked-list` (Y-4, row 6), only when each record has the member `ranked`, and only after the two lists are equal. Thus a part before `ranked-list` that is not equal stops the comparison first, and a list that is not equal needs no call. The call has the graph bytes and the table bytes of the declaration of the pass, and the pending receipt of the recorded result. F-7 gives the effect the state `failed` with `declaration-changed` when the declaration changed after the effect, and then the record has no `ranked`. Thus the declaration of the pass is also the declaration of the effect. If vazhi refuses, the part `ranked-list` is not equal. A recorded result whose receipt does not agree with its list or with its request (R-9) gives a new record with no member `ranked`. Thus a stored record with that member is not equal in the part `ranked-list`, and the replay does not call vazhi. The vazhi core is a part of the core (constitution, principle 14), so this call is not a call outside the core. The result of Y-5 MUST NOT change the state that the new pass calculated (Y-8).
 
 **Y-6.** A replay of one pass MUST have exactly one of four results. The first row that applies MUST give the result.
 
@@ -793,7 +802,7 @@ Example: the library desk example has four passes:
 3. an action for `renew-loan`, which vazhi accepts;
 4. an action for `collect-book`, which vazhi refuses with `step-not-possible`.
 
-A replay of each pass gives `equal`. A test then changes the score of `renew-loan` in the recorded result of `e1-1`, in a copy of the store. The new record of pass 2 has a different `list`, so the replay of that pass gives `different` with the part `ranked-list`. The replay of the other passes gives `equal`.
+A replay of each pass gives `equal`. A test then changes the score of `renew-loan` in the recorded result of `e1-1`, in the list and in the receipt, in a copy of the store. The new record of pass 2 has a different `list`, so the replay of that pass gives `different` with the part `ranked-list`. The replay of the other passes gives `equal`.
 
 ```json
 {"status": "ok", "passes": [
@@ -802,5 +811,7 @@ A replay of each pass gives `equal`. A test then changes the score of `renew-loa
   {"sequence": "3", "result": "equal"},
   {"sequence": "4", "result": "equal"}]}
 ```
+
+Example: a second test changes the score only in the list of the recorded result, and it makes the same change in the two lists of the stored record of pass 2. The receipt has the original score, so it does not agree with the list (R-9). The new pass 2 discards the result, and the state gets no member `router`. The replay of pass 2 gives `different` with the part `ranked-list`. The replay of the passes 3 and 4 gives `different` with the part `record` and the member `router`, because each stored record has `router` and the new record does not.
 
 Example: the files do not have the table whose digest the declaration of pass 2 names. The replay of pass 2 and of each later pass gives `inputs-unavailable` (Y-8).

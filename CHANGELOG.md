@@ -7,7 +7,9 @@ Each release has an entry. The newest entry is first.
 - **Change of behavior:** no listener gets the event of a refused suggestion (P-10, U-6). In `v0.1.0`, each listener got it. No listener gets the event of a refused action, as in `v0.1.0` (#31). If a store has a pass of `v0.1.0` with a refused suggestion and a listener, the replay of that pass gives `different`.
 - `start` refuses an input `scripts` that is not an array of strings with the new reason code `invalid-scripts` (H-5). The function `core.StartJSON` takes `scripts` as a JSON text (#33).
 - The specification gives two rules that the core of `v0.1.0` has already: `pass` refuses a submission with two proposals or two confirmations that A-3 does not permit (P-5), and a time does not have the second `60` (N-7) (#32, #34).
-- The set has 167 conformance vectors.
+- **Change of behavior:** the pass discards a `rank` result with `invalid-result` when its receipt does not agree with its list or with the request of its effect (R-9). A replay of such a pass gives `different` with the part `ranked-list` (Y-5). The result of the vazhi core always agrees, so a store that only the host wrote gives the same replay (#61).
+- The host writes `sent` before it starts a `rank` call, as F-4 says. In `v0.1.0`, the call came first (#60).
+- The set has 175 conformance vectors.
 
 ## v0.1.0
 
