@@ -352,8 +352,17 @@ func same(t testing.TB, what string, got, want []host.Record) {
 		equal = got[i].Ref == want[i].Ref && bytes.Equal(got[i].Bytes, want[i].Bytes)
 	}
 	if !equal {
-		t.Fatalf("%s are %q, want %q", what, got, want)
+		t.Fatalf("%s are %s, want %s", what, text(got), text(want))
 	}
+}
+
+// text gives the synthetic records of these tests for the message of a fault.
+func text(records []host.Record) string {
+	out := ""
+	for _, r := range records {
+		out += fmt.Sprintf("[%s %d %d %q]", r.Kind, r.Sequence, r.Number, r.Bytes)
+	}
+	return out
 }
 
 func emptyStore(t testing.TB, o Options) { want{user: "a"}.check(t, o.New(t)) }
