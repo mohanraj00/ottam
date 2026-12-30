@@ -23,11 +23,11 @@ check: check-conformance
 	@# The format check and the vet of the core and of its commands. check-conformance runs the tests.
 	cd core && test -z "$$(gofmt -l .)" && $(GO) vet ./...
 	@# The module of the host has two requirements: the core of this checkout and the vazhi core.
-	cd host && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/host\ngithub.com/mohanraj00/ottam/core v0.2.0 => ../core\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
+	cd host && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/host\ngithub.com/mohanraj00/ottam/core v0.3.0 => ../core\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
 	@# The format check and the vet of the host. check-conformance runs the tests.
 	cd host && test -z "$$(gofmt -l .)" && $(GO) vet ./...
 	@# The example uses the host and the core of this checkout, and the vazhi core.
-	cd examples/library-desk && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/examples/library-desk\ngithub.com/mohanraj00/ottam/core v0.2.0 => ../../core\ngithub.com/mohanraj00/ottam/host v0.2.0 => ../../host\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
+	cd examples/library-desk && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/examples/library-desk\ngithub.com/mohanraj00/ottam/core v0.3.0 => ../../core\ngithub.com/mohanraj00/ottam/host v0.3.0 => ../../host\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
 	cd examples/library-desk && test -z "$$(gofmt -l .)" && $(GO) vet ./...
 	@# The data files of the example are the fixtures of the vectors. The output of the example is the stored file.
 	cmp examples/library-desk/declaration.json conformance/fixtures/desk.declaration.json

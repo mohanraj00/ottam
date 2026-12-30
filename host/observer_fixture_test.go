@@ -217,7 +217,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	state := storeState(t, disk.Memory)
 	if read(t, state, "facts").([]any)[0].(map[string]any)["value"] != "North" ||
 		read(t, state, "facts").([]any)[0].(map[string]any)["revision"] != "1" ||
-		read(t, state, "tasks").([]any)[0].(map[string]any)["status"] != "completed" ||
+		!taskCompleted(t, disk.Memory) ||
 		len(read(t, state, "notifications").([]any)) != 0 {
 		t.Fatalf("unexpected final state: %s", state)
 	}
@@ -255,7 +255,7 @@ func observerTrial(t *testing.T, meter *observerMeter) (time.Duration, [][]byte)
 	return elapsed, records
 }
 
-// O-1 to O-4: the expected sequence follows E-5, A-8, P-9, R-2, F-9 and Y-12.
+// O-1 to O-4: the expected sequence follows E-5, A-8, P-9, R-2, F-9, K-7 and Y-12.
 func TestObserverHostFixture(t *testing.T) {
 	_, baseline := observerTrial(t, &observerMeter{})
 	r, err := observe.New(64, time.Minute)

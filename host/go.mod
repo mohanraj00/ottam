@@ -3,7 +3,7 @@ module github.com/mohanraj00/ottam/host
 go 1.27
 
 require (
-	github.com/mohanraj00/ottam/core v0.2.0
+	github.com/mohanraj00/ottam/core v0.3.0
 	github.com/mohanraj00/vazhi/core v0.2.0
 )
 

@@ -1,0 +1,19 @@
+{
+  "id": "pass-3-proposal-newer-confirmed",
+  "clauses": ["A-22", "A-9"],
+  "title": "The positive pair of pass-3-proposal-replaced-confirmed. The person confirms the newer proposal.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "2", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [{"event": "chat-2", "id": "p1", "field": "member.branch", "value": "West", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": ["8"], "tasks": []}}},
+  "event": {"text": "{\"id\":\"form-3\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-15T09:00:00Z\",\"sequence\":\"3\",\"data\":{\"proposals\":[],\"confirms\":[{\"event\":\"chat-2\",\"proposal\":\"p1\"}]}}"},
+  "calls": {"json": [{"output": {"decision": "admit"}}]},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "3", "timers": [], "notifications": [], "effects": [{"id": "e3-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "form-3"}], "facts": [{"field": "member.branch", "value": "West", "revision": "1", "source": "model", "event": "chat-2", "confirmed": "form-3"}], "proposals": [], "tasks": [], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": ["8"], "facts": ["8"], "proposals": [], "tasks": []}},
+    "effects": [{"id": "e3-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "form-3"}],
+    "record": {"ottam": "record/3", "event": {"id": "form-3", "type": "member-form", "sequence": "3"}, "event_tag": "hmac-sha256:30afe4f4bb83055fb719022fb3a85c77e2edb6722c68200bc6e56c354571d555", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "decide", "input": {"field": "member.branch", "value": "West", "source": "model", "event": "form-3", "facts": []}, "output": {"decision": "admit"}}], "effects": [{"id": "e3-1", "kind": "rank"}], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}], "needs": [], "codes": [], "admission": [{"event": "chat-2", "proposal": "p1", "field": "member.branch", "result": "admitted", "revision": "1"}], "from": ["member.branch"]}
+  }
+}

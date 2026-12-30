@@ -1,6 +1,6 @@
 # Status
 
-2026-12-29. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The newest release is `v0.2.0`. The [release notes](releases/v0.2.0.md) give its content, its compatibility with `v0.1.0` and its limits.
+2026-12-30. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The newest release is `v0.3.0`. The [release notes](releases/v0.3.0.md) give its content, its compatibility with the earlier releases and its limits.
 
 ## Specification
 
@@ -23,15 +23,15 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources and the withdrawal. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 199 clauses, only vectors cite 136, 58 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 201 clauses, only vectors cite 136, 60 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
 
 ## Core
 
 [core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
-After the release `v0.2.0`, `main` has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
+The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
 
-After the release `v0.2.0`, `main` also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
+The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 
 The module has two commands:
 
@@ -40,16 +40,16 @@ The module has two commands:
 
 ## Host
 
-[host/](../host) is the Go module of the host for one process (#11). In this repository, it uses the core of the checkout. Its module needs the core `v0.2.0` and the vazhi core `v0.2.0`.
+[host/](../host) is the Go module of the host for one process (#11). In this repository, it uses the core of the checkout. Its module needs the core `v0.3.0` and the vazhi core `v0.2.0`.
 
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
 - `Step` does the pass of the next event, commits the transition in one transaction and does each effect. It writes `sent` before it starts the call of an effect (F-4). `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
 - `CheckCalculations` runs each calculation with a current result again and compares the values (M-9). It is not a part of the replay.
-- `Withdraw` puts the withdrawal of a value in the queue (G-2). In its turn, the host erases the value and each record that it reached, in one transaction (G-8). After the release `v0.2.0`, `main` has it.
+- `Withdraw` puts the withdrawal of a value in the queue (G-2). In its turn, the host erases the value and each record that it reached, in one transaction (G-8).
 - `Replay` checks each committed pass of the store. For a store with a withdrawal it uses `replay-4` (G-9). For the passes with sources it uses `replay-3`, for the earlier passes with a key the rules of `replay-2`, and for the passes with no key the rules of `replay` (Y-11, V-10). `Config.Earlier` gives it the files of earlier declarations (#72).
-- The store contract is the interface `Store` with the role `Writer`. After the release `v0.2.0`, `main` changed it: a store keeps records of each kind in the same way, one host at a time is the writer, and a write of `sent` does not write the state again (P-15 to P-18, section 17, #73, #78). `Memory` keeps the records of one user in memory. A test runs two hosts with one store and stops the first one at each point. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
-- After the release `v0.2.0`, `main` has `Copy`. It copies a user from one store to an empty store with the interface `CopyStore`, compares each record and replays each pass from the target (section 16, #64).
+- The store contract is the interface `Store` with the role `Writer`. A store keeps records of each kind in the same way, one host at a time is the writer, and a write of `sent` does not write the state again (P-15 to P-18, section 17, #73, #78). `Memory` keeps the records of one user in memory. A test runs two hosts with one store and stops the first one at each point. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
+- `Copy` copies a user from one store to an empty store with the interface `CopyStore`, compares each record and replays each pass from the target (section 16, #64).
 
 After a stop, the first `Step` of the new writer gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
@@ -61,9 +61,9 @@ The host has no delivery channel (T-7): the host records each delivery request i
 
 ## Release
 
-Each release has three tags on one commit, for example `v0.2.0`, `core/v0.2.0` and `host/v0.2.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
+Each release has three tags on one commit, for example `v0.3.0`, `core/v0.3.0` and `host/v0.3.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
 
-After the tags of `v0.1.0` and of `v0.2.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
+After the tags of `v0.1.0` and of `v0.2.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`. For `v0.3.0`, this check comes after the tags.
 
 ## Next
 

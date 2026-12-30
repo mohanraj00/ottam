@@ -431,6 +431,22 @@ func (s *state) removeCompleted() {
 	})
 }
 
+// endTasks removes each instance that is not active (K-7).
+func (s *state) endTasks() {
+	s.tasks = slices.DeleteFunc(s.tasks, func(t instance) bool { return t.status != "active" })
+}
+
+// endProposals removes each open proposal of an earlier event whose field has an open proposal of this event (A-22).
+func (s *state) endProposals(event string) {
+	offered := map[string]bool{}
+	for _, o := range s.proposals {
+		if o.event == event {
+			offered[o.field] = true
+		}
+	}
+	s.proposals = slices.DeleteFunc(s.proposals, func(o proposal) bool { return o.event != event && offered[o.field] })
+}
+
 // removeLostNotifications removes each notification that no effect with an open result names (T-9). An
 // earlier pass of the operation pass can leave one.
 func (s *state) removeLostNotifications() {

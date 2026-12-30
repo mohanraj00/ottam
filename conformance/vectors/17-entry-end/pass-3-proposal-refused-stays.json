@@ -1,0 +1,20 @@
+{
+  "id": "pass-3-proposal-refused-stays",
+  "clauses": ["A-22", "A-10"],
+  "title": "The new value is not in the range, so the gate refuses it. A refused proposal removes nothing, and the earlier proposal stays open.",
+  "pair": "pass-3-proposal-replaced",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [{"event": "chat-1", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": ["8"], "tasks": []}}},
+  "event": {"text": "{\"id\":\"chat-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-15T09:00:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"member.branch\",\"value\":\"East\",\"source\":\"model\"}],\"confirms\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "2", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [{"event": "chat-1", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": ["8"], "tasks": []}},
+    "effects": [],
+    "record": {"ottam": "record/3", "event": {"id": "chat-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:45b8f5c93a7030aa8e54677c99772f3a07ba480a7b8962add7e778fc08bfc536", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": [{"event": "chat-2", "proposal": "p1", "field": "member.branch", "result": "refused", "code": "out-of-range"}], "from": ["member.branch"]}
+  }
+}

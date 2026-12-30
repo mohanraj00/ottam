@@ -365,6 +365,7 @@ func (p *pass) withdraw(field string) {
 	s.sequence = p.e.sequence
 	p.calculate()
 	s.removeCompleted()
+	s.endTasks()
 	s.sort()
 }
 

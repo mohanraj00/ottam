@@ -1,6 +1,6 @@
 # Local observation fixture (#89)
 
-This package implements the bounded report of O-1 to O-4. It is a process-local recorder. Its report has no link to a user store record and no send operation. An application discards the recorder when it closes the local host. The Go host in this checkout is exercised by a fixture with wrappers around its interfaces. Integration into the host and device host is a later seam, after the context API in #93, the state lifetime changes of #71 and a compatible release.
+This package implements the bounded report of O-1 to O-4. It is a process-local recorder. Its report has no link to a user store record and no send operation. An application discards the recorder when it closes the local host. The Go host in this checkout is exercised by a fixture with wrappers around its interfaces. Integration into the host and device host is a separate seam. The fixture uses the released context API of #93 and state lifetime rule of #71 in v0.3.0.
 
 The package limits are 1024 entries and 24 hours. At those limits, the compact JSON report is at most 52,282 bytes. The fixture uses smaller limits. An entry expires on the next read or write of the recorder. A close clears the ring. A copy of a report must stay within the same local retention policy.
 
@@ -16,18 +16,18 @@ Before any run, these are the expected outcomes:
 - Form with card `LIB0042` and branch `North`: queued, two admitted decisions. One successful commit, one rank call, one rank result pass. The branch has revision 1.
 - A duplicate form: duplicate. No new pass. A malformed event: refused. No new pass.
 - A valid edit of the branch to `South`: queued. The application refuses it with code `policy`. The first commit attempt gets a synthetic timeout before the write, and the retry commits the refusal. The branch stays `North` at revision 1. Both admission decisions are refused, since the pass runs twice.
-- A renewal action: queued. The action pass commits, and the process stops after the write of `sent` for the delivery. The fixture records an unknown effect outcome. A new writer recovers the result `unknown`, commits the result pass and completes the task. The old delivery request stays once, and the late duplicate result does not create a pass.
+- A renewal action: queued. The action pass commits, and the process stops after the write of `sent` for the delivery. The fixture records an unknown effect outcome. A new writer recovers the result `unknown`, commits the result pass and completes the task. The completed instance is in one pass record and no task instance stays in the state (K-7). The old delivery request stays once, and the late duplicate result does not create a pass.
 - Replay gives five `equal` comparisons, no new delivery and no application calls. Recovery gives one result pass. A closed recorder gives no report and the same state and pass results.
 - Separate toy shop: an order of weight 2, zone 4 gives price 6.00, one calculation call and successful replay. An error from the calculation gives `failed` with no raw error in diagnostics.
 
 Measurement: 60 consecutive paired trials of the library workload, alternating baseline-first and observed-first. No excluded warm-up trials. Each trial times the complete sequence after the initial start, including refusal, duplicate, timeout, retry, stop, restart, late result and replay. Each operation is also timed from before its call until return. All attempts are included; each trial must have the expected results above. Report nearest-rank p50 and p95 (ceil(p*n)), count and total elapsed for both modes, and the percentage change in p95 of the complete sequence. The comparison target is <=5% for this workload. Do not stop a run to remove a slow sample. The toy shop is a correctness fixture, outside this measurement.
 
-The actual device store, withdrawal list, restore, typed binding and render still require the released Aavanam and Mugham contracts. Vazhi core v0.2.0 is the host module's current pin. The `v0.2.0` Ottam tags contain F-9 and M-1 to M-9. The writer, source and withdrawal rules on main after those tags require a later owner-approved release for consumers.
+The actual device store, withdrawal list, restore, typed binding and render still require the released Aavanam and Mugham contracts. Vazhi core v0.2.0 is the host module's current pin. The `v0.2.0` Ottam tags contain F-9 and M-1 to M-9. The v0.3.0 release has the writer, source, withdrawal, context and state lifetime rules. The device store and binding integrations still need their own producer pins.
 
 
 ## Stage 2 integration points (#14 and #54)
 
-The integration uses the host contract after #93 and #71. It needs a compatible release of that contract. The first fixture base was `8aeb9b1`. The draft uses the context API on `4001316` (#93), with the local core and host modules and the released vazhi core v0.2.0. Ottam `v0.2.0`, `core/v0.2.0` and `host/v0.2.0` all name `a9abf03e34472e7dc66889b0d6eee1c88a01881f`.
+The first fixture base was `8aeb9b1`. The next base used the context API on `4001316` (#93). The current fixture uses the release v0.3.0, with the local core and host modules and the released vazhi core v0.2.0. Ottam `v0.3.0`, `core/v0.3.0` and `host/v0.3.0` all name `4e76fed4b3ff8b6d95b0a26244235ac8a5325c57`. The removal of a completed task instance under K-7 changes the final state expectation. The pass history and the five replay comparisons stay. The stage 2 device integration still requires the producer releases below.
 
 | Part | Contract and acceptance case |
 |---|---|

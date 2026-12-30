@@ -1,0 +1,19 @@
+{
+  "id": "pass-3-task-terminated",
+  "clauses": ["K-7", "V-8", "V-9"],
+  "title": "The script ends the instance with the status terminated. The state does not have the instance, and its source branch leaves the table. The record has the status and the source.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [{"id": "r1", "type": "return-reminder", "due": "2026-12-15T09:00:00Z", "set": "3"}], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [{"id": "t2-1", "task": "renew", "status": "active", "event": "act-2"}], "sources": {"fields": ["member.branch", "member.card_number"], "timers": ["4"], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": ["8"]}}},
+  "event": {"text": "{\"id\":\"timer-r1-3\",\"source\":\"host\",\"type\":\"return-reminder\",\"time\":\"2026-12-15T09:00:00Z\",\"sequence\":\"5\",\"data\":{\"timer\":\"r1\",\"set\":\"3\"}}"},
+  "calls": {"json": [{"output": {"status": "terminated", "timers": [], "cancel": [], "notifications": []}}]},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "5", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "sources": {"fields": [], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+    "effects": [],
+    "record": {"ottam": "record/3", "event": {"id": "timer-r1-3", "type": "return-reminder", "sequence": "5"}, "event_tag": "hmac-sha256:73227044489896af0ce06a24ea73b19e238930c1724b3dd82a239a3453d22954", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "renew", "input": {"task": "renew", "instance": {"id": "t2-1", "task": "renew", "status": "active", "event": "act-2"}, "facts": [], "event": {"id": "timer-r1-3", "source": "host", "type": "return-reminder", "time": "2026-12-15T09:00:00Z", "sequence": "5", "data": {"timer": "r1", "set": "3"}}}, "output": {"status": "terminated", "timers": [], "cancel": [], "notifications": []}}], "effects": [], "tasks": [{"id": "t2-1", "task": "renew", "status": "terminated"}], "facts": [], "needs": [], "codes": [], "from": ["member.branch", "member.card_number"]}
+  }
+}
