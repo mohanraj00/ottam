@@ -21,7 +21,8 @@ Each release has an entry. The newest entry is first.
 - `start` takes the registered calculations (H-6), and `Host.CheckCalculations` runs each current calculation again and compares the values (M-9) (#67).
 - New public package `host/storetest` with the contract tests of a store. Each store can run them (#63).
 - `Config.Earlier` gives `Host.Replay` the files of earlier declarations, so a store with a change of its declaration can replay each pass (#72).
-- The set has 279 conformance vectors. The operations `check`, `start` and `intake` accept `declaration/1` with no change.
+- A declaration has a limit for the text that its calculations read: the sum of `max_length` is 1,048,576 maximum (C-4) (#67).
+- The set has 281 conformance vectors. The operations `check`, `start` and `intake` accept `declaration/1` with no change.
 
 ## v0.1.0
 
