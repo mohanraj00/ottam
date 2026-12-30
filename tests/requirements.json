@@ -77,13 +77,14 @@
     "G-2": {
       "tests": [
         {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawalWithUnknownSources"},
         {"tier": "vector", "test": "withdraw-event-source"}
       ],
-      "fault": "The host gives the status queued to a second withdrawal with the same ID. TestWithdrawal expects duplicate, and the comparison fails.",
+      "fault": "The host puts a withdrawal in the queue without the check 8 of G-4. TestWithdrawalWithUnknownSources expects the status refused, and the comparison fails. If the host gives the status queued to a second withdrawal with the same ID, the comparison with duplicate in TestWithdrawal fails.",
       "duty": {
         "party": "application",
         "text": "A script and a model MUST NOT ask for it.",
-        "reason": "Ottam cannot see which part of the application calls Host.Withdraw. The clause has a second duty: the application uses a different ID after the status duplicate."
+        "reason": "Ottam cannot see which part of the application calls Host.Withdraw. The clause has two more duties: the application uses a different ID after the status duplicate, and it asks for no withdrawal while a host of an earlier release can do a pass."
       }
     },
     "G-3": {
@@ -113,7 +114,7 @@
       "duty": {
         "party": "application",
         "text": "An application that offers a withdrawal MUST tell the person these limits before the withdrawal, and also the limits of V-11:",
-        "reason": "Ottam cannot see the text that an application shows to a person. The clause has a second duty about the same text: it does not say that each copy of the value is erased."
+        "reason": "Ottam cannot see the text that an application shows to a person. The clause has two more duties about the same text: it does not say that each copy of the value is erased, and the person accepts the erase before the application sends unknown_sources."
       }
     },
     "H-2": {

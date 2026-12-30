@@ -76,7 +76,7 @@ func (c Calculation) result(request []byte) []byte {
 
 // Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
 type Refusal struct {
-	Operation string // "start" or "pass".
+	Operation string // "start", "pass" or "withdraw".
 	Result    core.Result
 }
 
@@ -89,7 +89,7 @@ func (r *Refusal) Error() string {
 type Status struct {
 	Status   string       // "queued", "duplicate" or "refused".
 	Sequence int          // Only with the status queued: the sequence of the event (P-2).
-	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3).
+	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3) or of a withdrawal (G-2).
 }
 
 // Host is the loop of one user in one process.
@@ -296,23 +296,47 @@ func (h *Host) Submit(event []byte) (Status, error) {
 	return Status{Status: "queued", Sequence: sequence}, nil
 }
 
+// Withdrawal asks for the withdrawal of the value of one field (G-2).
+type Withdrawal struct {
+	ID    string // An ID of 55 bytes maximum, with no value of a user.
+	Field string // The field path.
+	// UnknownSources is empty or "erase". A value from an earlier release has no known sources, so each withdrawal
+	// erases it. With "erase", the application says that the person saw this and accepted it (G-12).
+	UnknownSources string
+}
+
 // Withdraw puts the withdrawal of a value in the queue (G-2). The pass of its turn erases each value of the field, and
 // each record and each item that the value reached. The application must check the person before this call, and it must
-// tell the person the limits of G-12. id is an ID of 55 bytes maximum, with no value of a user. Withdraw needs no role.
-func (h *Host) Withdraw(id, field string) (Status, error) {
+// tell the person the limits of G-12. If the withdrawal erases a value of a different field only because its sources are
+// not known, the status is refused with the reason sources-unknown, and the store does not change. Withdraw needs no role.
+func (h *Host) Withdraw(w Withdrawal) (Status, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.stopped != nil {
 		return Status{}, h.stopped
 	}
-	data, err := encode(map[string]string{"field": field})
+	parts := map[string]string{"field": w.Field}
+	if w.UnknownSources != "" {
+		parts["unknown_sources"] = w.UnknownSources
+	}
+	data, err := encode(parts)
 	if err != nil {
 		return Status{}, err
 	}
 	const source, kind = "host", "withdrawal"
-	id = "withdraw-" + id
-	if event, err := envelope(id, source, kind, h.c.Clock(), 1, data); err != nil || !core.IsWithdrawal(event) {
-		return Status{}, errors.New("ottam: the ID or the field path of a withdrawal is not correct")
+	id := "withdraw-" + w.ID
+	event, err := envelope(id, source, kind, h.c.Clock(), 1, data)
+	if err != nil || !core.IsWithdrawal(event) {
+		return Status{}, errors.New("ottam: the ID, the field path or UnknownSources of a withdrawal is not correct")
+	}
+	state, err := h.state()
+	if err != nil {
+		return Status{}, err
+	}
+	if r := core.CheckWithdrawal(state, event); r.Reason == "sources-unknown" {
+		return Status{Status: "refused", Refusal: &r}, nil
+	} else if r.Status != "ok" {
+		return Status{}, &Refusal{Operation: "withdraw", Result: r}
 	}
 	queued, sequence, err := h.enqueue(h.c.Store, id, source, kind, data)
 	switch {

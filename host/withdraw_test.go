@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -23,7 +24,7 @@ func book(id, title, fine string) string {
 // withdraw asks for a withdrawal and checks the status.
 func withdraw(t testing.TB, h *Host, id, field, want string) {
 	t.Helper()
-	if status, err := h.Withdraw(id, field); err != nil || status.Status != want {
+	if status, err := h.Withdraw(Withdrawal{ID: id, Field: field}); err != nil || status.Status != want {
 		t.Fatalf("the status of the withdrawal is %q, %v, want %q", status.Status, err, want)
 	}
 }
@@ -97,7 +98,7 @@ func TestWithdrawal(t *testing.T) {
 		t.Errorf("the store has %d passes, %v", len(passes), err)
 	}
 	for id, field := range map[string]string{"W": "loan.fine", "w2": "fine", strings.Repeat("a", 56): "loan.fine"} {
-		if status, err := h.Withdraw(id, field); err == nil {
+		if status, err := h.Withdraw(Withdrawal{ID: id, Field: field}); err == nil {
 			t.Errorf("a withdrawal with the ID %s and the field %s gave %v", id, field, status)
 		}
 	}
@@ -119,7 +120,7 @@ func TestStopDuringWithdrawal(t *testing.T) {
 					return err
 				}
 			}
-			if _, err := h.Withdraw("w1", "reservation.title"); err != nil {
+			if _, err := h.Withdraw(Withdrawal{ID: "w1", Field: "reservation.title"}); err != nil {
 				return err
 			}
 			if err := h.Run(); err != nil {
@@ -153,6 +154,64 @@ func TestStopDuringWithdrawal(t *testing.T) {
 	}
 	if stops < 20 {
 		t.Errorf("the process stopped %d times", stops)
+	}
+}
+
+// G-2, G-4: in a store of an earlier release, a withdrawal with no UnknownSources changes nothing, before and after the
+// first pass of this release. The next event works, and the same ID works with UnknownSources.
+func TestWithdrawalWithUnknownSources(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		for _, passes := range []int{0, 1} {
+			now, store := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), &Memory{}
+			c := desk(t, store, &now)
+			h := start(t, c)
+			earlierPass(t, h, c, form, second)
+			if passes == 1 {
+				submit(t, h, book("form-2", "Maps", "4"), "queued")
+				if err := h.Run(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := contents(t, store)
+			status, err := h.Withdraw(Withdrawal{ID: "w1", Field: "member.branch"})
+			if err != nil || status.Status != "refused" || status.Refusal == nil || status.Refusal.Reason != "sources-unknown" {
+				t.Fatalf("the withdrawal gave %+v, %v", status, err)
+			}
+			if !reflect.DeepEqual(before, contents(t, store)) {
+				t.Fatal("the refused withdrawal changed the store")
+			}
+			submit(t, h, book("form-3", "Atlas", "5"), "queued")
+			if err := h.Run(); err != nil {
+				t.Fatal(err)
+			}
+			if state := storeState(t, store); !bytes.Contains(state, []byte("North")) || !bytes.Contains(state, []byte("LIB0042")) || !bytes.Contains(state, []byte("Atlas")) {
+				t.Fatalf("the state after the next event is %s", state)
+			}
+			if _, err := h.Withdraw(Withdrawal{ID: "w1", Field: "member.branch", UnknownSources: "keep"}); err == nil {
+				t.Fatal("a withdrawal with UnknownSources keep gave no error")
+			}
+			accepted := Withdrawal{ID: "w1", Field: "member.branch", UnknownSources: "erase"}
+			if status, err := h.Withdraw(accepted); err != nil || status.Status != "queued" {
+				t.Fatalf("the accepted withdrawal gave %+v, %v", status, err)
+			}
+			if err := h.Run(); err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range contents(t, store).Records {
+				if bytes.Contains(r.Bytes, []byte("North")) || bytes.Contains(r.Bytes, []byte("LIB0042")) {
+					t.Errorf("the record %v has a value from the earlier release", r.Ref)
+				}
+			}
+			// The state has no set all now, so the next withdrawal needs no UnknownSources.
+			submit(t, h, book("form-4", "Birds", "6"), "queued")
+			withdraw(t, h, "w2", "reservation.title", "queued")
+			if err := h.Run(); err != nil {
+				t.Fatal(err)
+			}
+			if state := storeState(t, store); bytes.Contains(state, []byte("Birds")) || !bytes.Contains(state, []byte(`"field":"loan.fine","value":"6"`)) {
+				t.Errorf("the state after the second withdrawal is %s", state)
+			}
+		}
 	}
 }
 

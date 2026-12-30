@@ -20,14 +20,14 @@ Each release has an entry. The newest entry is first.
   - A state of an earlier release has no sources. The first `pass-3` gives each of its items the set `all`: the sources are not known.
   - An event ID or a timer ID must not have a value of a user in it (E-1, T-1, V-11).
 - New operation `host.Withdraw` (section 19). It erases each value of a field, and each record and each item that the value reached, in one transaction (#14).
-  - Facts that were made from the value also go. In a store of an earlier release, the sources are not known, so each fact of that state goes. The application must tell the person this before the withdrawal (G-12).
+  - Facts that were made from the value also go. In a store of an earlier release, the sources are not known, so a withdrawal of one value erases each value of that state. The host refuses such a withdrawal with the new reason code `sources-unknown` and changes nothing (G-2). The application shows the person what goes (G-12), and then it asks again with `UnknownSources: "erase"`.
   - The store gets a start record. `Host.Replay` continues from it with the new operation `replay-4`, and it gives the new results `erased`, `state-erased` and `start` (G-10).
   - `host.Passes` does not give an erased pass. `host.Copy` accepts a store after a withdrawal (G-11).
   - The ID of an event from the application must not start with `withdraw-` (E-3).
   - `Host.Release` erases the results of calls that the store did not take. The next host does the search of F-9.
 - New operation `replay-3` (V-10). `Host.Replay` uses it for a store with a `record/3`, and its result then has the member `sourced` (#14).
 - The file `tests/requirements.json` names the test or the exception of each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
-- The set has 447 conformance vectors.
+- The set has 456 conformance vectors.
 
 ## v0.2.0
 

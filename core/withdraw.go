@@ -13,12 +13,38 @@ const (
 	noEffect       = "e0-1" // The ID of no effect, for an event that replaces a result or a timer event (G-6).
 )
 
-// withdrawalEvent reads a withdrawal event (G-2). It gives the field.
-func withdrawalEvent(v value) (string, bool) {
+// withdrawalEvent reads a withdrawal event (G-2). It gives the field, and accepts tells if the event has unknown_sources.
+func withdrawalEvent(v value) (field string, accepts, ok bool) {
 	data, _ := v.get("data")
-	ok := envelope(v) && hasPrefix(v.text("id"), withdrawPrefix) && v.text("source") == "host" && v.text("type") == withdrawType &&
-		isObject(data, "field") && isString(data, "field") && isFieldPath(data.text("field"))
-	return data.text("field"), ok
+	accepts = isObject(data, "field", "unknown_sources") && data.text("unknown_sources") == "erase"
+	ok = envelope(v) && hasPrefix(v.text("id"), withdrawPrefix) && v.text("source") == "host" && v.text("type") == withdrawType &&
+		(accepts || isObject(data, "field")) && isString(data, "field") && isFieldPath(data.text("field"))
+	return data.text("field"), accepts, ok
+}
+
+// unknownSources tells if the withdrawal of the field erases a value of a different field only because its set is all
+// (G-4, check 8).
+func (s *state) unknownSources(field string) bool {
+	return slices.ContainsFunc(s.facts, func(f fact) bool { return f.from.all && f.field != field }) ||
+		slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.from.all && o.field != field })
+}
+
+// CheckWithdrawal does the checks 2 and 8 of G-4 with a withdrawal event. The host does it before it puts the event in the
+// queue (G-2). The status is ok or refused.
+func CheckWithdrawal(state, event []byte) Result {
+	s, ok := readState(state, form{second: true, third: true})
+	if !ok {
+		return refuse("invalid-state", "state").result()
+	}
+	v, err := readJSON(event)
+	field, accepts, ok := withdrawalEvent(v)
+	if err != nil || !ok {
+		return refuse("invalid-event", "event").result()
+	}
+	if !accepts && s.unknownSources(field) {
+		return refuse("sources-unknown", "event").result()
+	}
+	return Result{Status: "ok", json: obj("status", "ok")}
 }
 
 // IsWithdrawal tells if an event of the queue is a withdrawal event (G-2). The host does Withdraw for it in place of a
@@ -28,7 +54,7 @@ func IsWithdrawal(event []byte) bool {
 	if err != nil {
 		return false
 	}
-	_, ok := withdrawalEvent(v)
+	_, _, ok := withdrawalEvent(v)
 	return ok
 }
 
@@ -138,7 +164,7 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 		return refuse("invalid-state", "state").result()
 	}
 	named, err := readJSON(queuedEvent)
-	field, ok := withdrawalEvent(named)
+	field, accepts, ok := withdrawalEvent(named)
 	if err != nil || !ok {
 		return refuse("invalid-event", "event").result()
 	}
@@ -157,6 +183,9 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 	}
 	if len(key) != keyBytes {
 		return refuse("invalid-key", "key").result()
+	}
+	if !accepts && s.unknownSources(field) {
+		return refuse("sources-unknown", "event").result()
 	}
 	p.withdraw(field)
 	r := Result{Status: "ok", Effects: [][]byte{}, Erase: append(erase, sequence)}

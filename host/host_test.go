@@ -271,6 +271,28 @@ func TestReplayWithKeys(t *testing.T) {
 	}
 }
 
+// earlierPass puts the first event into the queue and does its pass as an earlier release: v0.2.0 if second is true, and
+// v0.1.0 if not.
+func earlierPass(t *testing.T, h *Host, c Config, event string, second bool) {
+	t.Helper()
+	submit(t, h, event, "queued")
+	queued, _, _ := c.Store.(*Memory).Queued(1)
+	key := make([]byte, 32)
+	r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), queued, application{&c})
+	if second {
+		r = core.Pass2(c.Declaration, c.Graph, c.Table, []byte(firstState), queued, application{&c}, key)
+	}
+	writer, err := c.Store.Acquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := transition(1, r, key)
+	first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey && !second })
+	if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A store of an earlier release has records of the operation pass and no key, or records of pass-2. The host continues
 // it with pass-3, and the replay checks each pass (P-13, Y-11, V-4, V-10).
 func TestEarlierStore(t *testing.T) {
@@ -285,22 +307,7 @@ func TestEarlierStore(t *testing.T) {
 		store := &Memory{}
 		c := desk(t, store, &now)
 		h := start(t, c)
-		submit(t, h, form, "queued")
-		event, _, _ := store.Queued(1)
-		key := make([]byte, 32)
-		r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c})
-		if earlier.second {
-			r = core.Pass2(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c}, key)
-		}
-		writer, err := store.Acquire()
-		if err != nil {
-			t.Fatal(err)
-		}
-		first := transition(1, r, key)
-		first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey && !earlier.second })
-		if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
-			t.Fatal(err)
-		}
+		earlierPass(t, h, c, form, earlier.second)
 		if replay, err := h.Replay(); err != nil || string(replay.JSON()) != earlier.before {
 			t.Fatalf("%s: the replay of the earlier store gave %s, %v", name, replay.JSON(), err)
 		}
