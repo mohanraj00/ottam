@@ -3,7 +3,6 @@ package core
 import (
 	"crypto/hmac"
 	"slices"
-	"strings"
 )
 
 // The withdrawal of a value (SPEC.md, section 19).
@@ -113,7 +112,7 @@ func ordered(v value) value {
 		m.value = ordered(m.value)
 		out.members = append(out.members, m)
 	}
-	slices.SortFunc(out.members, func(a, b member) int { return strings.Compare(a.name, b.name) })
+	slices.SortFunc(out.members, func(a, b member) int { return compare(a.name, b.name) })
 	return out
 }
 
@@ -315,7 +314,7 @@ func (p *pass) withdraw(field string) {
 			s.removed = append(s.removed, input{field: f.field, revision: f.revision + 1})
 		}
 	}
-	slices.SortFunc(s.removed, func(a, b input) int { return strings.Compare(a.field, b.field) })
+	slices.SortFunc(s.removed, func(a, b input) int { return compare(a.field, b.field) })
 	s.facts = slices.DeleteFunc(s.facts, func(f fact) bool { return gone(f.from) })
 	s.proposals = slices.DeleteFunc(s.proposals, func(o proposal) bool { return gone(o.from) })
 	s.tasks = slices.DeleteFunc(s.tasks, func(t instance) bool { return gone(t.from) })
