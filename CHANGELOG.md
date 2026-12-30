@@ -2,8 +2,11 @@
 
 Each release has an entry. The newest entry is first.
 
-## Unreleased
+## v0.3.0
 
+Release v0.3.0 is the third release. The formats and the API are not stable before 1.0. The [release notes](docs/releases/v0.3.0.md) give the content, the compatibility with the earlier releases and the limits of the release. Read their first section before an update: there is no way back, and the first withdrawal in a store of an earlier release can erase each value of a person.
+
+- The module of the host needs the core `v0.3.0`. The vazhi core stays `v0.2.0`.
 - Change of the interface `host.Store`: each store of an application needs new code. [host/README.md](host/README.md#move-a-store-of-v020) has the steps for the data (#73, #78).
   - A store keeps records with a kind, a sequence, a number and bytes (P-17). A later release can add a kind with no change of a store. `Read` and `Get` replace `State`, `Queued`, `Passes` and `Keys`.
   - `Commit` erases records and writes records in one transaction (P-18).
