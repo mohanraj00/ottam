@@ -23,10 +23,17 @@ type Pass struct {
 
 // Store is the store contract for one user. Each method is one transaction: after an error, the
 // store has no part of the change.
+//
+// A store keeps the exact bytes of each event, state, record, effect record and delivery request. It gives
+// the same bytes back, because the digests and the replay read them. It keeps its own copy: a later change
+// of a buffer by the caller does not change the store, and a change of a result does not change it.
+//
+// The package storetest has the contract tests. Run them for each new store.
 type Store interface {
 	// Enqueue puts an event at the end of the queue (P-1, P-2). The store gives the sequence of the
 	// event to make, and make gives the bytes of the event. If the store has an event with this ID,
-	// the store changes nothing and gives false (E-5).
+	// the store changes nothing and gives false (E-5). If make gives an error, the store changes nothing
+	// and gives that error. Then the ID and the sequence stay free.
 	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
 	// State gives the state of the user after the last committed pass. A store with no committed
 	// pass gives nil.
@@ -35,7 +42,8 @@ type Store interface {
 	// have it.
 	Queued(sequence int) ([]byte, bool, error)
 	// Commit writes one transition: the new state with its effect records, and the pass record (P-9).
-	// The sequence of the transition must be the sequence of the last committed pass plus 1.
+	// The sequence of the transition must be the sequence of the last committed pass plus 1, and the queue
+	// must have its event. If not, Commit gives an error and changes nothing.
 	Commit(t Transition) error
 	// WriteSent writes the state in which the host wrote sent for an effect (F-4). With a delivery
 	// request that is not nil, the store also records that request (T-7).
