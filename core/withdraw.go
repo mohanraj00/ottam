@@ -73,7 +73,9 @@ func readStart(v value) (startRecord, bool) {
 
 // has tells if the start record says that a sequence is erased.
 func (r startRecord) has(sequence int) bool {
-	return slices.ContainsFunc(r.erased, func(part [2]int) bool { return part[0] <= sequence && sequence <= part[1] })
+	// The parts are in order, so the first part that does not end before the sequence is the one part that can have it.
+	at, _ := slices.BinarySearchFunc(r.erased, sequence, func(part [2]int, sequence int) int { return part[1] - sequence })
+	return at < len(r.erased) && r.erased[at][0] <= sequence
 }
 
 // covered tells if each sequence from 1 to last occurs one time: in present, or in erased of the last start record.
@@ -185,6 +187,7 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 func erasedBy(field string, records [][]byte, last int) (erase []int, erased [][2]int, ok bool) {
 	var present []int
 	var starts []startRecord
+	stays := map[int]bool{}
 	for _, data := range records {
 		v, err := readJSON(data)
 		named, _ := v.get("event")
@@ -214,17 +217,13 @@ func erasedBy(field string, records [][]byte, last int) (erase []int, erased [][
 		if len(present) > 0 && sequence <= present[len(present)-1] {
 			return nil, nil, false
 		}
-		present = append(present, sequence)
+		present, stays[sequence] = append(present, sequence), !affected
 		if affected {
 			erase = append(erase, sequence)
 		}
 	}
 	if !covered(present, starts, last) {
 		return nil, nil, false
-	}
-	stays := map[int]bool{}
-	for _, sequence := range present {
-		stays[sequence] = !slices.Contains(erase, sequence)
 	}
 	for sequence := 1; sequence <= last; sequence++ {
 		switch n := len(erased); {

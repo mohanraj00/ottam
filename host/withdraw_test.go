@@ -479,3 +479,24 @@ func TestWithdrawalLeavesNoTrace(t *testing.T) {
 		t.Errorf("the withdrawals erased %d passes and kept %d passes", dependent, kept)
 	}
 }
+
+// G-7, G-10: each second pass of a long history has the withdrawn field, so the start record has 1,500 parts.
+func TestWithdrawalOfManyPasses(t *testing.T) {
+	store, calls := &Memory{}, 0
+	h := start(t, shop(t, store, &calls))
+	for i := range 3000 {
+		field, value := "parcel.sent", "yes"
+		if i%2 == 1 {
+			field, value = "parcel.note", "a"
+		}
+		submit(t, h, fmt.Sprintf(`{"id":"f-%d","source":"app","type":"order-form","data":{"proposals":[{"id":"p1","field":"%s","value":"%s","source":"model"}],"confirms":[]}}`, i, field, value), "queued")
+	}
+	withdraw(t, h, "w1", "parcel.note", "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := h.Replay()
+	if err != nil || strings.Count(string(replay.JSON()), `"result":"erased"`) != 1500 || strings.Count(string(replay.JSON()), `"result":"state-erased"`) != 1499 {
+		t.Errorf("the replay gave %d bytes, %v", len(replay.JSON()), err)
+	}
+}
