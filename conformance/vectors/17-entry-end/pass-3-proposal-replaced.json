@@ -1,0 +1,19 @@
+{
+  "id": "pass-3-proposal-replaced",
+  "clauses": ["A-22", "A-13"],
+  "title": "The model offers a branch again. The earlier open proposal of the branch ends. The open proposal of the card number stays.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [{"event": "chat-1", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}, {"event": "chat-1", "id": "p2", "field": "member.card_number", "value": "123456", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch", "member.card_number"], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": ["8", "4"], "tasks": []}}},
+  "event": {"text": "{\"id\":\"chat-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-15T09:00:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"member.branch\",\"value\":\"West\",\"source\":\"model\"}],\"confirms\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "2", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [{"event": "chat-1", "id": "p2", "field": "member.card_number", "value": "123456", "source": "model"}, {"event": "chat-2", "id": "p1", "field": "member.branch", "value": "West", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch", "member.card_number"], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": ["4", "8"], "tasks": []}},
+    "effects": [],
+    "record": {"ottam": "record/3", "event": {"id": "chat-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:abdeb9e753d56145e3b879f493a14cf07d64b2aa2492a7143149381ba3c5687c", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": [{"event": "chat-2", "proposal": "p1", "field": "member.branch", "result": "proposed"}], "from": ["member.branch"]}
+  }
+}

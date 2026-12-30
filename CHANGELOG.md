@@ -28,7 +28,10 @@ Each release has an entry. The newest entry is first.
   - `Host.Release` erases the results of calls that the store did not take. The next host does the search of F-9.
 - New operation `replay-3` (V-10). `Host.Replay` uses it for a store with a `record/3`, and its result then has the member `sourced` (#14).
 - The file `tests/requirements.json` names the test, the exception or the duty of another party for each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
-- The set has 456 conformance vectors.
+- `pass-3` removes ended entries from the state, so the state of a user does not grow with them (#71).
+  - A task instance that completed or terminated leaves the state at the end of its pass (K-7). The pass record names it one time more.
+  - A new proposal of the model for a field ends the earlier open proposal of that field (A-22). A confirmation of the earlier one gets `unknown-proposal`.
+- The set has 469 conformance vectors.
 
 ## v0.2.0
 

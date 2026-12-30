@@ -318,6 +318,20 @@
       "reason": "These parts are for a later form. The clause has no rule for an implementation of this version.",
       "issue": "#14"
     },
+    "A-22": {
+      "tests": [
+        {"tier": "unit", "test": "host/entry_end_test.go::TestStateSizeOfEndedEntries"},
+        {"tier": "unit", "test": "host/entry_end_test.go::TestEarlierStoreWithEndedEntries"}
+      ],
+      "fault": "The core removes no earlier proposal. Then the state has 150 open proposals after 150 rounds, and its size grows."
+    },
+    "K-7": {
+      "tests": [
+        {"tier": "unit", "test": "host/entry_end_test.go::TestStateSizeOfEndedEntries"},
+        {"tier": "unit", "test": "host/entry_end_test.go::TestEarlierStoreWithEndedEntries"}
+      ],
+      "fault": "The core removes no completed instance. Then the state has 150 instances after 150 rounds, and its size grows."
+    },
     "R-4": {
       "tests": [
         {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"},

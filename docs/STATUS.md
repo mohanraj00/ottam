@@ -23,7 +23,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources and the withdrawal. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 199 clauses, only vectors cite 136, 58 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 201 clauses, only vectors cite 136, 60 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
 
 ## Core
 

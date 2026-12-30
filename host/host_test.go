@@ -562,7 +562,7 @@ func TestTimerAndDelivery(t *testing.T) {
 	}
 	state := storeState(t, store)
 	if len(read(t, state, "timers").([]any)) != 0 || len(read(t, state, "notifications").([]any)) != 0 ||
-		read(t, state, "tasks").([]any)[0].(map[string]any)["status"] != "completed" {
+		!taskCompleted(t, store) {
 		t.Fatalf("the state after the delivery is %s", state)
 	}
 	replay, err := h.Replay(ctx)

@@ -1,7 +1,7 @@
 {
   "id": "pass-3-delivery-converted",
   "clauses": ["V-4", "V-5", "V-9"],
-  "title": "The state before the pass is a state/1 of an earlier pass-2 with a task, a notification and a sent effect. Each item gets the set all, also the task after the call.",
+  "title": "The state before the pass is a state/1 of an earlier pass-2 with a task, a notification and a sent effect. Each item gets the set all, and so does from. The task completes and leaves the state.",
   "operation": "pass-3",
   "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
@@ -12,7 +12,7 @@
   "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
   "expected": {
     "status": "ok",
-    "state": {"ottam": "state/2", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "completed", "event": "timer-r1-3"}], "sources": {"fields": [], "facts": [], "proposals": [], "tasks": ["all"], "timers": [], "notifications": [], "effects": []}},
+    "state": {"ottam": "state/2", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "sources": {"fields": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}},
     "effects": [],
     "record": {"ottam": "record/3", "event": {"id": "result-e5-1", "type": "effect-result", "sequence": "6"}, "event_tag": "hmac-sha256:46c26cac6e59ae594def9dfe34529e8205ed59f25c288f8ed858c71581a16125", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "renew", "input": {"task": "renew", "instance": {"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}, "facts": [], "event": {"id": "result-e5-1", "source": "host", "type": "effect-result", "time": "2026-12-15T09:00:02Z", "sequence": "6", "data": {"effect": "e5-1", "result": {"delivery": "delivered"}}}}, "output": {"status": "completed", "timers": [], "cancel": [], "notifications": []}}], "effects": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "completed"}], "facts": [], "needs": [], "codes": [], "result": "e5-1", "from": "all"}
   }
