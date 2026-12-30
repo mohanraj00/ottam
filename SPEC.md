@@ -29,6 +29,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `L` | Pass record |
 | `Y` | Replay |
 | `M` | Local calculations |
+| `B` | Copy of a user |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -1021,3 +1022,45 @@ The weight is `2` and the zone is `4`. The calculation gives `6.00`, and the ent
 The person changes the zone to `5`. The pass of that submission removes the value `6.00` and makes the effect `e3-2`. The entry has the status `waiting` until the result `7.00` returns.
 
 Example: the person types the zone `44`, and the gate refuses it with `out-of-range`. The fact stays `4`, and the result `6.00` stays current. The entry gets the mark `{"field": "parcel.zone", "event": "form-3", "code": "out-of-range"}`. When the person sends `4` again, the gate admits it with no new revision, and the mark goes out.
+
+## 16. Copy of a user
+
+An application can move a user from one store to a different store, for example after a change of the database. This section gives one operation of the host for that copy. The core has no part in it, apart from the replay.
+
+**B-1.** The operation `copy` copies each record of one user from a source store to an empty target store, compares the two, and replays each pass from the target. It MUST NOT change a record of the source. It MUST NOT start a loop, do a pass, call the application, do an effect or make a key. The application MUST make sure that only one store of a user has a loop at one time, and that no host runs with the target before the copy is complete. The operation does not erase the source. It does not merge two stores, and it does not change the version of a declaration.
+
+**B-2.** The records of a user are these, and the copy MUST keep their bytes and their order:
+
+| Kind | Records |
+|---|---|
+| Events | Each event of the queue with its ID, also an event with no pass, in the order of the sequence |
+| Pass records | Each pass record, in the order of the sequence |
+| Effect records | Each effect record as its pass wrote it (P-9), in the order of the passes and then of their numbers |
+| Delivery requests | Each delivery request that the host recorded (T-7), in the order of the writes |
+| State | The state, or no state for a store with no committed pass |
+| Keys | The key of each pass that has one, with its sequence (P-13) |
+
+The state has only the effects that wait and one `rank` effect maximum (F-8). Thus the copy MUST read the effect records and the delivery requests from the store, not from the state. An effect that is not complete stays in its state. F-9 and F-10 apply when a host starts with the target.
+
+**B-3.** The host MUST read the records of the source in one consistent read. At the end of the copy, the source MUST tell if one of its records changed after that read. From this check until the target is complete, the source MUST NOT accept a change.
+
+**B-4.** Before the first record, the target MUST write a mark that says that the copy is not complete, in the same transaction that finds the target empty. While the target has the mark, it MUST refuse each other operation of a store, and a host MUST NOT start with it. This also applies after a stop of the process. The last write of the copy removes the mark. An application cannot use a target with the mark again: a second copy needs a new empty store.
+
+**B-5.** The operation MUST do these steps in this order. The first check that fails gives the refusal, with the reason code of the table:
+
+| Order | Step and check | Reason code |
+|---|---|---|
+| 1 | The source does not have the mark of B-4. Then the target does not have it. | `copy-incomplete` |
+| 2 | The host reads the source (B-3). The source has one record or more. | `source-empty` |
+| 3 | The source has an event for each pass record, and the `sequence` of its state is the number of the pass records. A source with no state has no pass record. | `source-invalid` |
+| 4 | The target has no record of B-2. Then the target writes the mark and each record. | `target-not-empty` |
+| 5 | The host reads each record from the target. Each record has the same bytes and the same place as the record of the source. | `copy-different` |
+| 6 | The host replays each pass with the events, the records and the keys that it read from the target (Y-11). The replay does not refuse. | `replay-refused` |
+| 7 | Each pass has the result `equal`. | `replay-not-equal` |
+| 8 | No record of the source changed after step 2 (B-3). Then the target removes the mark. | `source-changed` |
+
+A copy of a store to itself gets the refusal of step 4, because the store has a record. A refusal of the steps 1 to 4 MUST NOT change the target. After a refusal of a later step, the target keeps the mark. An error of a store is an error of the operation and not a refusal. The replay needs the files of each declaration of the store (Y-2). If a file is not there, a pass gives `inputs-unavailable`, and step 7 refuses.
+
+**B-6.** The result of a complete copy MUST have only the number of the records of each kind and the digest of the bytes of the state (N-6). A source with no state gives no digest. The result, a refusal and an error of this operation MUST NOT have the content of a record or a key. The digest is the same for the same state. Thus a person who can guess a small state can test the guess, and an application SHOULD write only the numbers to a log.
+
+Example: a library desk moves a member to a new database. The source has 4 events, 3 passes, 2 effect records, 2 delivery requests, a state and 3 keys. The host reads the same records from the target, each of the 3 passes gives `equal`, and the target becomes complete. The application then starts the host with the target and erases the source.

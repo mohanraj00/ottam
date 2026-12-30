@@ -25,6 +25,8 @@
 
 [core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
+After the release `v0.2.0`, `main` has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
+
 The module has two commands:
 
 - `ottam-conform` reads one call of the conformance runner and writes the result.
@@ -40,6 +42,7 @@ The module has two commands:
 - `CheckCalculations` runs each calculation with a current result again and compares the values (M-9). It is not a part of the replay.
 - `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11). `Config.Earlier` gives it the files of earlier declarations (#72).
 - The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
+- After the release `v0.2.0`, `main` has `Copy`. It copies a user from one store to an empty store with the interface `CopyStore`, compares each record and replays each pass from the target (section 16, #64).
 
 After a stop, the first `Step` gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
