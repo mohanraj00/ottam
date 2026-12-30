@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // field is one field of a fact type (D-4, D-5).
 type field struct {
 	path      string // The field path (N-3).
@@ -23,6 +25,14 @@ type eventType struct {
 	listeners []string
 }
 
+// calculation is one local calculation (M-1). result has the type and the range of its value.
+type calculation struct {
+	id     string
+	digest string
+	fields []string // In byte order.
+	result *field
+}
+
 // declaration is a declaration that passed each check of C-2.
 type declaration struct {
 	version   string
@@ -35,7 +45,9 @@ type declaration struct {
 	tasks     []string          // The task IDs.
 	stepTask  map[string]string // The task of each step (D-7).
 	events    map[string]eventType
-	warnings  value // The array warnings of the vazhi check (C-5).
+	second    bool          // The declaration has the second form (D-1).
+	calcs     []calculation // In the byte order of their IDs.
+	warnings  value         // The array warnings of the vazhi check (C-5).
 }
 
 var topParts = map[string]bool{"ottam": true, "version": true, "graph": true, "table": true,
@@ -53,6 +65,8 @@ const (
 	maxTasks          = 1024
 	maxEventTypes     = 256
 	maxListeners      = 64
+	maxCalculations   = 64
+	maxCalcFields     = 64
 	maxChoiceValues   = 256
 	maxChoiceBytes    = 256
 	maxTextLength     = 65536
@@ -107,10 +121,31 @@ func rangeNames(kind string) ([]string, bool) {
 	return nil, false
 }
 
+// typeShape is the part of check 5 of C-2 for the members type and range of v (D-4).
+func typeShape(v value) bool {
+	limits, _ := v.get("range")
+	if !isString(v, "type") || limits.kind != kindObject {
+		return false
+	}
+	// Check 7 gives the code of an unknown type. For a known type, range has exactly the members of its row.
+	names, known := rangeNames(v.text("type"))
+	if !known {
+		return true
+	}
+	if !isObject(limits, names...) {
+		return false
+	}
+	if v.text("type") == "choice" {
+		values, _ := limits.get("values")
+		return allStrings(values)
+	}
+	return isString(limits, names[0]) && isString(limits, names[1])
+}
+
 // fieldShape is the part of check 5 of C-2 for one field (D-4, D-5).
 func fieldShape(f value) bool {
 	if !isObject(f, "name", "type", "range", "sources", "identifier") || !isString(f, "name") ||
-		!isString(f, "type") || !isString(f, "identifier") {
+		!isString(f, "identifier") {
 		return false
 	}
 	if id := f.text("identifier"); id != "yes" && id != "no" {
@@ -120,23 +155,7 @@ func fieldShape(f value) bool {
 	if !allStrings(sources) || len(sources.items) < 1 || len(sources.items) > 2 || hasTwice(texts(sources)) {
 		return false
 	}
-	limits, _ := f.get("range")
-	if limits.kind != kindObject {
-		return false
-	}
-	// Check 7 gives the code of an unknown type. For a known type, range has exactly the members of its row.
-	names, known := rangeNames(f.text("type"))
-	if !known {
-		return true
-	}
-	if !isObject(limits, names...) {
-		return false
-	}
-	if f.text("type") == "choice" {
-		values, _ := limits.get("values")
-		return allStrings(values)
-	}
-	return isString(limits, names[0]) && isString(limits, names[1])
+	return typeShape(f)
 }
 
 // declarationShape is check 5 of C-2 (D-1 to D-9).
@@ -184,6 +203,17 @@ func declarationShape(top value) bool {
 			return false
 		}
 	}
+	if top.text("ottam") == secondForm && !isArray(top, "calculations") {
+		return false
+	}
+	for _, c := range top.list("calculations") {
+		fields, _ := c.get("fields")
+		result, _ := c.get("result")
+		if !isObject(c, "id", "digest", "fields", "result") || !isString(c, "id") || !isString(c, "digest") || !isDigest(c.text("digest")) ||
+			!allStrings(fields) || len(fields.items) == 0 || !isObject(result, "type", "range") || !typeShape(result) {
+			return false
+		}
+	}
 	if policies, ok := top.get("policies"); ok {
 		if policies.kind != kindObject {
 			return false
@@ -222,6 +252,11 @@ func declarationIDs(top value) bool {
 			if !isFieldPath(path.str) {
 				return false
 			}
+		}
+	}
+	for _, c := range top.list("calculations") {
+		if !isID(c.text("id")) || slices.ContainsFunc(c.list("fields"), func(path value) bool { return !isFieldPath(path.str) }) {
+			return false
 		}
 	}
 	for _, t := range top.list("tasks") {
@@ -275,14 +310,30 @@ func unknownKind(top value) *refusal {
 	if id.found {
 		return refuseSubject("unknown-kind", "declaration", "event-type", id.id)
 	}
+	for _, c := range top.list("calculations") {
+		result, _ := c.get("result")
+		if _, known := rangeNames(result.text("type")); !known {
+			id.add(c.text("id"))
+		}
+	}
+	if id.found {
+		return refuseSubject("unknown-kind", "declaration", "calculation", id.id)
+	}
 	return nil
 }
 
 // readField reads one field after check 7. The second result is false when a decimal or a count is
 // not a full match of its grammar (check 8).
 func readField(t, f value) (*field, bool) {
-	out := &field{path: fieldPath(t, f), factType: t.text("id"), kind: f.text("type"), sources: texts(value{items: f.list("sources")})}
-	limits, _ := f.get("range")
+	out, ok := readType(f)
+	out.path, out.factType, out.sources = fieldPath(t, f), t.text("id"), texts(value{items: f.list("sources")})
+	return out, ok
+}
+
+// readType reads the members type and range of v (D-4).
+func readType(v value) (*field, bool) {
+	out := &field{kind: v.text("type")}
+	limits, _ := v.get("range")
 	ok1, ok2 := true, true
 	switch out.kind {
 	case "text":
@@ -329,7 +380,7 @@ func twice(items []string, id *smallest) {
 
 // duplicate is check 11 of C-2. The kinds have the order of the list after C-2 (C-6).
 func duplicate(top value) *refusal {
-	var typeIDs, taskIDs, steps, outcomes, eventTypes []string
+	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs []string
 	var fields, tasks smallest
 	for _, t := range top.list("fact_types") {
 		typeIDs = append(typeIDs, t.text("id"))
@@ -352,7 +403,12 @@ func duplicate(top value) *refusal {
 		eventTypes = append(eventTypes, e.text("type"))
 		twice(texts(value{items: e.list("listeners")}), &tasks)
 	}
-	var first, outcome, step, eventType smallest
+	for _, c := range top.list("calculations") {
+		calcIDs = append(calcIDs, c.text("id"))
+		twice(texts(value{items: c.list("fields")}), &fields)
+	}
+	var first, outcome, step, eventType, calc smallest
+	twice(calcIDs, &calc)
 	twice(typeIDs, &first)
 	twice(outcomes, &outcome)
 	twice(steps, &step)
@@ -360,7 +416,7 @@ func duplicate(top value) *refusal {
 	for _, found := range []struct {
 		kind string
 		id   smallest
-	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}} {
+	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}} {
 		if found.id.found {
 			return refuseSubject("duplicate-id", "declaration", found.kind, found.id.id)
 		}
@@ -388,7 +444,12 @@ func inLimits(top value) bool {
 			return false
 		}
 	}
-	return len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
+	for _, c := range top.list("calculations") {
+		if len(c.list("fields")) > maxCalcFields {
+			return false
+		}
+	}
+	return len(top.list("calculations")) <= maxCalculations && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
 		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
 }
 
@@ -405,9 +466,20 @@ func graphIDs(graph []byte) (map[string]bool, map[string]bool) {
 	return outcomes, steps
 }
 
+// The markers of the two forms of a declaration (D-1).
+const (
+	firstForm  = "declaration/1"
+	secondForm = "declaration/2"
+)
+
 // checkFiles does the checks of C-2 in their order. Each check reads the full input before the next
 // check starts.
 func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
+	return checkForm(data, graph, table, true)
+}
+
+// checkForm does the checks of C-2. If second is false, it refuses the second form, as the operation pass does (M-1).
+func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) {
 	const in = "declaration"
 	if len(data) > maxBytes {
 		return nil, refuse("file-too-large", in)
@@ -416,11 +488,12 @@ func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
 	if err != nil {
 		return nil, refuse("invalid-json", in)
 	}
-	if marker, ok := top.get("ottam"); top.kind != kindObject || !ok || marker.kind != kindString || marker.str != "declaration/1" {
+	marker, _ := top.get("ottam")
+	if top.kind != kindObject || marker.kind != kindString || (marker.str != firstForm && (marker.str != secondForm || !second)) {
 		return nil, refuse("unknown-format", in)
 	}
 	for _, m := range top.members {
-		if !topParts[m.name] {
+		if !topParts[m.name] && (m.name != "calculations" || marker.str != secondForm) {
 			return nil, refuse("unknown-part", in)
 		}
 	}
@@ -444,6 +517,16 @@ func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
 			fields = append(fields, item)
 		}
 	}
+	d.second = marker.str == secondForm
+	for _, item := range top.list("calculations") {
+		typed, _ := item.get("result")
+		result, ok := readType(typed)
+		numbers = numbers && ok
+		c := calculation{id: item.text("id"), digest: item.text("digest"), fields: texts(value{items: item.list("fields")}), result: result}
+		slices.Sort(c.fields)
+		d.calcs = append(d.calcs, c)
+	}
+	slices.SortStableFunc(d.calcs, func(a, b calculation) int { return compare(a.id, b.id) })
 	policies, _ := top.get("policies")
 	if limit, ok := policies.get("list_limit"); ok {
 		n, valid := count(limit.str)
@@ -464,6 +547,14 @@ func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
 	}
 	if id.found {
 		return nil, refuseSubject("invalid-range", in, "field", id.id)
+	}
+	for _, c := range d.calcs {
+		if !rangeValid(c.result) {
+			id.add(c.id)
+		}
+	}
+	if id.found {
+		return nil, refuseSubject("invalid-range", in, "calculation", id.id)
 	}
 	if f := duplicate(top); f != nil {
 		return nil, f
@@ -496,6 +587,13 @@ func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
 			unknownOutcome.add(rule.outcome)
 		}
 		for _, path := range rule.fields {
+			if d.fields[path] == nil {
+				unknownField.add(path)
+			}
+		}
+	}
+	for _, c := range d.calcs {
+		for _, path := range c.fields {
 			if d.fields[path] == nil {
 				unknownField.add(path)
 			}

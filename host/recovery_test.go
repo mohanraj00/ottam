@@ -1,7 +1,6 @@
 package host
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -184,7 +183,7 @@ func TestRecoveryAfterChangedDeclaration(t *testing.T) {
 			t.Fatalf("%s: the step gave %v", name, err)
 		}
 		c.Declaration = fixture(t, "desk-limit-1.declaration.json")
-		c.Activation = fmt.Appendf(nil, `{"ottam": "activation/1", "version": "1", "declaration": "sha256:%x"}`, sha256.Sum256(c.Declaration))
+		c.Activation = activation("1", c.Declaration)
 		store.boot(0, false)
 		h = start(t, c)
 		h.rank = func(_, _, _ []byte) []byte {

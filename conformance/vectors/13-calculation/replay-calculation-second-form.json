@@ -1,0 +1,13 @@
+{
+  "id": "replay-calculation-second-form",
+  "clauses": ["M-1", "Y-4"],
+  "title": "A record of the operation pass names a declaration of the second form. The operation pass refuses that declaration, so the pass gives different with the part pass.",
+  "operation": "replay",
+  "files": [{"file": "fixtures/shop.declaration.json", "sha256": "a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"}, {"file": "fixtures/shop.graph.json", "sha256": "4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939"}, {"file": "fixtures/shop.table.json", "sha256": "d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e"}],
+  "events": [{"text": "{\"id\":\"form-1\",\"source\":\"shop-app\",\"type\":\"order-form\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"1\",\"data\":{\"proposals\":[],\"confirms\":[]}}"}],
+  "records": [{"json": {"ottam": "record/1", "event": {"id": "form-1", "type": "order-form", "sequence": "1"}, "declaration": {"version": "1", "digest": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": []}}],
+  "expected": {
+    "status": "ok",
+    "passes": [{"sequence": "1", "result": "different", "part": "pass", "code": "unknown-format"}]
+  }
+}

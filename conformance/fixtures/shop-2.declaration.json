@@ -1,0 +1,35 @@
+{
+  "ottam": "declaration/2",
+  "version": "2",
+  "graph": "sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939",
+  "table": "sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e",
+  "fact_types": [
+    {"id": "parcel", "fields": [
+      {"name": "weight", "type": "decimal", "range": {"min": "0", "max": "50"},
+       "sources": ["user"], "identifier": "no"},
+      {"name": "zone", "type": "decimal", "range": {"min": "1", "max": "9"},
+       "sources": ["user", "model"], "identifier": "no"},
+      {"name": "note", "type": "text", "range": {"min_length": "1", "max_length": "20"},
+       "sources": ["user"], "identifier": "no"},
+      {"name": "sent", "type": "choice", "range": {"values": ["yes"]},
+       "sources": ["user"], "identifier": "no"}]}
+  ],
+  "needs": [
+    {"outcome": "parcel-known", "fields": ["parcel.weight", "parcel.zone"]},
+    {"outcome": "parcel-sent", "fields": ["parcel.sent"]}
+  ],
+  "tasks": [
+    {"id": "send", "kind": "script", "step": "send-parcel"}
+  ],
+  "events": [
+    {"type": "order-form", "kind": "submission", "listeners": []}
+  ],
+  "calculations": [
+    {"id": "delivery-price", "digest": "sha256:63815cc16786c1470c4d6ed47c6b373d8202da250c3ffe2fc0f80711cbcf2eef",
+     "fields": ["parcel.weight", "parcel.zone"],
+     "result": {"type": "decimal", "range": {"min": "0", "max": "500"}}},
+    {"id": "delivery-days", "digest": "sha256:cf0f99802f00bbbfc7e4f70533c99bd9ffdea9f596037f49adae90d3196e71d6",
+     "fields": ["parcel.zone"],
+     "result": {"type": "choice", "range": {"values": ["1 day", "2 days"]}}}
+  ]
+}

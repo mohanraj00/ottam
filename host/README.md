@@ -17,6 +17,21 @@ The first `Step` after a start gives a result to each effect that is `sent` and 
 
 An application that wants a second try must ask for it in the script: a new notification makes a new effect with a new ID. Then a person can get the same text two times. Do this only if a second copy does no harm, or if the receiver can find a copy. For that purpose, put a value in `body` that names the reminder, for example the ID of the loan and its date, and let the receiver ignore a second one. If a second copy can do harm, show the person that the state of the notification is not known.
 
+## Local calculations
+
+A declaration of the second form can name local calculations, for example a delivery price (section 15 of the specification). Give the implementation of each one in `Config.Calculations`, with the same digest as the declaration. The digest names the program and its fixed data. If you change the program, change the digest and activate a new declaration.
+
+The member `calculations` of the state gives each result. Follow these rules when you show one:
+
+- Show a value as current only when `status` is `current` and `declaration` is the digest of the activated declaration.
+- If `status` is `waiting`, no result exists for the present inputs. The earlier value is not in the state.
+- If `status` is `failed`, `code` gives the reason. With the code `calculation-input-missing`, `field` names the input that the person must give.
+- If `marks` names a field, the last value that the person offered for it was refused. The result belongs to the earlier admitted value.
+
+After the activation of a new declaration, the first pass starts each calculation again. If no event waits, submit an event, for example a submission with no proposal.
+
+`CheckCalculations` runs each calculation with a current result again and names each one with a different value. A replay does not call a calculation.
+
 ## Write a store
 
 A store keeps the records of one user. It has the methods of the interface `Store` in [store.go](store.go). The store `Memory` keeps the records only in memory.

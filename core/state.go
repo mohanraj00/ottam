@@ -56,7 +56,9 @@ type state struct {
 	facts         []fact
 	proposals     []proposal
 	tasks         []instance
-	router        *router // nil before the first rank result that vazhi accepted (R-8).
+	calcs         []calcState // In the byte order of their IDs (M-3).
+	hasCalcs      bool        // The state has the member calculations.
+	router        *router     // nil before the first rank result that vazhi accepted (R-8).
 }
 
 // numbered reads an ID of F-3 or K-2: the letter, the sequence of the event, "-" and a number from 1.
@@ -108,6 +110,16 @@ func requestShape(kind string, request value) bool {
 		body, _ := request.get("body")
 		return isObject(request, "notification", "body") && isIDMember(request, "notification") && bodyShape(body)
 	}
+	if kind == "calculate" {
+		inputs, _ := request.get("inputs")
+		return isObject(request, "calculation", "digest", "inputs") && isIDMember(request, "calculation") && isString(request, "digest") &&
+			isDigest(request.text("digest")) && inputs.kind == kindArray && len(inputs.items) > 0 &&
+			!slices.ContainsFunc(inputs.items, func(v value) bool {
+				_, ok := count(v.text("revision"))
+				return !isObject(v, "field", "revision", "value") || !isString(v, "field") || !isFieldPath(v.text("field")) ||
+					!isString(v, "revision") || !ok || !isString(v, "value")
+			})
+	}
 	inner, _ := request.get("request")
 	inState, _ := inner.get("state")
 	return isObject(request, "graph", "table", "request") && isString(request, "graph") && isDigest(request.text("graph")) &&
@@ -130,8 +142,8 @@ func inOrder(keys []string) bool {
 }
 
 // readState reads a state and checks the shape of P-6. Each member has its form, each list has its
-// order, and no list has one ID two times.
-func readState(data []byte) (*state, bool) {
+// order, and no list has one ID two times. Only a state for pass-2 has a calculation (second).
+func readState(data []byte, second bool) (*state, bool) {
 	v, err := readJSON(data)
 	if err != nil || v.kind != kindObject || !onlyText(v) || !isString(v, "ottam") || v.text("ottam") != "state/1" || !isString(v, "sequence") {
 		return nil, false
@@ -145,6 +157,10 @@ func readState(data []byte) (*state, bool) {
 	held, hasRouter := v.get("router")
 	if hasRouter {
 		names = append(names, "router")
+	}
+	calcs, hasCalcs := v.get("calculations")
+	if hasCalcs && second {
+		names = append(names, "calculations")
 	}
 	if !isObject(v, names...) {
 		return nil, false
@@ -201,7 +217,7 @@ func readState(data []byte) (*state, bool) {
 		}
 		var valid bool
 		item.sequence, valid = numbered(item.id, 'e')
-		if !valid || !isID(item.id) || (item.kind != "rank" && item.kind != "deliver") || !requestShape(item.kind, item.request) ||
+		if !valid || !isID(item.id) || (item.kind != "rank" && item.kind != "deliver" && !(item.kind == "calculate" && second)) || !requestShape(item.kind, item.request) ||
 			!isDigest(item.declaration) || !effectStates[item.state] || !isID(item.event) ||
 			(item.kind == "deliver" && !isID(item.task)) || (item.state == "failed" && !isID(item.reason)) {
 			return nil, false
@@ -263,6 +279,11 @@ func readState(data []byte) (*state, bool) {
 	}
 	if !inOrder(keys) {
 		return nil, false
+	}
+	if hasCalcs {
+		if s.hasCalcs = true; !s.readCalcs(calcs) {
+			return nil, false
+		}
 	}
 	if hasRouter {
 		r := &router{effect: held.text("effect")}
@@ -392,6 +413,9 @@ func (s *state) json() value {
 		"effects", effects, "facts", s.factList(""), "proposals", proposals, "tasks", tasks)
 	if s.router != nil {
 		v = v.with("router", obj("effect", s.router.effect, "state", s.router.state, "receipt", s.router.receipt, "list", s.router.list))
+	}
+	if s.hasCalcs {
+		v = v.with("calculations", calcList(s.calcs, true))
 	}
 	return v
 }

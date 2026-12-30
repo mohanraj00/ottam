@@ -2,9 +2,11 @@ package host
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -14,7 +16,12 @@ import (
 	"github.com/mohanraj00/ottam/core"
 )
 
-func fixture(t *testing.T, name string) []byte {
+// activation gives the activation record of a declaration (H-1).
+func activation(version string, declaration []byte) []byte {
+	return fmt.Appendf(nil, `{"ottam": "activation/1", "version": "%s", "declaration": "sha256:%x"}`, version, sha256.Sum256(declaration))
+}
+
+func fixture(t testing.TB, name string) []byte {
 	t.Helper()
 	data, err := os.ReadFile("../conformance/fixtures/" + name)
 	if err != nil {

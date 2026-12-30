@@ -31,7 +31,7 @@ func main() {
 type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
-	Key, After                                                          *[]byte
+	Key, After, Calculations                                            *[]byte
 	Files, Events, Records, Keys                                        *[][]byte
 }
 
@@ -63,7 +63,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Calculations}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
 	exact := func(wanted ...*[]byte) bool {
@@ -98,10 +98,16 @@ func operate(c call) (core.Result, error) {
 			wanted = append(wanted, c.Activation)
 			activation = append([]byte{}, *c.Activation...)
 		}
+		// A start with no member calculations registered no calculation (H-6).
+		calculations := []byte("[]")
+		if c.Calculations != nil {
+			wanted = append(wanted, c.Calculations)
+			calculations = *c.Calculations
+		}
 		if !exact(wanted...) {
 			return core.Result{}, fault
 		}
-		return core.StartJSON(activation, *c.Declaration, *c.Graph, *c.Table, *c.Scripts), nil
+		return core.StartRegisteredJSON(activation, *c.Declaration, *c.Graph, *c.Table, *c.Scripts, calculations), nil
 	case "intake":
 		if !exact(c.Declaration, c.Graph, c.Table, c.Event) {
 			return core.Result{}, fault

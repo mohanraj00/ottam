@@ -26,7 +26,7 @@ var (
 	recordSome   = []string{"router", "admission", "action", "suggestion", "result", "ranked", "vazhi_reason", "router_after"}
 	// The members that the part record of Y-4 compares, in the order of the table of L-1.
 	recordOthers = []string{"event", "declaration", "reads", "router", "calls", "admission", "action", "suggestion", "result",
-		"vazhi_reason", "effects", "tasks", "router_after", "codes"}
+		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations"}
 )
 
 // eachObject tells if the member is an array of objects with exactly these members, each a string.
@@ -73,8 +73,12 @@ func recordShape(v value, second bool) bool {
 	if v.kind != kindObject || !onlyText(v) {
 		return false
 	}
-	always, marker := recordAlways, "record/1"
+	always, some, marker := recordAlways, recordSome, "record/1"
 	if second {
+		some = slices.Concat(recordSome, []string{"calculations"})
+		if list, has := v.get("calculations"); has && !calcListShape(list, false) {
+			return false
+		}
 		always, marker = append(slices.Clone(recordAlways), "event_tag"), "record/2"
 		if !isString(v, "event_tag") || !isTag(v.text("event_tag")) {
 			return false
@@ -87,7 +91,7 @@ func recordShape(v value, second bool) bool {
 	}
 	for _, m := range v.members {
 		known := false
-		for _, name := range slices.Concat(always, recordSome) {
+		for _, name := range slices.Concat(always, some) {
 			known = known || m.name == name
 		}
 		if !known {

@@ -134,6 +134,7 @@ type pass struct {
 	revised     bool
 	codes       []string
 	admission   []value
+	offers      []mark // The results of the admission that change a mark (M-7).
 	action      *value
 	suggestion  *value
 	ranked      *value
@@ -189,6 +190,17 @@ func (p *pass) gate(path, offered, source string) string {
 	if f == nil {
 		return "unknown-field"
 	}
+	if code := f.check(offered); code != "" {
+		return code
+	}
+	if !slices.Contains(f.sources, source) {
+		return "source-not-permitted"
+	}
+	return ""
+}
+
+// check does the checks 2 and 3 of A-5: the form of the type and the range (A-6).
+func (f *field) check(offered string) string {
 	switch f.kind {
 	case "decimal":
 		n, ok := decimal(offered)
@@ -206,9 +218,6 @@ func (p *pass) gate(path, offered, source string) string {
 		if !slices.Contains(f.values, offered) {
 			return "out-of-range"
 		}
-	}
-	if !slices.Contains(f.sources, source) {
-		return "source-not-permitted"
 	}
 	return ""
 }
@@ -229,6 +238,10 @@ func (p *pass) decide(path, offered, source string) (string, string) {
 
 // settle writes the result of one proposal or one confirmation to its entry (A-10, A-12, A-14).
 func (p *pass) settle(entry value, code, applicationCode string, admitted fact) {
+	// M-7: a refused proposal of the user gives a mark, and each admitted value removes it.
+	if code == "" || admitted.source == "user" {
+		p.offers = append(p.offers, mark{field: admitted.field, event: p.e.id, code: code})
+	}
 	if code != "" {
 		entry = entry.with("result", str("refused")).with("code", str(code))
 		if code == "refused-by-application" {
@@ -493,8 +506,17 @@ func (p *pass) timer() bool {
 	return true
 }
 
-// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4).
-func resultShape(kind string, result value, second bool) bool {
+// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4, R-9, M-6).
+func (p *pass) resultShape(e *effect, result value) bool {
+	kind, second := e.kind, p.form.second
+	if kind == "calculate" {
+		if isObject(result, "error") {
+			return isString(result, "error") && result.text("error") == "calculation-failed"
+		}
+		// Check 3 of F-7 passed, so the declaration of the effect has the calculation.
+		at := slices.IndexFunc(p.d.calcs, func(c calculation) bool { return c.id == e.request.text("calculation") })
+		return at >= 0 && isObject(result, "value") && isString(result, "value") && p.d.calcs[at].result.check(result.text("value")) == ""
+	}
 	if kind == "deliver" {
 		return isObject(result, "delivery") && isString(result, "delivery") &&
 			(result.text("delivery") == "delivered" || result.text("delivery") == "failed" || (second && result.text("delivery") == "unknown"))
@@ -548,9 +570,11 @@ func (p *pass) result() {
 	switch {
 	case e.declaration != p.d.digest:
 		code = "declaration-changed"
-	case !resultShape(e.kind, result, p.form.second), e.kind == "rank" && !receiptAgrees(e.request, result):
+	case !p.resultShape(e, result), e.kind == "rank" && !receiptAgrees(e.request, result):
 		code = "invalid-result"
 	case e.kind == "rank" && p.newerRank(e.sequence):
+		code = "superseded"
+	case e.kind == "calculate" && p.waiting(e.id) == nil:
 		code = "superseded"
 	}
 	if code != "" {
@@ -559,9 +583,23 @@ func (p *pass) result() {
 		if p.form.second && e.kind == "deliver" {
 			p.removeNotification(e.request.text("notification")) // T-9
 		}
+		if c := p.waiting(e.id); c != nil && code == "invalid-result" {
+			c.fail(code) // M-6
+		}
 		return
 	}
 	e.state = "done"
+	if e.kind == "calculate" {
+		c := p.waiting(e.id)
+		if code := result.text("error"); code != "" {
+			e.state, e.reason = "failed", code
+			p.codes = append(p.codes, code)
+			c.fail(code)
+			return
+		}
+		c.status, c.value = "current", result.text("value")
+		return
+	}
 	if e.kind == "rank" {
 		if result.text("status") != "ok" {
 			// R-6: the pass does not change the member router.
@@ -667,7 +705,11 @@ func (p *pass) record(reads value, routerBefore string) value {
 	if p.s.router != nil {
 		r = r.with("router_after", str(p.s.router.effect))
 	}
-	return r.with("facts", p.s.revisions()).with("needs", strs(p.met())).with("codes", strs(p.codes))
+	r = r.with("facts", p.s.revisions()).with("needs", strs(p.met())).with("codes", strs(p.codes))
+	if p.d.second {
+		r = r.with("calculations", calcList(p.s.calcs, false))
+	}
+	return r
 }
 
 // transition is the result of a pass that did not refuse (P-7).
@@ -681,11 +723,11 @@ type transition struct {
 // runPass does the checks of P-5 and then the pass. open gives the caller after check 4. In the JSON
 // form of pass, it does check 5. f selects pass or pass-2.
 func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool, f form) (*transition, *refusal) {
-	d, fault := checkFiles(declaration, graph, table)
+	d, fault := checkForm(declaration, graph, table, f.second)
 	if fault != nil {
 		return nil, fault
 	}
-	s, ok := readState(held)
+	s, ok := readState(held, f.second)
 	if !ok {
 		return nil, refuse("invalid-state", "state")
 	}
@@ -719,6 +761,7 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	}
 	s.sequence = e.sequence
 	if f.second {
+		p.calculate()
 		s.removeCompleted()
 	}
 	s.sort()

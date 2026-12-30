@@ -1,0 +1,16 @@
+{
+  "id": "check-calculation-same-id",
+  "clauses": ["M-1", "C-2"],
+  "title": "Two calculations have the same ID.",
+  "operation": "check",
+  "declaration": {"json": {"ottam": "declaration/2", "version": "1", "graph": "sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939", "table": "sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e", "fact_types": [{"id": "parcel", "fields": [{"name": "weight", "type": "decimal", "range": {"min": "0", "max": "50"}, "sources": ["user"], "identifier": "no"}, {"name": "zone", "type": "decimal", "range": {"min": "1", "max": "9"}, "sources": ["user", "model"], "identifier": "no"}, {"name": "note", "type": "text", "range": {"min_length": "1", "max_length": "20"}, "sources": ["user"], "identifier": "no"}, {"name": "sent", "type": "choice", "range": {"values": ["yes"]}, "sources": ["user"], "identifier": "no"}]}], "needs": [{"outcome": "parcel-known", "fields": ["parcel.weight", "parcel.zone"]}, {"outcome": "parcel-sent", "fields": ["parcel.sent"]}], "tasks": [{"id": "send", "kind": "script", "step": "send-parcel"}], "events": [{"type": "order-form", "kind": "submission", "listeners": []}], "calculations": [{"id": "delivery-price", "digest": "sha256:731578ac46677382e91529f8d154d9941e60fd3f201d8ac9ba38b4b07956d9da", "fields": ["parcel.weight", "parcel.zone"], "result": {"type": "decimal", "range": {"min": "0", "max": "500"}}}, {"id": "delivery-price", "digest": "sha256:731578ac46677382e91529f8d154d9941e60fd3f201d8ac9ba38b4b07956d9da", "fields": ["parcel.weight", "parcel.zone"], "result": {"type": "decimal", "range": {"min": "0", "max": "500"}}}]}},
+  "graph": {"file": "fixtures/shop.graph.json", "sha256": "4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939"},
+  "table": {"file": "fixtures/shop.table.json", "sha256": "d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e"},
+  "expected": {
+    "status": "refused",
+    "reason": "duplicate-id",
+    "input": "declaration",
+    "subject": {"kind": "calculation", "id": "delivery-price"}
+  },
+  "pair": "check-calculation-ok"
+}
