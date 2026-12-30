@@ -47,7 +47,7 @@ jobs:
       merge_base: ${{ steps.gate.outputs.merge_base }}
     steps:
       - id: gate
-        uses: mohanraj00/.github/gates@dbbd1d360cf70ee161b98875034e74327ae1b093 # Replace with the SHA of the gates action of the project.
+        uses: mohanraj00/.github/gates@c45435adf7e54b2116260c8bc490626a097c1bcd # Replace with the SHA of the gates action of the project.
         with:
           check: claude-review
   review:
