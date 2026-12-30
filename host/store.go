@@ -13,12 +13,19 @@ type Transition struct {
 	State    []byte   // The state of the user after the pass. It has the effect records (P-6).
 	Effects  [][]byte // The effect records that the pass made, in their order.
 	Record   []byte   // The pass record.
+	Key      []byte   // The key of the pass (P-13). A store must not put it in a log.
 }
 
 // Pass is one event of the store that has a committed pass, with its pass record.
 type Pass struct {
 	Event  []byte
 	Record []byte
+}
+
+// PassKey is the key of one committed pass, with the sequence of the pass (P-13).
+type PassKey struct {
+	Sequence int
+	Key      []byte
 }
 
 // Store is the store contract for one user. Each method is one transaction: after an error, the
@@ -41,7 +48,8 @@ type Store interface {
 	// Queued gives the event with this sequence. The second result is false when the queue does not
 	// have it.
 	Queued(sequence int) ([]byte, bool, error)
-	// Commit writes one transition: the new state with its effect records, and the pass record (P-9).
+	// Commit writes one transition: the new state with its effect records, the pass record and the key of
+	// the pass (P-9, P-13).
 	// The sequence of the transition must be the sequence of the last committed pass plus 1, and the queue
 	// must have its event. If not, Commit gives an error and changes nothing.
 	Commit(t Transition) error
@@ -50,6 +58,9 @@ type Store interface {
 	WriteSent(state []byte, delivery []byte) error
 	// Passes gives each event that has a committed pass, in the order of the sequence, with its record.
 	Passes() ([]Pass, error)
+	// Keys gives the key of each committed pass that has one, in the order of the sequence (P-13). A pass
+	// of the release v0.1.0 has no key, and Keys does not name it. No other method gives a key.
+	Keys() ([]PassKey, error)
 }
 
 // Memory is a store that keeps the records of one user in memory. The zero value is an empty store.
@@ -63,6 +74,7 @@ type Memory struct {
 	events     [][]byte
 	state      []byte
 	records    [][]byte
+	keys       []PassKey
 	effects    [][]byte
 	deliveries [][]byte
 }
@@ -113,8 +125,8 @@ func (m *Memory) Commit(t Transition) error {
 			return err
 		}
 	}
-	// Each copy is ready before the first write, so the three writes cannot stop in the middle.
-	state, record := copyOf(t.State), copyOf(t.Record)
+	// Each copy is ready before the first write, so the writes cannot stop in the middle.
+	state, record, key := copyOf(t.State), copyOf(t.Record), copyOf(t.Key)
 	effects := make([][]byte, 0, len(t.Effects))
 	for _, e := range t.Effects {
 		effects = append(effects, copyOf(e))
@@ -122,6 +134,9 @@ func (m *Memory) Commit(t Transition) error {
 	m.state = state
 	m.records = append(m.records, record)
 	m.effects = append(m.effects, effects...)
+	if key != nil {
+		m.keys = append(m.keys, PassKey{Sequence: t.Sequence, Key: key})
+	}
 	return nil
 }
 
@@ -141,6 +156,16 @@ func (m *Memory) Passes() ([]Pass, error) {
 	out := make([]Pass, 0, len(m.records))
 	for i, record := range m.records {
 		out = append(out, Pass{Event: copyOf(m.events[i]), Record: copyOf(record)})
+	}
+	return out, nil
+}
+
+func (m *Memory) Keys() ([]PassKey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]PassKey, 0, len(m.keys))
+	for _, k := range m.keys {
+		out = append(out, PassKey{Sequence: k.Sequence, Key: copyOf(k.Key)})
 	}
 	return out, nil
 }

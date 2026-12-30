@@ -1,12 +1,17 @@
 package host
 
 import (
+	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mohanraj00/ottam/core"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -140,7 +145,7 @@ func TestSubmissionAndAction(t *testing.T) {
 		t.Fatalf("a step with an empty queue gave %v, %v", ok, err)
 	}
 	replay, err := h.Replay()
-	want := `{"status":"ok","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
+	want := `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
 	if err != nil || string(replay.JSON()) != want {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
 	}
@@ -174,8 +179,120 @@ func TestFailedCommit(t *testing.T) {
 	store.CommitFault = nil
 	step(t, h)
 	passes, _ = store.Passes()
-	if len(passes) != 1 || string(passes[0].Record) != string(lost.Record) {
+	// Each attempt has its own key (P-13), so only the tag of the event can be different.
+	again, first := read(t, passes[0].Record).(map[string]any), read(t, lost.Record).(map[string]any)
+	delete(again, "event_tag")
+	delete(first, "event_tag")
+	if len(passes) != 1 || !reflect.DeepEqual(again, first) {
 		t.Fatal("the second pass did not give the record of the first pass")
+	}
+	keys, err := store.Keys()
+	if err != nil || len(keys) != 1 || len(keys[0].Key) != 32 || bytes.Equal(keys[0].Key, lost.Key) {
+		t.Fatalf("the store has %d keys, %v, want one new key", len(keys), err)
+	}
+}
+
+// editable is a store whose records a test can change, for the replay of a changed store.
+type editable struct {
+	*Memory
+	change func([]Pass)
+	keys   func([]PassKey) []PassKey
+}
+
+func (e *editable) Passes() ([]Pass, error) {
+	passes, err := e.Memory.Passes()
+	if e.change != nil {
+		e.change(passes)
+	}
+	return passes, err
+}
+
+func (e *editable) Keys() ([]PassKey, error) {
+	keys, err := e.Memory.Keys()
+	if e.keys != nil {
+		keys = e.keys(keys)
+	}
+	return keys, err
+}
+
+// The host gives each pass its own key, and the replay finds a changed model proposal (Y-12). A store with
+// a lost key gives a refusal, and the loop continues (P-13).
+func TestReplayWithKeys(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &editable{Memory: &Memory{}}
+	h := start(t, desk(t, store, &now))
+	const chat = `{"id": "chat-1", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "confirms": []}}`
+	submit(t, h, chat, "queued")
+	submit(t, h, form, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	replay := func(name, want string) {
+		t.Helper()
+		if r, err := h.Replay(); err != nil || string(r.JSON()) != want {
+			t.Errorf("%s: the replay gave %s, %v, want %s", name, r.JSON(), err, want)
+		}
+	}
+	const equal = `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
+	replay("the original store", equal)
+	store.change = func(passes []Pass) {
+		passes[0].Event = bytes.Replace(passes[0].Event, []byte("South"), []byte("West"), 1)
+	}
+	replay("a changed proposal", `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"different","part":"event"},{"sequence":"2","result":"inputs-unavailable"},{"sequence":"3","result":"inputs-unavailable"}]}`)
+	store.change = nil
+	for name, keys := range map[string]struct {
+		change func([]PassKey) []PassKey
+		input  string
+	}{
+		"a lost first key":  {func(k []PassKey) []PassKey { return k[1:] }, "records"},
+		"a lost middle key": {func(k []PassKey) []PassKey { return []PassKey{k[0], k[2]} }, "keys"},
+		"a lost last key":   {func(k []PassKey) []PassKey { return k[:2] }, "keys"},
+		"no key":            {func([]PassKey) []PassKey { return nil }, "records"},
+	} {
+		store.keys = keys.change
+		replay(name, `{"status":"refused","reason":"invalid-replay-input","input":"`+keys.input+`"}`)
+	}
+	submit(t, h, action, "queued")
+	if err := h.Run(); err != nil {
+		t.Fatalf("the loop stopped after a lost key: %v", err)
+	}
+	store.keys = nil
+	replay("the store after the last pass", strings.Replace(equal, `]}`, `,{"sequence":"4","result":"equal"}]}`, 1))
+	// The state, the events and the records have no key.
+	keys, _ := store.Keys()
+	passes, _ := store.Passes()
+	for _, k := range keys {
+		for _, data := range append([][]byte{storeState(t, store.Memory)}, passes[0].Event, passes[0].Record, passes[1].Record) {
+			if bytes.Contains(data, k.Key) || bytes.Contains(data, []byte(hex.EncodeToString(k.Key))) {
+				t.Fatalf("a record of the store has the key of the pass %d", k.Sequence)
+			}
+		}
+	}
+}
+
+// A store of the release v0.1.0 has records of the operation pass and no key. The host continues it, and
+// the replay checks each pass (Y-11).
+func TestEarlierStore(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	c := desk(t, store, &now)
+	h := start(t, c)
+	submit(t, h, form, "queued")
+	event, _, _ := store.Queued(1)
+	r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c})
+	if err := store.Commit(Transition{Sequence: 1, State: r.State, Effects: r.Effects, Record: r.Record}); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := h.Replay()
+	if want := `{"status":"ok","passes":[{"sequence":"1","result":"equal"}]}`; err != nil || string(replay.JSON()) != want {
+		t.Fatalf("the replay of the earlier store gave %s, %v", replay.JSON(), err)
+	}
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	replay, err = h.Replay()
+	if want := `{"status":"ok","after":"1","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"}]}`; err != nil || string(replay.JSON()) != want {
+		t.Fatalf("the replay after the first new pass gave %s, %v", replay.JSON(), err)
 	}
 }
 

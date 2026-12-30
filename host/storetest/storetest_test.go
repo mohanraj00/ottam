@@ -48,6 +48,7 @@ type rows struct {
 	events, records     [][]byte
 	effects, deliveries [][]byte
 	state               []byte
+	keys                []host.PassKey
 }
 
 func (p *planted) rows() *rows {
@@ -127,6 +128,9 @@ func (p *planted) Commit(t host.Transition) error {
 	before := *r
 	r.state = p.keep(t.State)
 	r.records = append(r.records, p.keep(t.Record))
+	if t.Key != nil || p.fault == "names a pass with no key" {
+		r.keys = append(r.keys, host.PassKey{Sequence: t.Sequence, Key: p.keep(t.Key)})
+	}
 	if p.fault != "loses the effects" {
 		for _, e := range t.Effects {
 			r.effects = append(r.effects, p.keep(e))
@@ -135,7 +139,11 @@ func (p *planted) Commit(t host.Transition) error {
 	if p.fail == "commit" {
 		p.fail = ""
 		if p.fault != "no transaction in Commit" {
+			kept := r.keys
 			*r = before
+			if p.fault == "no transaction for the key" {
+				r.keys = kept
+			}
 		}
 		return errFault
 	}
@@ -159,6 +167,14 @@ func (p *planted) WriteSent(state, delivery []byte) error {
 		return errFault
 	}
 	return nil
+}
+
+func (p *planted) Keys() ([]host.PassKey, error) {
+	out := []host.PassKey{}
+	for _, k := range p.rows().keys {
+		out = append(out, host.PassKey{Sequence: k.Sequence, Key: p.give(k.Key)})
+	}
+	return out, nil
 }
 
 func (p *planted) Passes() ([]host.Pass, error) {
@@ -246,6 +262,7 @@ func TestPlantedFaults(t *testing.T) {
 		"CopyOfOutput":        "gives its buffer",
 		"CommitOrder":         "orders the passes as text",
 		"CommitWrongSequence": "takes each sequence",
+		"CommitKeys":          "names a pass with no key",
 		"CommitFault":         "no transaction in Commit",
 		"CommitEffects":       "loses the effects",
 		"WriteSentState":      "does not write the state of sent",
@@ -261,6 +278,10 @@ func TestPlantedFaults(t *testing.T) {
 		if fault := faults[c.name]; fault == "" || !fails(t, c, options(fault)) {
 			t.Errorf("%s: the store with the fault %q passes the test", c.name, fault)
 		}
+	}
+	// A store that loses the key at a fault, or that writes only the key outside the transaction, fails too.
+	if c := checks[slices.IndexFunc(checks, func(c check) bool { return c.name == "CommitFault" })]; !fails(t, c, options("no transaction for the key")) {
+		t.Error("a store that writes the key outside the transaction passes the test CommitFault")
 	}
 	// A wrong transaction border fails exactly one test.
 	for _, fault := range []string{"no transaction in Commit", "no transaction in WriteSent"} {

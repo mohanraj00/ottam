@@ -14,6 +14,8 @@ A submission can only propose a fact. A fact goes into the state only through th
 
 A replay calls no part of the application. It uses the recorded output of each call.
 
+The host makes a key for each pass, and the pass record has a keyed tag of the event. The replay finds a change of an event with the key. The key stays in the store of the user, and no record has it. The replay does not find a store in which a person replaced the events, the records and the keys together.
+
 ## Not in the release
 
 The disclosure gate is for a later release. The release has no function, no model call and no network connection that carries data of a user. The record of the activation does not say who approved the declaration.
@@ -25,6 +27,7 @@ The disclosure gate is for a later release. The release has no function, no mode
 - Declare each field that a function sends, and each use of the data that needs the agreement of the user.
 - Tell the user, in a prominent place, what it shares and what it uses.
 - Own access control, tenant isolation, deletion and residency for each store. A pass record has data of the user: its member `calls` has the input of each call of the application.
+- Protect the keys of the passes in the store. A person with a record and its key can test each value of a small set against the tag of the event.
 - Keep credentials out of the declaration, the state, the receipts, the logs and the telemetry.
 
 ## Reporting
