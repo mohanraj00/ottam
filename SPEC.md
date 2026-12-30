@@ -31,6 +31,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `M` | Local calculations |
 | `B` | Copy of a user |
 | `W` | Writer of a store |
+| `V` | Sources of a value |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -94,9 +95,9 @@ In this specification, these terms have one meaning:
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
 | `invalid-calls` | In the JSON form of `pass`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. | | Y-2, Y-11 |
-| `invalid-key` | The key of `pass-2` does not have 32 bytes. | | P-12 |
-| `legacy-record` | A pass record in the range of `replay-2` has the marker `record/1`. | | Y-11 |
-| `empty-replay` | The range of `replay-2` has no pass. | | Y-11 |
+| `invalid-key` | The key of `pass-2` or `pass-3` does not have 32 bytes. | | P-12 |
+| `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
+| `empty-replay` | The range of `replay-2` or `replay-3` has no pass. | | Y-11 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -372,7 +373,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 
 ## 7. Events
 
-**E-1.** An event is one input to the loop of one user. Each event MUST have an envelope with these members: `id`, an ID, `source`, an ID that names the sender, `type`, the type of the event, `time`, a time (N-7), `sequence`, a count, and `data`, an object. The members `id`, `source`, `type` and `data` come from the sender. The host adds `time` and `sequence` when it puts the event in the queue (P-2).
+**E-1.** An event is one input to the loop of one user. Each event MUST have an envelope with these members: `id`, an ID, `source`, an ID that names the sender, `type`, the type of the event, `time`, a time (N-7), `sequence`, a count, and `data`, an object. The members `id`, `source`, `type` and `data` come from the sender. The sender MUST NOT put a value of a user in `id` (V-11). The host adds `time` and `sequence` when it puts the event in the queue (P-2).
 
 **E-2.** Each event has one kind. The kind of an event with a declared type is the kind of that type (D-8). The type `effect-result` is the one type that the declaration does not name, and its kind is `result`. A declaration MUST NOT have an event type `effect-result`, and the shape check of C-2 (check 5) refuses it. These inputs are events:
 
@@ -460,7 +461,7 @@ The operation MUST NOT read a clock, a random source, the environment, a file or
 
 A refusal of `pass` is a fault of the host, of the store or of the input `calls` (P-8), not a result of the event. The host MUST stop the loop of that user and report the refusal.
 
-**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. It MUST have the members of this table, except where the table says that a member is not always present. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs, except where the table gives a different order.
+**P-6.** The state of a user is a JSON object with the marker `ottam`, the string `state/1`. V-2 gives the marker and the one more member of a state after a `pass-3`. It MUST have the members of this table, except where the table says that a member is not always present. Each array MAY be empty. The entries of each array MUST be in the byte order of their IDs, except where the table gives a different order.
 
 | Member | Value | Clauses |
 |---|---|---|
@@ -489,7 +490,7 @@ Later sections add members to this table.
 
 **P-12.** The operation `pass-2` takes the inputs of `pass` (P-4) and the input `key`, the key of the pass. It MUST do the checks of P-5 first. Then it MUST check that `key` has exactly 32 bytes. If it does not, the operation MUST refuse with `invalid-key` and the input `key`. After these checks, `pass-2` MUST do the pass by the rules of `pass`, with the differences that a clause gives for `pass-2`. The key is an input of the tag of L-5 only. The input of an application call, the state, an effect record and the pass record MUST NOT have it.
 
-**P-13.** The host MUST do each new pass with `pass-2`. For each new pass, it MUST make the key from 32 bytes of a cryptographic random source. The core MUST NOT make a key. The transaction of P-9 MUST also write the key with the sequence of the pass. The store of the user MUST keep the keys apart from the events and the pass records: a read of the events or of the pass records MUST NOT give a key. If a key is lost, the host MUST NOT make a new key for a committed pass. A lost key stops no later pass.
+**P-13.** The host MUST do each new pass with `pass-3` (V-1), also the first new pass of a store with passes of `pass` or `pass-2`. For each new pass, it MUST make the key from 32 bytes of a cryptographic random source. The core MUST NOT make a key. The transaction of P-9 MUST also write the key with the sequence of the pass. The store of the user MUST keep the keys apart from the events and the pass records: a read of the events or of the pass records MUST NOT give a key. If a key is lost, the host MUST NOT make a new key for a committed pass. A lost key stops no later pass.
 
 **P-14.** The store MUST keep the exact bytes of each event that the host puts in the queue, with its `time` and its `sequence`. The host MUST give these bytes to the pass and to the replay.
 
@@ -593,7 +594,7 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 
 ## 10. Timers and notifications
 
-**T-1.** A timer is data in the state. A timer MUST be an object with exactly four members: `id`, an ID of 32 bytes maximum, `type`, the type of an event of the kind `timer`, `due`, a time (N-7), and `set`, the sequence of the event of the pass that set it. Two timers of one user MUST NOT have the same ID.
+**T-1.** A timer is data in the state. A timer MUST be an object with exactly four members: `id`, an ID of 32 bytes maximum, `type`, the type of an event of the kind `timer`, `due`, a time (N-7), and `set`, the sequence of the event of the pass that set it. Two timers of one user MUST NOT have the same ID. A script MUST NOT put a value of a user in the ID (V-11).
 
 **T-2.** A task sets a timer or cancels a timer with the output of its script call (T-6). A timer with the ID of a timer that is set replaces it.
 
@@ -745,7 +746,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 **R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The replay also uses `replay` (Y-5). The vazhi specification defines each one. A `rank` request of ottam has no member `focus` (U-9).
 
-**R-2.** A pass that admits a new revision of one fact or more (A-12) MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
+**R-2.** A pass that admits a new revision of one fact or more (A-12), or that removes a fact (A-21), MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
 
 **R-3.** `policy` MUST be `listed` when the list limit is 2 or 3, and `best` when the list limit is 1. Thus vazhi accepts a suggestion of each step that ottam keeps (U-4).
 
@@ -956,7 +957,7 @@ The operation MUST do these checks in this order. The first check that fails giv
 | 7 | The range has one pass or more. | `events` | `empty-replay` |
 | 8 | `keys` has one key for each pass of the range, and each key has 32 bytes. | `keys` | `invalid-replay-input` |
 
-The host gives as `after` the sequence before the first key of the store. If the store has no key, the host uses `replay`. Thus a store with passes of `pass` and later passes of `pass-2` has a replay of each pass.
+The host gives as `after` the sequence before the first key of the store. If the store has no key, the host uses `replay`. If the store has a `record/3`, the host uses `replay-3` (V-10). Thus a store with passes of `pass` and later passes of `pass-2` has a replay of each pass.
 
 **Y-12.** `replay-2` MUST start from the state of Y-3 and MUST replay each pass from the sequence `1`. For a pass with a sequence that is not larger than `after`, it MUST use the rules of `replay`, with the operation `pass`. For a pass of the range, it MUST use the same rules with the operation `pass-2` and the key of the pass, and it MUST do one more comparison. This comparison comes after the search of the files (Y-3) and before `pass-2`: the tag of the supplied event with the key (L-5) is equal to `event_tag` of the record. If the two tags are not equal, the result of the pass MUST be `different` with the part `event`, the replay MUST NOT run the pass, and it has no state after that pass (Y-8). The time of the comparison of the tags MUST NOT depend on the position of the first byte that is different.
 
@@ -1078,7 +1079,7 @@ An application can move a user from one store to a different store, for example 
 | 3 | The source has an ID and an event for each sequence of its queue, a pass record for each commit, and the state of the last commit. The `sequence` of that state is the sequence of the last commit. The queue has an event for each commit, and the number of the effects that are `sent` is not more than the number of the effects. | `source-invalid` |
 | 4 | The target has no part of B-2. Then the target writes the mark and the content. | `target-not-empty` |
 | 5 | The host reads the content from the target. Each part of B-2 is the same as in the source. | `copy-different` |
-| 6 | The host replays each pass with the events, the records and the keys that it read from the target (Y-11). The replay does not refuse. | `replay-refused` |
+| 6 | The host replays each pass with the events, the records and the keys that it read from the target (Y-11, V-10). The replay does not refuse. | `replay-refused` |
 | 7 | Each pass has the result `equal`. | `replay-not-equal` |
 | 8 | No part of the source changed after step 2 (B-3). Then the target removes the mark. | `source-changed` |
 
@@ -1108,86 +1109,114 @@ Example: a server of the library desk starts a new process before the old proces
 
 ## 18. Sources of a value
 
-**V-1.** The operation `pass-3` takes the inputs of `pass-2` (P-12) and does the pass by the rules of `pass-2`, with the differences of this section. It also keeps the sources of each item. The sources of an item are the set of the fields whose value reached the item, direct or indirect. The set has field paths and no value. A withdrawal of a field, in a later form, uses these sets to find what it erases. The operations `pass` and `pass-2` keep no sources.
+**V-1.** The operation `pass-3` takes the inputs of `pass-2` (P-12). It does the pass by the rules of `pass-2`, and it also keeps the sources of each item. The sources of an item are a set of field paths: each field whose value reached the item, direct or indirect. A set can also have a field that was only named, for example the field of a refused offer or of a removal. A set has no value. A later form uses the sets to find what the withdrawal of a field erases.
 
-**V-2.** The state of `pass-3` MUST have the marker `state/2`, the members of P-6 by the same conditions, and one more member, `sources`. The state before the first pass has the sequence `0`, no entry in each array, and the `sources` of a state with no entry. `sources` MUST be an object with these members and no other:
+Each clause of this specification that gives a rule for `pass-2`, for `record/2` or for `replay-2` gives the same rule for `pass-3`, for `record/3` and for `replay-3`, apart from the differences of this section. The operations `pass` and `pass-2` keep no sources, and their results do not change.
+
+**V-2.** The state after a `pass-3` MUST have the marker `state/2`, the members of P-6 by the same conditions, and one more member, `sources`. `sources` MUST be an object with these members and no other:
 
 | Member | Value | Present |
 |---|---|---|
-| `fields` | The table: each field path that is in one set or more, in the byte order of the paths, with no path two times | Always |
+| `fields` | The table: an array of field paths (V-8) | Always |
 | `facts`, `proposals`, `tasks`, `timers`, `notifications`, `effects` | An array with one set for each entry of the member of the state with that name, in the same order | Always |
 | `removed` | An array with one set for each entry of `removed` | Only when the state has `removed` |
-| `calculations` | An array with one object for each entry of `calculations`, with exactly two members: `result`, a set, and `marks`, an array with one set for each mark of the entry | Only when the state has `calculations` |
+| `calculations` | An array with one object for each entry of `calculations`, in the same order, with exactly two members: `result`, a set, and `marks`, an array with one set for each mark of the entry, in the same order | Only when the state has `calculations` |
 | `router` | A set | Only when the state has `router` |
+
+The other members of a state have no value of a field, so they have no set.
 
 **V-3.** A set MUST be a string in one of these two forms:
 
-- A bitmap: lowercase hex digits, one digit for each 4 paths of `fields`, and one more digit for the paths that remain. The first path is the largest bit of the first digit. A bit that has no path MUST be `0`. When `fields` is empty, the bitmap is the empty string.
-- The string `all`: the sources are not known. A set of this form has each field, also a field that is not in `fields`.
+- A bitmap over the table `fields`: one lowercase hex digit for each 4 paths, and one more digit when 1, 2 or 3 paths remain. For the path number `i`, from 0, the digit number is `i / 4` without its remainder, from 0. The bit has the value 8, 4, 2 or 1 for the remainder 0, 1, 2 or 3. Each bit that has no path MUST be 0. With an empty table, the bitmap is the empty string.
+- The string `all`: the sources are not known. Such a set has each field, also a field that is not in the table.
 
-The union of two sets is `all` when one of them is `all`. Example: `fields` has five paths. The set of the first path and the fifth path is `88`. The set of the second path is `40`.
+A set that has each path of the table and is not `all` MUST be a bitmap. The union of two sets is `all` when one of them is `all`. The union of no set is the empty set.
 
-**V-4.** `pass-3` accepts a state with the marker `state/1` only as the state of an earlier `pass` or `pass-2`. Then each entry has the set `all`, because that state has no sources. The new state MUST have the marker `state/2`. A state with the marker `state/2` and a member `sources` that does not have the shape of V-2 is refused with `invalid-state` (P-5, check 2). The operations `pass` and `pass-2` refuse the marker `state/2` with the same code.
+Example: the table has five paths. The set of the first path and the fifth path is `88`, and the set of the second path is `40`.
 
-**V-5.** The set of an event is:
+**V-4.** For the check 2 of P-5, `pass-3` accepts a state of these two forms:
+
+- `state/1`, with the checks of `pass-2`. Before each other change and before it finds a source, the core MUST give the set `all` to each position of V-2. The other members of the state do not change. The state before the first pass (P-6) has no entry, so it gets no set.
+- `state/2`, with the checks of `pass-2` for the members of P-6, and with the shape of V-2, V-3 and V-8. A path of the table can be absent in the declaration, because an earlier declaration possibly had it.
+
+In each other case, the core MUST refuse the state with `invalid-state`. The operations `pass` and `pass-2` refuse a `state/2` with the same code.
+
+**V-5.** The core MUST find the set of the event from the state before the pass changes anything (after V-4), and it MUST keep that set for the complete pass:
 
 | Kind of the event | Set |
 |---|---|
-| `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A field that is only in `checks` is not in the set, because no value of it is in the event and no decision gets it (A-18). |
-| `action` | Empty. The step is a new input of the person. |
-| `suggestion` | The set of the member `router` of the state before the pass. If that state has no such member, the set is empty. |
-| `timer` | The set of the timer. If check of T-3 fails, the set is `all`. |
-| `result` | The set of the effect record. If the state has no such effect record (F-7, check 1), the set is `all`. |
+| `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
+| `action` | The empty set. The step is a new input of the person. |
+| `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
+| `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
+| `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
 
-**V-6.** The set of a call of the application is the union of the sets of its inputs:
+**V-6.** The set of a call of the application MUST be the union of these sets, as they are at the time of the call:
 
-| Call | Set |
+| Call | Union |
 |---|---|
-| `decide` | The field of the offer, the set of the open proposal that the confirmation names, and the set of each fact in `facts` of its input |
-| `decide-group` | The field of each change of the group, and the set of each fact in `before` and in `facts` of its input. A fact that the group makes has the fields of all changes. |
+| `decide` | The field of the offer; for a confirmation, the set of the open proposal before A-9 closes it; the set of each fact in `facts` of the input |
+| `decide-group` | The field of each change; the set of each fact in `before`; the set of each fact in `facts` that the group does not change. A fact with an equal offer is a fact that the group does not change. A field of `checks` adds the set of its fact in this way, if it has one. |
 | `authorize` | The set of the event |
-| A script call | The set of the event, the set of the task instance, and the set of each fact in `facts` of its input |
+| A script call | The set of the event; the set of the task instance before the call; the set of each fact in `facts` of the input |
 
-A refused output does not change the set of its call.
+A refused output does not change the set of its call. No call adds a set to a different call.
 
-**V-7.** A pass MUST give each item that it makes or changes this set:
+The vazhi `act` operation (U-2) also has a set: the union of the sets of the outcomes in `met` of its request (V-7). It is empty when the pass does not make that call.
+
+**V-7.** A pass MUST give this set to each item that it makes or replaces:
 
 | Item | Set |
 |---|---|
-| A new revision of a fact, and an entry of `removed` | The set of the call that decided it |
-| A fact with an equal offer (A-12) | No change |
+| A new revision of a fact, a new entry of `removed` | The set of the call that admitted it |
 | An open proposal | The field of the proposal |
-| An outcome of a need that is `met` | The union of the sets of the facts of its rule (S-1) |
-| A `rank` effect | The union of the sets of the outcomes in `met` of its request, and of the sets of the new revisions and of the new entries of `removed` of the pass |
-| The member `router` | The set of its `rank` effect. An accepted suggestion does not change it. |
-| A task instance that an accepted action starts | The set of the event, and the sets of the outcomes in `met` that vazhi got (S-3) |
+| An outcome of a need that is `met` | The union of the sets of the facts of its rule (D-6) |
+| A `rank` effect of R-2 | The union of the sets of the outcomes in `met` of its request, and of the sets of each new revision and each new entry of `removed` of the pass |
+| A `rank` effect of F-11 | The union of the sets of the outcomes in `met` of its request, and of the set of the effect that it replaces |
+| `router` | The set of its `rank` effect, when R-6 writes it |
+| A task instance that an accepted action starts | The union of the set of `authorize` and the set of `act` |
 | A task instance that a listener starts | The set of the event |
-| A task instance after a script call | The union of its earlier set and the set of the call, also when the core refuses the output |
+| A task instance after a script call | The union of its set before the call and the set of that call, also after a refused output |
 | A timer, a notification and its `deliver` effect | The set of the script call that asked for it |
 | A `calculate` effect | The union of the sets of the facts in its request |
-| `result` of a calculation entry | The set of the last `calculate` effect of the entry. If the entry has no such effect, the set is empty. |
-| A mark | The set of the call that refused the offer. If a check of the gate refused it before a call, the set is the field of the offer, or the fields of all changes of the group. |
+| `result` of a calculation entry that M-4 makes | The set of its `calculate` effect. For an entry with `calculation-input-missing`, the empty set. |
+| A mark | The set of the call that refused the offer. If the gate refused it before a call, the field of the offer, or for a group the field of each change. |
 
-When an effect becomes `sent`, `done` or `failed`, its set does not change.
+An item that does not change keeps its set. A fact with an equal offer, an effect with a new `state`, a `router` with a completed receipt and a calculation entry with a new `status` are examples. When an item leaves the state, its set leaves with it. This does not change a set of the event, of a call or of a new effect.
 
-**V-8.** At the end of the pass, the core MUST make the table `fields` again from the sets that stay, and it MUST write each set over the new table. Thus two states with the same entries and the same sets have the same bytes.
+**V-8.** After each other change of the pass, also after F-8, the core MUST make the table again. `fields` MUST have each path that is in one bitmap or more of the new state, in byte order, and no other path. A set `all` adds no path. The core MUST write each bitmap over this table.
 
-**V-9.** The record of `pass-3` MUST have the marker `record/3`, the members of `record/2` by the same conditions, and the member `from` after `codes`. `from` is the string `all`, or an array of field paths in byte order: the union of the set of the event and of the set of each call, each effect that the pass made, each outcome in `needs`, each task instance in `tasks`, each entry of `calculations` and the member `router` after the pass. The members `reads` and `facts` have only names and revisions of fields, so they add nothing. A withdrawal of a field that is in `from` erases all records with the sequence of that pass.
+**V-9.** The record of a `pass-3` MUST have the marker `record/3`, the members of a `record/2` by the same conditions, and the member `from`. `from` MUST be the string `all` or an array of field paths in byte order with no path two times. It is the union of these sets:
 
-**V-10.** The operation `replay-3` takes the inputs of `replay-2` (Y-11) and one more input, `sourced`, a count: the sequence of the last pass before the first `record/3`. It MUST do each pass with a larger sequence with `pass-3` and the rules of `replay-2`, and each other pass by the rules of `replay-2`. The comparison of `from` is a part of row 8 of Y-4.
+- the set of the event;
+- the set of each call, and the set of `act`;
+- the set of each effect that the pass made, also of one that F-8 removed;
+- the set of each outcome in `needs`;
+- the set of each task instance in `tasks`;
+- the set `result` and the set of each mark of each entry in `calculations`.
 
-**V-11.** The sources show what a decision or a call received. They do not show what it used. They do not show these relations, and an application MUST tell the person about them before a withdrawal:
+The other members add nothing: `reads`, `facts` and `check_failures` have only names and revisions of fields, and `router` and `router_after` have only the ID of an effect. For the part `record` of Y-4 and for Y-7, the order of the members after `codes` is `calculations`, `check_failures`, `from`. `event_tag` is not in this comparison (Y-12).
 
-- The application, a model outside ottam or the person copied a value into a different field.
-- A person selected a step from a list, and the withdrawn value changed that list.
-- An ID has a value in it. The application MUST NOT put a value of a user in an ID, because the store keeps the ID of an erased event (P-18).
+**V-10.** The operation `replay-3` takes the inputs of `replay-2` (Y-11) and one more input, `sourced`, a count: the sequence of the last pass before the first `record/3`. The checks are the checks of Y-11, with these differences:
 
-Example: `desk.branch` and `desk.shelf` have one fact type, and `fee.fine` has a different one. The first submission offers the branch `North` and the fine `4`. The `decide` call for the branch gets no fact, and the call for the fine gets no fact, because no fact of its fact type exists. The second submission offers the shelf `7`, and its `decide` call gets the branch. Then the sets of the facts are:
+- Check 2 also gives `invalid-replay-input` for the input `sourced` when `sourced` is not a count, is smaller than `after`, or is not smaller than the number of the events.
+- In check 5, each record with a sequence larger than `sourced` has the marker `record/3`, and each other record of the range has the marker `record/2`.
 
-| Fact | Set | Bitmap over `desk.branch`, `desk.shelf`, `fee.fine` |
+The replay MUST do each pass with a sequence larger than `sourced` with `pass-3`, by the rules of Y-12 for the range. It does each earlier pass as `replay-2` does. The first `pass-3` gets the state of the pass before it, and V-4 converts that state. The result has the members of Y-13 and the member `sourced` after `after`. The host uses `replay-3` when the store has a `record/3`. If a key of such a pass is not in the store, the host MUST NOT use a smaller range.
+
+**V-11.** The sources show what a call received, and not what it used. They do not show each way of a value. An application that offers a withdrawal MUST tell the person these limits before the withdrawal:
+
+- If the person or the application wrote the value also in a different field, that field stays.
+- If the person selected a step from a list, the selection is a new input of the person. It stays, also when the withdrawn value changed that list.
+
+The application MUST NOT put a value of a user in the ID of an event (E-1) or in the ID of a timer (T-1). The store keeps the ID of an erased event (P-18), and the ID of a timer is a part of the ID of its event (E-5). Ottam cannot find such a value.
+
+Example: `desk.branch` and `desk.shelf` have one fact type, and `fee.fine` has a different one. No need is met. The first submission offers the branch `North` and the fine `4`. No fact exists, so each `decide` call gets no fact. The second submission offers the shelf `7`, and its `decide` call gets the branch. The table is `["desk.branch", "desk.shelf", "fee.fine"]`:
+
+| Item | Set | Bitmap |
 |---|---|---|
-| `desk.branch` | `desk.branch` | `8` |
-| `desk.shelf` | `desk.branch`, `desk.shelf` | `c` |
-| `fee.fine` | `fee.fine` | `2` |
+| The fact `desk.branch` | `desk.branch` | `8` |
+| The fact `desk.shelf` | `desk.branch`, `desk.shelf` | `c` |
+| The fact `fee.fine` | `fee.fine` | `2` |
 
-A withdrawal of the branch erases the branch and the shelf. The fine stays. The event of the first submission has the branch and the fine, so its records go, and the fact of the fine stays in the state.
+`from` of the first pass is `["desk.branch", "fee.fine"]`, and `from` of the second pass is `["desk.branch", "desk.shelf"]`. A withdrawal of the branch erases the branch and the shelf. The fact `fee.fine` stays.
