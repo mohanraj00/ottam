@@ -1,0 +1,20 @@
+{
+  "id": "pass-3-input-missing",
+  "clauses": ["V-3", "V-7"],
+  "title": "The person gives only the weight. No need is met, so the rank effect has the source of the new fact. The entry with calculation-input-missing has the empty set, and its bitmap over one path is 0.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/shop.declaration.json", "sha256": "a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"},
+  "graph": {"file": "fixtures/shop.graph.json", "sha256": "4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939"},
+  "table": {"file": "fixtures/shop.table.json", "sha256": "d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"text": "{\"id\":\"form-1\",\"source\":\"shop-app\",\"type\":\"order-form\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"1\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"parcel.weight\",\"value\":\"2\",\"source\":\"user\"}],\"confirms\":[]}}"},
+  "calls": {"json": [{"output": {"decision": "admit"}}]},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "pass-3-first-values",
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939", "table": "sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9", "state": "pending", "event": "form-1"}], "facts": [{"field": "parcel.weight", "value": "2", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "calculations": [{"id": "delivery-price", "declaration": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9", "status": "failed", "inputs": [{"field": "parcel.weight", "revision": "1"}], "marks": [], "code": "calculation-input-missing", "field": "parcel.zone"}], "sources": {"fields": ["parcel.weight"], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": ["8"], "calculations": [{"result": "0", "marks": []}]}},
+    "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939", "table": "sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9", "state": "pending", "event": "form-1"}],
+    "record": {"ottam": "record/3", "event": {"id": "form-1", "type": "order-form", "sequence": "1"}, "event_tag": "hmac-sha256:2889411608871b88bcf859d0e703b5ed397bda2fcbdd6dc28cd1bc11a9b20dbb", "declaration": {"version": "1", "digest": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"}, "reads": [], "calls": [{"call": "decide", "input": {"field": "parcel.weight", "value": "2", "source": "user", "event": "form-1", "facts": []}, "output": {"decision": "admit"}}], "effects": [{"id": "e1-1", "kind": "rank"}], "tasks": [], "facts": [{"field": "parcel.weight", "revision": "1"}], "needs": [], "codes": ["calculation-input-missing"], "admission": [{"event": "form-1", "proposal": "p1", "field": "parcel.weight", "result": "admitted", "revision": "1"}], "calculations": [{"id": "delivery-price", "declaration": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9", "status": "failed", "inputs": [{"field": "parcel.weight", "revision": "1"}], "marks": [], "code": "calculation-input-missing", "field": "parcel.zone"}], "from": ["parcel.weight"]}
+  }
+}
