@@ -12,14 +12,14 @@ import sys
 HERE = Path(__file__).resolve().parent
 # The inputs of each operation. README.md gives the clauses.
 INPUTS = {'check': ['declaration', 'graph', 'table'],
-          'start': ['activation', 'declaration', 'graph', 'table', 'scripts'],
+          'start': ['activation', 'declaration', 'graph', 'table', 'scripts', 'calculations'],
           'intake': ['declaration', 'graph', 'table', 'event'],
           'pass': ['declaration', 'graph', 'table', 'state', 'event', 'calls'],
           'pass-2': ['declaration', 'graph', 'table', 'state', 'event', 'calls', 'key'],
           'replay': ['files', 'events', 'records'],
           'replay-2': ['files', 'events', 'records', 'after', 'keys']}
-# H-2: a start with no activation record has no input activation.
-OPTIONAL = {'start': {'activation'}}
+# H-2: a start with no activation record has no input activation. H-6: a start can have no input calculations.
+OPTIONAL = {'start': {'activation', 'calculations'}}
 # Y-2 and Y-11: these inputs of a replay are arrays of inputs.
 LISTS = {'files', 'events', 'records', 'keys'}
 FORMS = ['file', 'text', 'base64', 'json', 'parts']

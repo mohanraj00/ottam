@@ -1,0 +1,18 @@
+{
+  "id": "start-calculation-shape",
+  "clauses": ["H-6"],
+  "title": "An entry of the input calculations has no member digest.",
+  "operation": "start",
+  "activation": {"json": {"ottam": "activation/1", "version": "1", "declaration": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"}},
+  "declaration": {"file": "fixtures/shop.declaration.json", "sha256": "a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"},
+  "graph": {"file": "fixtures/shop.graph.json", "sha256": "4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939"},
+  "table": {"file": "fixtures/shop.table.json", "sha256": "d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e"},
+  "scripts": {"json": ["send"]},
+  "calculations": {"json": [{"id": "delivery-price"}]},
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-calculations",
+    "input": "calculations"
+  },
+  "pair": "start-calculation-ok"
+}

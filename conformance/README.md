@@ -28,6 +28,9 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-listeners.declaration.json` | The same declaration with the task `reserve` as a listener of `desk-action` and of `desk-suggestion`. |
 | `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
 | `desk.activation.json` | The activation record of `desk.declaration.json`. |
+| `shop.graph.json`, `shop.table.json` | The vazhi files of the toy shop: the outcomes `parcel-known` and `parcel-sent`, and the step `send-parcel`. |
+| `shop.declaration.json` | A declaration of the second form for the toy shop, with the calculation `delivery-price`. The digest of the calculation is the SHA-256 value of the text `toy shop delivery price, program 1` with a line end. |
+| `shop-2.declaration.json` | The version 2 of that declaration, with a different digest of `delivery-price` and with one more calculation, `delivery-days`. |
 
 These digests occur in the vectors:
 
@@ -40,6 +43,10 @@ These digests occur in the vectors:
 | `desk-default.declaration.json` | `sha256:6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8` |
 | `desk-listeners.declaration.json` | `sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863` |
 | `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
+| `shop.graph.json` | `sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939` |
+| `shop.table.json` | `sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e` |
+| `shop.declaration.json` | `sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9` |
+| `shop-2.declaration.json` | `sha256:716b0323fb10c6de63291969832c10fc3590ca07cefd370b6c3e81114b160598` |
 
 ## Vector
 
@@ -60,14 +67,14 @@ The inputs of each operation have these names. The specification uses the same n
 | Operation | Inputs | Clauses |
 |---|---|---|
 | `check` | `declaration`, `graph`, `table` | C-1 |
-| `start` | `activation`, `declaration`, `graph`, `table`, `scripts` | H-2, H-3, H-5 |
+| `start` | `activation`, `declaration`, `graph`, `table`, `scripts`, `calculations` | H-2, H-3, H-5, H-6 |
 | `intake` | `declaration`, `graph`, `table`, `event` | E-3 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `replay` | `files`, `events`, `records`, each an array of inputs | Y-2 |
 | `replay-2` | The inputs of `replay`, `after`, and `keys`, an array of inputs | Y-11 |
 
-A `start` vector with no member `activation` is a start with no activation record (H-2). The inputs `scripts` and `calls` are JSON texts: the array of H-5 and the array of P-8.
+A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6). The inputs `scripts`, `calculations` and `calls` are JSON texts: the array of H-5, the array of H-6 and the array of P-8.
 
 The codes of X-7 of a `pass` vector or of a `pass-2` vector are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
 

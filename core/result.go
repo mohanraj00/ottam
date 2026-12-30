@@ -7,7 +7,7 @@ package core
 
 // Subject is the ID that a refusal names (X-3).
 type Subject struct {
-	Kind string // "fact-type", "field", "outcome", "step", "task" or "event-type".
+	Kind string // "fact-type", "field", "outcome", "step", "task", "event-type" or "calculation".
 	ID   string
 }
 

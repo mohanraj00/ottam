@@ -1,0 +1,240 @@
+package core
+
+import "slices"
+
+// The local calculations (SPEC.md, section 15).
+
+// mark is a refused value that the user offered for an input (M-7). In the work of a pass, an empty code is
+// an admitted value.
+type mark struct{ field, event, code string }
+
+// input is a fact that a calculation read, by its field and its revision (M-3).
+type input struct {
+	field    string
+	revision int
+}
+
+// calcState is the state of one calculation (M-3).
+type calcState struct {
+	id, declaration, status string
+	inputs                  []input
+	marks                   []mark
+	effect                  string // Only with the status waiting or current.
+	value                   string // Only with the status current.
+	code                    string // Only with the status failed.
+	field                   string // Only with the code calculation-input-missing.
+}
+
+// fail gives the entry the status failed (M-6).
+func (c *calcState) fail(code string) { c.status, c.code, c.effect, c.value = "failed", code, "", "" }
+
+// waiting gives the entry that waits for the effect with this ID, or nil.
+func (p *pass) waiting(effect string) *calcState {
+	at := slices.IndexFunc(p.s.calcs, func(c calcState) bool { return c.status == "waiting" && c.effect == effect })
+	if at < 0 {
+		return nil
+	}
+	return &p.s.calcs[at]
+}
+
+// calculate selects each calculation whose inputs or declaration changed or whose call did not occur, and applies the marks of the pass
+// (M-4, M-7). With a declaration of the first form, the state has no calculation.
+func (p *pass) calculate() {
+	p.s.hasCalcs = p.d.second
+	earlier := p.s.calcs
+	p.s.calcs = nil
+	for _, c := range p.d.calcs {
+		var held calcState
+		if at := slices.IndexFunc(earlier, func(e calcState) bool { return e.id == c.id }); at >= 0 {
+			held = earlier[at]
+		}
+		inputs, values, missing := p.inputs(c)
+		if held.id == "" || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || (held.status == "waiting" && held.effect == "") {
+			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, marks: held.marks}
+			if missing != "" {
+				held.fail("calculation-input-missing")
+				held.field = missing
+				p.codes = append(p.codes, held.code)
+			} else {
+				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values)})
+				held.status, held.effect = "waiting", p.made[len(p.made)-1].id
+			}
+		}
+		held.marks = marksAfter(c, held.marks, p.offers)
+		p.s.calcs = append(p.s.calcs, held)
+	}
+}
+
+// CalculationInput is one input of a calculation: a field, the revision of its fact and the value (M-4).
+type CalculationInput struct{ Field, Revision, Value string }
+
+// CalculationRequest gives the bytes of the request of a calculate effect (M-4). The inputs have the byte
+// order of their fields. A check of a current result needs the same bytes as the first call (M-9).
+func CalculationRequest(id, digest string, inputs []CalculationInput) []byte {
+	values := arr()
+	for _, in := range inputs {
+		values.items = append(values.items, obj("field", in.Field, "revision", in.Revision, "value", in.Value))
+	}
+	return calculationRequest(id, digest, values).json()
+}
+
+func calculationRequest(id, digest string, inputs value) value {
+	return obj("calculation", id, "digest", digest, "inputs", inputs)
+}
+
+// inputs gives the facts of the fields of a calculation, their values for the request, and the first field
+// with no fact.
+func (p *pass) inputs(c calculation) (inputs []input, values value, missing string) {
+	values = arr()
+	for _, path := range c.fields {
+		at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == path })
+		if at < 0 {
+			if missing == "" {
+				missing = path
+			}
+			continue
+		}
+		f := p.s.facts[at]
+		inputs = append(inputs, input{field: path, revision: f.revision})
+		values.items = append(values.items, obj("field", path, "revision", countText(f.revision), "value", f.value))
+	}
+	return inputs, values, missing
+}
+
+// marksAfter gives the marks of a calculation after the offers of a pass, in the byte order of the fields.
+func marksAfter(c calculation, marks, offers []mark) []mark {
+	last := map[string]mark{}
+	for _, m := range slices.Concat(marks, offers) {
+		last[m.field] = m
+	}
+	var out []mark
+	for _, path := range c.fields {
+		if m := last[path]; m.code != "" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// calcList gives the member calculations of a state, or of a record without the values (M-3, M-8).
+func calcList(calcs []calcState, values bool) value {
+	out := arr()
+	for _, c := range calcs {
+		inputs, marks := arr(), arr()
+		for _, in := range c.inputs {
+			inputs.items = append(inputs.items, obj("field", in.field, "revision", countText(in.revision)))
+		}
+		for _, m := range c.marks {
+			marks.items = append(marks.items, obj("field", m.field, "event", m.event, "code", m.code))
+		}
+		v := obj("id", c.id, "declaration", c.declaration, "status", c.status, "inputs", inputs, "marks", marks)
+		if c.status != "failed" {
+			v = v.with("effect", str(c.effect))
+		}
+		if c.status == "current" && values {
+			v = v.with("value", str(c.value))
+		}
+		if c.status == "failed" {
+			v = v.with("code", str(c.code))
+		}
+		if c.field != "" {
+			v = v.with("field", str(c.field))
+		}
+		out.items = append(out.items, v)
+	}
+	return out
+}
+
+// calcMembers gives the members of an entry of M-3 for its status and its code. ok is false when the status
+// or the code is not one of M-3.
+func calcMembers(v value, values bool) (names []string, ok bool) {
+	names = []string{"id", "declaration", "status", "inputs", "marks"}
+	switch v.text("status") {
+	case "waiting":
+		return append(names, "effect"), true
+	case "current":
+		if values {
+			names = append(names, "value")
+		}
+		return append(names, "effect"), true
+	case "failed":
+		switch v.text("code") {
+		case "calculation-input-missing":
+			return append(names, "code", "field"), true
+		case "calculation-failed", "invalid-result":
+			return append(names, "code"), true
+		}
+	}
+	return nil, false
+}
+
+// calcShape tells if v is an entry of M-3, or of M-8 when values is false.
+func calcShape(v value, values bool) bool {
+	names, ok := calcMembers(v, values)
+	if !ok || !isObject(v, names...) || !isIDMember(v, "id") || !isString(v, "declaration") || !isDigest(v.text("declaration")) ||
+		!revisionList(v, "inputs") || !eachObject(v, "marks", "field", "event", "code") {
+		return false
+	}
+	for _, name := range names {
+		if name != "inputs" && name != "marks" && !isString(v, name) {
+			return false
+		}
+	}
+	if v.text("status") != "failed" {
+		if _, valid := numbered(v.text("effect"), 'e'); !valid || !isID(v.text("effect")) {
+			return false
+		}
+	}
+	if _, has := v.get("field"); has && !isFieldPath(v.text("field")) {
+		return false
+	}
+	var fields, marked []string
+	for _, in := range v.list("inputs") {
+		if in.text("revision") == "0" {
+			return false
+		}
+		fields = append(fields, in.text("field"))
+	}
+	for _, m := range v.list("marks") {
+		if !isFieldPath(m.text("field")) || !isID(m.text("event")) || !isID(m.text("code")) {
+			return false
+		}
+		marked = append(marked, m.text("field"))
+	}
+	return inOrder(fields) && inOrder(marked)
+}
+
+// calcListShape tells if v is an array of these entries in the byte order of their IDs.
+func calcListShape(v value, values bool) bool {
+	if v.kind != kindArray {
+		return false
+	}
+	var ids []string
+	for _, item := range v.items {
+		if !calcShape(item, values) {
+			return false
+		}
+		ids = append(ids, item.text("id"))
+	}
+	return inOrder(ids)
+}
+
+// readCalcs reads the member calculations of a state (P-6, M-3).
+func (s *state) readCalcs(v value) bool {
+	if !calcListShape(v, true) {
+		return false
+	}
+	for _, item := range v.items {
+		c := calcState{id: item.text("id"), declaration: item.text("declaration"), status: item.text("status"), effect: item.text("effect"),
+			value: item.text("value"), code: item.text("code"), field: item.text("field")}
+		for _, in := range item.list("inputs") {
+			revision, _ := count(in.text("revision"))
+			c.inputs = append(c.inputs, input{field: in.text("field"), revision: revision})
+		}
+		for _, m := range item.list("marks") {
+			c.marks = append(c.marks, mark{field: m.text("field"), event: m.text("event"), code: m.text("code")})
+		}
+		s.calcs = append(s.calcs, c)
+	}
+	return true
+}

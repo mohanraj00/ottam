@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mohanraj00/ottam/core"
 	vazhi "github.com/mohanraj00/vazhi/core"
@@ -35,8 +36,40 @@ type Config struct {
 	Authorize Call            // The decision on the actor and the tenant of an action (U-3).
 	Scripts   map[string]Call // The script of each task, with the ID of the task as its name (K-4).
 
+	// Calculations has the implementation of each local calculation of the declaration, with the ID of the
+	// calculation as its name (H-6, M-5).
+	Calculations map[string]Calculation
+
+	// Earlier has the files of each earlier declaration of the store, with its graph and its table, in each
+	// order. Only Replay reads them: it finds each file by its digest (Y-2, Y-3). A pass whose files are not
+	// here gets the result inputs-unavailable, and each later pass also (Y-8).
+	Earlier [][]byte
+
 	Store Store            // The store of the user.
 	Clock func() time.Time // The clock of the host (P-2, T-3). The core reads no clock.
+}
+
+// Calculation is the implementation of one local calculation (M-1, M-5).
+type Calculation struct {
+	Digest string // The digest that names this implementation. The declaration must have the same one.
+	// Run gives the value for a request (M-4), or an error when it has no value. It must be a pure function
+	// of the request: it reads no clock, no random source, no file and no network, and it changes nothing.
+	// The host never writes the text of the error to the store.
+	Run func(request []byte) (string, error)
+}
+
+// result gives the result of the calculation for a request (M-5).
+func (c Calculation) result(request []byte) []byte {
+	failed := []byte(`{"error":"calculation-failed"}`)
+	text, err := c.Run(bytes.Clone(request))
+	if err != nil || !utf8.ValidString(text) {
+		return failed
+	}
+	result, err := encode(map[string]string{"value": text})
+	if err != nil {
+		return failed
+	}
+	return result
 }
 
 // Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
@@ -111,15 +144,21 @@ func Start(c Config) (*Host, error) {
 	// The host keeps its own copy of each file and of the scripts. Thus a change of a buffer of the caller
 	// after the start cannot change the declaration that the activation record names (H-2).
 	c.Activation, c.Declaration = bytes.Clone(c.Activation), bytes.Clone(c.Declaration)
-	c.Graph, c.Table = bytes.Clone(c.Graph), bytes.Clone(c.Table)
-	c.Scripts = maps.Clone(c.Scripts)
+	c.Graph, c.Table, c.Earlier = bytes.Clone(c.Graph), bytes.Clone(c.Table), copyAll(c.Earlier)
+	c.Scripts, c.Calculations = maps.Clone(c.Scripts), maps.Clone(c.Calculations)
 	scripts := make([]string, 0, len(c.Scripts))
 	for name, script := range c.Scripts {
 		if script != nil {
 			scripts = append(scripts, name)
 		}
 	}
-	r := core.Start(c.Activation, c.Declaration, c.Graph, c.Table, scripts)
+	registered := make([]core.Registration, 0, len(c.Calculations))
+	for id, calculation := range c.Calculations {
+		if calculation.Run != nil {
+			registered = append(registered, core.Registration{ID: id, Digest: calculation.Digest})
+		}
+	}
+	r := core.StartRegistered(c.Activation, c.Declaration, c.Graph, c.Table, scripts, registered)
 	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
 	}
@@ -264,6 +303,14 @@ func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
 		// T-7: the first release has no delivery channel. The write of sent also records the request.
 		delivery = r.request
 		call = func() []byte { return []byte(`{"delivery":"delivered"}`) }
+	case "calculate":
+		// A calculation of an earlier declaration can have no implementation now. Then no call occurs (F-10).
+		var id string
+		if err := member(r.request, "calculation", &id); err != nil {
+			return nil, nil, err
+		}
+		calculation := h.c.Calculations[id]
+		call = func() []byte { return calculation.result(r.request) }
 	default:
 		return nil, nil, errors.New("ottam: the state has an effect of a kind that the host does not know")
 	}
@@ -505,7 +552,7 @@ func (h *Host) Replay() (core.Result, error) {
 	for _, pass := range passes {
 		events, records = append(events, pass.Event), append(records, pass.Record)
 	}
-	files := [][]byte{h.c.Declaration, h.c.Graph, h.c.Table}
+	files := append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...)
 	kept, err := h.c.Store.Keys()
 	if err != nil {
 		return core.Result{}, err
@@ -520,4 +567,50 @@ func (h *Host) Replay() (core.Result, error) {
 	}
 	after := strconv.Itoa(kept[0].Sequence - 1)
 	return core.Replay2(files, events, records, []byte(after), keys), nil
+}
+
+// CheckCalculations runs each calculation with a current result again, and it compares the bytes of the two
+// values (M-9). It gives the IDs of the calculations whose value is different, in byte order. A result of
+// an earlier declaration is not current, so the check does not read it. The check changes nothing in the store.
+func (h *Host) CheckCalculations() ([]string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	state, err := h.state()
+	if err != nil {
+		return nil, err
+	}
+	var held struct {
+		Facts        []struct{ Field, Revision, Value string }
+		Calculations []struct {
+			ID, Declaration, Status, Value string
+			Inputs                         []struct{ Field, Revision string }
+		}
+	}
+	if err := json.Unmarshal(state, &held); err != nil {
+		return nil, err
+	}
+	different := []string{}
+	for _, entry := range held.Calculations {
+		if entry.Status != "current" || entry.Declaration != h.digest {
+			continue
+		}
+		calculation, inputs := h.c.Calculations[entry.ID], []core.CalculationInput{}
+		// The entry is current, so the facts have the revisions of its inputs (M-4).
+		for _, in := range entry.Inputs {
+			for _, fact := range held.Facts {
+				if fact.Field == in.Field && fact.Revision == in.Revision {
+					inputs = append(inputs, core.CalculationInput{Field: in.Field, Revision: in.Revision, Value: fact.Value})
+				}
+			}
+		}
+		request := core.CalculationRequest(entry.ID, calculation.Digest, inputs)
+		stored, err := encode(map[string]string{"value": entry.Value})
+		if err != nil {
+			return nil, err
+		}
+		if !bytes.Equal(calculation.result(request), stored) {
+			different = append(different, entry.ID)
+		}
+	}
+	return different, nil
 }

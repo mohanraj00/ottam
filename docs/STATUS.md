@@ -14,15 +14,16 @@
 - the pass record and the replay with its four results (#9);
 - the check that the receipt of a `rank` result agrees with its list and its request (#61);
 - the operations `pass-2` and `replay-2` with the keyed tag of each event (#42);
-- the effects after a stop of the host and the completed effects in the state (#65, #62).
+- the effects after a stop of the host and the completed effects in the state (#65, #62);
+- the second form of the declaration, `declaration/2`, and the local calculations (#67).
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event and the effects after a stop. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop and the local calculations. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
 
 The module has two commands:
 
@@ -36,7 +37,8 @@ The module has two commands:
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
 - `Step` does the pass of the next event, commits the transition in one transaction and does each effect. It writes `sent` before it starts the call of an effect (F-4). `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
-- `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11).
+- `CheckCalculations` runs each calculation with a current result again and compares the values (M-9). It is not a part of the replay.
+- `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11). `Config.Earlier` gives it the files of earlier declarations (#72).
 - The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
 
 After a stop, the first `Step` gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.

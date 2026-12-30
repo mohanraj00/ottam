@@ -1,0 +1,16 @@
+{
+  "id": "check-calculation-ok",
+  "clauses": ["D-1", "M-1", "C-5"],
+  "title": "The declaration of the toy shop has the second form with one calculation. Each check passes. The vazhi check gives no warning.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/shop.declaration.json", "sha256": "a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9"},
+  "graph": {"file": "fixtures/shop.graph.json", "sha256": "4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939"},
+  "table": {"file": "fixtures/shop.table.json", "sha256": "d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e"},
+  "expected": {
+    "status": "ok",
+    "version": "1",
+    "digest": "sha256:a924cb164f4a347667a662026aa545d5490d439540eb0abc98400affa32c2ba9",
+    "list_limit": "3",
+    "warnings": []
+  }
+}

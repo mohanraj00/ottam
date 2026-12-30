@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the first form of the declaration (`declaration/1`), its check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record and the replay.
+This document defines the two forms of the declaration (`declaration/1` and `declaration/2`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay and the local calculations.
 
 ## 1. Conventions
 
@@ -28,6 +28,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `U` | Action and suggested step |
 | `L` | Pass record |
 | `Y` | Replay |
+| `M` | Local calculations |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -44,7 +45,7 @@ In this specification, these terms have one meaning:
 
 **X-2.** A result with the status `refused` is a refusal. A refusal MUST have exactly one reason code of X-6, in the member `reason`. A refusal MUST have the member `input`, which names the input that has the fault.
 
-**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task` and `event-type`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
+**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type` and `calculation`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
 
 **X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it.
 
@@ -56,21 +57,21 @@ In this specification, these terms have one meaning:
 |---|---|---|---|
 | `file-too-large` | A declaration or an activation record has more than 1,048,576 bytes. | | C-2, H-3 |
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
-| `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`. | | D-1, C-2 |
-| `unknown-part` | The top object of a declaration has a member that the first form does not define. | | D-1, D-11, C-2 |
-| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, C-2 |
-| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines. | subject | D-4, D-5, D-7, D-8, C-2 |
+| `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1` or `declaration/2`. The operation `pass` also refuses `declaration/2` with this code. | | D-1, C-2, M-1 |
+| `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
+| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, C-2 |
+| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines. | subject | D-4, D-5, D-7, D-8, M-1, C-2 |
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
-| `invalid-range` | The range of a field is not valid for its type. | subject | D-4, C-2 |
-| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, C-2 |
-| `too-many-items` | A declaration has more entries than a limit of C-4. | | C-4, C-2 |
+| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type. | subject | D-4, M-1, C-2 |
+| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, C-2 |
+| `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule names a field that no fact type of the declaration has. | subject | D-6, C-2 |
+| `unknown-field` | A need rule or a calculation names a field that no fact type of the declaration has. | subject | D-6, M-1, C-2 |
 | `unknown-step` | A task names a step that the graph does not declare. | subject | D-7, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -82,6 +83,9 @@ In this specification, these terms have one meaning:
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
+| `invalid-calculations` | In the JSON form of `start`, the input `calculations` does not have the shape of H-6. | | H-6 |
+| `calculation-missing` | The application did not register a calculation of the declaration. | subject | H-6 |
+| `calculation-mismatch` | The digest of a registered calculation is not the digest in the declaration. | subject | H-6 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
@@ -101,7 +105,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `unknown-effect` | A result event names an effect that the state does not have. | F-7 |
 | `effect-not-sent` | A result event names an effect that is not `sent`. | F-7 |
 | `declaration-changed` | The effect of a result event has the digest of a different declaration. | F-7 |
-| `invalid-result` | The result of an effect does not have the shape of its kind, or the receipt of a `rank` result does not agree with its list or with the request of the effect. | F-7, T-5, R-9 |
+| `invalid-result` | The result of an effect does not have the shape of its kind, or the receipt of a `rank` result does not agree with its list or with the request of the effect, or the value of a calculation is not in the range of its result. | F-7, T-5, R-9, M-6 |
 | `no-call` | The host did no call for the effect, because a different declaration was active. The declaration of the effect is active again. | F-11 |
 | `delivery-unknown` | The host stopped after it wrote `sent` for a `deliver` effect, and it does not know the result of the delivery. | T-8, F-9 |
 | `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
@@ -114,7 +118,9 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8. | A-8, A-9 |
 | `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
 | `task-not-active` | The result of a `deliver` effect is for a task instance that is not `active`. | K-6 |
-| `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state. | R-5 |
+| `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state, or the result of a `calculate` effect is not the result that the calculation waits for. | R-5, M-6 |
+| `calculation-input-missing` | The state has no fact for a field that a calculation reads. | M-4 |
+| `calculation-failed` | The application reported that a calculation gave no value. | M-6 |
 | `actor-refused` | The decision of the application on an action is `deny`. | U-2, U-3 |
 | `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
 | `vazhi-refused` | The vazhi `act` or `suggest` operation refuses. | U-2, U-6 |
@@ -140,7 +146,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 
 ## 4. Declaration
 
-**D-1.** A declaration is one JSON file. Its top object MUST have these members: `ottam`, `version`, `graph`, `table`, `fact_types`, `needs`, `tasks` and `events`. It MAY have the member `policies`. `ottam` is the marker, the string `declaration/1`. A member of the top object that this list does not have is a part that the first form does not define (D-11).
+**D-1.** A declaration is one JSON file. Its top object MUST have these members: `ottam`, `version`, `graph`, `table`, `fact_types`, `needs`, `tasks` and `events`. It MAY have the member `policies`. `ottam` is the marker, the string `declaration/1` for the first form or `declaration/2` for the second form. The second form has the parts of the first form, and it MUST also have the member `calculations` (M-1). A member of the top object that the form does not have is a part that the form does not define (D-11).
 
 **D-2.** `version` is an ID (N-2) that the owner gives to the declaration. The digest of the declaration is the digest of its bytes (N-6). `graph` and `table` MUST be the digests of the vazhi graph file and of the vazhi probability table file that the declaration uses. The vazhi specification owns the format of those two files. The declaration names them only by their digests.
 
@@ -182,6 +188,8 @@ A listener is a task that reads each event of the type.
 - the views and the bindings of the link between the facts and the UI;
 - the functions, the models, the prompts and the disclosure gate;
 - the policies of notifications and of telemetry.
+
+The second form refuses the same parts. The first form also refuses the member `calculations`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -260,21 +268,21 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 |---|---|---|---|
 | 1 | The declaration has 1,048,576 bytes maximum. | `declaration` | `file-too-large` |
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
-| 3 | The top value is an object, and its member `ottam` is the string `declaration/1`. | `declaration` | `unknown-format` |
-| 4 | Each member of the top object is a part of D-1. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 3 | The top value is an object, and its member `ottam` is the string `declaration/1` or `declaration/2`. | `declaration` | `unknown-format` |
+| 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
+| 5 | The shape is correct (D-1 to D-9, M-1). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
-| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8). | `declaration` | `unknown-kind` |
+| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
-| 10 | The range of each field is valid for its type (D-4). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8). | `declaration` | `duplicate-id` |
+| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1). | `declaration` | `invalid-range` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type of the declaration has each field of each need rule. | `declaration` | `unknown-field` |
+| 17 | A fact type of the declaration has each field of each need rule and of each calculation. | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -282,9 +290,9 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
-- Check 7: the field with the fault (kind `field`), the task (kind `task`) or the event type (kind `event-type`).
-- Check 10: the field, with the kind `field`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, and `event-type` for two event types.
+- Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`) or the calculation (kind `calculation`).
+- Check 10: the field, with the kind `field`, or the calculation, with the kind `calculation`.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule or in a calculation, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, and `calculation` for two calculations with one ID.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -307,6 +315,11 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 | Tasks | 1024 |
 | Event types | 256 |
 | Listeners of an event type | 64 |
+| Calculations | 64 |
+| Fields that a calculation reads | 64 |
+| Sum of `max_length` of the text fields that the calculations read | 1,048,576 |
+
+For the sum, a field counts one time for each calculation that reads it. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. A path that no fact type has does not count. It fails check 17.
 
 **C-5.** If each check passes, the result MUST be `ok` with these members and no other: `status`, `version`, the version of the declaration, `digest`, the digest of the declaration, `list_limit`, the list limit as a count (D-9), and `warnings`, the array `warnings` of the result of vazhi `check`, with no change.
 
@@ -447,6 +460,7 @@ A refusal of `pass` is a fault of the host, of the store or of the input `calls`
 | `proposals` | The open proposals, in the byte order of their event IDs, then of their proposal IDs | A-13 |
 | `tasks` | The task instances | K-1 |
 | `router` | The last vazhi state, receipt and list. Only after the first `rank` result that vazhi accepted. | R-6, R-8 |
+| `calculations` | The state of each calculation. Only after a `pass-2` with a declaration of the second form. | M-3 |
 
 Later sections add members to this table.
 
@@ -476,12 +490,13 @@ The event has the sequence `1`. The `sequence` of the state after the pass is `1
 
 ## 9. Effects
 
-**F-1.** An effect is a call that the host does after it commits a transition. The first form has two kinds of effect:
+**F-1.** An effect is a call that the host does after it commits a transition. The first form has the kinds `rank` and `deliver`. The kind `calculate` is only for `pass-2` with a declaration of the second form:
 
 | Kind | Call | Clauses |
 |---|---|---|
 | `rank` | A call of the vazhi `rank` operation | R-2 to R-6 |
 | `deliver` | The delivery of a notification | T-4 |
+| `calculate` | A local calculation of the application | M-4 to M-6 |
 
 A model call, a function call and a server check are kinds of a later form.
 
@@ -519,14 +534,14 @@ If each check passes, the effect becomes `done`, and the pass applies the result
 
 | Kind | Rule |
 |---|---|
-| `rank` | The host does the call again, with the same request. The call is local and pure (R-4), so the result has the same bytes. |
+| `rank`, `calculate` | The host does the call again, with the same request. The call is local and pure (R-4, M-5), so the result has the same bytes. |
 | `deliver` | The host MUST NOT do the call again. It puts the result event with the result `{"delivery": "unknown"}` in the queue (T-8). |
 
 An effect with the state `pending` has no started call, so the host does it by the rule of F-5. A host can apply the table also to an effect whose result event is already in the queue: the call is pure or does not occur, and the queue does not accept the second result (E-5). If the host stops again before a result event is in the queue, the next start applies the same rule. The queue accepts one result for each effect (E-5), so a late result and the result of this clause cannot both apply. The host MUST also apply this clause before the next pass after a write to the store gave an error, because the store can have the change. If the host has the result of a call and only the write of its result event gave an error, the host MUST put that result in the queue first.
 
 **F-10.** The host MUST NOT start or repeat the call of an effect whose `declaration` is not the digest of the activated declaration. If the effect is `pending`, the host writes `sent` and records no delivery request. For each such effect that has no result event in the store, the host MUST put a result event in the queue. For the kind `deliver`, the result is `{"delivery": "unknown"}`, because an earlier process possibly started the call. For each other kind, the result is `{"call": "none"}`. The pass discards the result with `declaration-changed` (F-7, check 3).
 
-**F-11.** The earlier declaration can be active again at the pass of a result of F-10. Then check 3 of F-7 does not fail, and the pass MUST NOT lose the work of the effect. The result `{"delivery": "unknown"}` follows T-8. In `pass-2`, the object `{"call": "none"}` is a result with the correct shape for each kind apart from `deliver` (F-7, check 4). After the checks of F-7 and of R-5, the effect becomes `failed` with the code `no-call` as its `reason`, and `codes` of the pass record gets that code. For the kind `rank`, the pass MUST then make one new `rank` effect by R-2 from the facts of the state. The new effect has the digest of the activated declaration, so the host does its call. The operation `pass` discards `{"call": "none"}` with `invalid-result`.
+**F-11.** The earlier declaration can be active again at the pass of a result of F-10. Then check 3 of F-7 does not fail, and the pass MUST NOT lose the work of the effect. The result `{"delivery": "unknown"}` follows T-8. In `pass-2`, the object `{"call": "none"}` is a result with the correct shape for each kind apart from `deliver` (F-7, check 4). After the checks of F-7 and of R-5, the effect becomes `failed` with the code `no-call` as its `reason`, and `codes` of the pass record gets that code. For the kind `rank`, the pass MUST then make one new `rank` effect by R-2 from the facts of the state. For the kind `calculate`, M-4 selects the calculation again. The new effect has the digest of the activated declaration, so the host does its call. The operation `pass` discards `{"call": "none"}` with `invalid-result`.
 
 Example: the library desk makes the reminder `n1` with the effect `e5-1`. The host writes `sent`, and then its process stops. After the start, the store has no event `result-e5-1`. The host does not send the reminder again. It puts `{"effect": "e5-1", "result": {"delivery": "unknown"}}` in the queue. The effect becomes `failed` with the reason `delivery-unknown`, and the script of the task `renew` gets the event. The script can ask for a new notification, or the application can show that the state of the reminder is not known.
 
@@ -705,7 +720,7 @@ If each check passes, the action is accepted. The pass starts an instance of the
 
 If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If each check passes, the suggestion is accepted, and `receipt` of `router` becomes the completed receipt of the vazhi result. Then the pass gives the event to the listeners of its type (P-10). A suggested step is not a task. A task starts only from an accepted action (U-2) or from a listener (K-5).
 
-**U-7.** A pass of a submission makes its effects in this order: the `rank` effect of R-2, then the effects of the script calls in the order of the calls. A pass of another kind makes the effects of its script calls in the order of the calls.
+**U-7.** A pass of a submission makes its effects in this order: the `rank` effect of R-2, then the effects of the script calls in the order of the calls. A pass of another kind makes the effects of its script calls in the order of the calls. The effects of M-4 come after all these effects.
 
 **U-8.** The member `action` of a pass record MUST be an object with these members: `step`, and `result`, `accepted` or `refused`. An accepted action also has `instance`, the ID of the task instance that it started. A refused action also has `code`. With the code `actor-refused`, it also has `application_code`. With the code `vazhi-refused`, it also has `vazhi`, the full result of vazhi. The member `suggestion` has the same form, with `suggested` in place of `step` and no member `instance`.
 
@@ -714,6 +729,14 @@ If the list is empty, the one valid suggestion has no step ID (vazhi U-10). If e
 ### Start of the host
 
 **H-5.** The operation `start` also takes `scripts`, the array of the names of the scripts that the application registered. In the JSON form of `start`, `scripts` is a JSON text that N-1 permits, and its top value is an array of strings. After the checks of H-3, the core MUST check this shape. If `scripts` does not have it, the start is refused with `invalid-scripts`, with the input `scripts`. Then the core MUST check that `scripts` has the ID of each task of the declaration. If one is absent, the start is refused with `script-missing`, with the input `scripts` and a subject of the kind `task`: the smallest absent task ID in byte order. After each of these refusals, the host MUST NOT start the loop.
+
+**H-6.** The operation `start` also takes `calculations`, the calculations that the application registered. In the JSON form of `start`, it is a JSON text that N-1 permits. Its top value is an array of objects, each with exactly the members `id`, an ID, and `digest`, a digest in the form of N-6, and no ID is in it two times. A start with no input `calculations` has an empty array. After the checks of H-5, the core MUST do these checks in this order. Each refusal has the input `calculations`, and the subject of the checks 2 and 3 is the smallest failing ID in byte order, with the kind `calculation`. After a refusal, the host MUST NOT start the loop.
+
+| Order | Check | Reason code |
+|---|---|---|
+| 1 | `calculations` has the shape of this clause. | `invalid-calculations` |
+| 2 | `calculations` has the ID of each calculation of the declaration. | `calculation-missing` |
+| 3 | The digest of each registered calculation is its digest in the declaration. | `calculation-mismatch` |
 
 Example: the table file of fixture A.
 
@@ -779,7 +802,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 
 **L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A pass record MUST NOT have a digest with no key over a value of a user, because a reader can calculate the digest of each value of a small set. L-5 gives the one keyed digest of a pass record. The member `effects` does not have the request of an effect, because a request can have a value of a user. Thus the replay does not compare the requests of the effects in the first form.
 
-**L-4.** The record of `pass-2` MUST have the marker `record/2`, the members of L-1 by the same conditions, and the member `event_tag` (L-5).
+**L-4.** The record of `pass-2` MUST have the marker `record/2`, the members of L-1 by the same conditions, and the member `event_tag` (L-5). When the state after the pass has the member `calculations`, the record MUST also have the member `calculations` (M-8), after `codes` in the order of L-1.
 
 **L-5.** `event_tag` MUST be the string `hmac-sha256:` and the HMAC-SHA-256 value (RFC 2104) of the exact bytes of the event (P-14), with the key of the pass, as 64 lowercase hex digits. The core MUST NOT change the bytes of the event before the calculation. Thus a change of white space is a change of the event. With no key, a reader of the record cannot find a value of the event from the tag.
 
@@ -879,3 +902,71 @@ Example: a second test changes the score only in the list of the recorded result
 Example: the files do not have the table whose digest the declaration of pass 2 names. The replay of pass 2 and of each later pass gives `inputs-unavailable` (Y-8).
 
 Example: the member of the library desk writes a chat message, and a model proposes the branch `South`. The proposal is open, so the receipt has the result `proposed` and no value. A test changes `South` to `West` in a copy of the event. The operation `replay` gives `equal`, because no part of Y-4 has the value (Y-10). The operation `replay-2` finds a different tag, and it gives `different` with the part `event`. The result does not have the value of the proposal.
+
+## 15. Local calculations
+
+A local calculation is deterministic code of the application that uses the facts of a user, for example a price, a due date or a score. Ottam runs it as an effect. Ottam checks the form of its result and does not interpret the result.
+
+**M-1.** The member `calculations` of the second form MUST be an array of calculations. It can be empty. A calculation MUST be an object with exactly four members: `id`, an ID, `digest`, `fields`, an array of 1 or more field paths, and `result`, an object with exactly the members `type` and `range` of D-4. `digest` names the implementation: the program of the calculation and its fixed data. It has the form of N-6. The application selects the bytes that the digest names. Ottam cannot check that the registered code has that digest. A change of the implementation is a change of the digest, and thus a new declaration. Two calculations MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times. The operations `pass` and `replay` have no calculations: `pass` MUST refuse a declaration of the second form with `unknown-format` (C-2, check 3).
+
+**M-2.** A calculation reads only the admitted facts of its `fields`. Its result MUST NOT become a fact, meet a need, change the vazhi state or start a task.
+
+**M-3.** The state has the member `calculations` after each `pass-2` with a declaration of the second form: one entry for each calculation of that declaration, in the byte order of the IDs. After a `pass-2` with a declaration of the first form, the state MUST NOT have it. An entry MUST be an object with these members, and no other:
+
+| Member | Value | Present |
+|---|---|---|
+| `id` | The ID of the calculation | Always |
+| `declaration` | The digest of the declaration of the pass that selected the calculation (M-4) | Always |
+| `status` | `waiting`, `current` or `failed` | Always |
+| `inputs` | One object for each field that had a fact at that pass, with exactly the members `field` and `revision`, in the byte order of the paths | Always |
+| `marks` | The marks of M-7 | Always. The array can be empty. |
+| `effect` | The ID of the `calculate` effect | Only with the status `waiting` or `current` |
+| `value` | The result, a string | Only with the status `current` |
+| `code` | `calculation-input-missing`, `calculation-failed` or `invalid-result` | Only with the status `failed` |
+| `field` | The field with no fact | Only with the code `calculation-input-missing` |
+
+A result is current only when `status` is `current` and `declaration` is the digest of the activated declaration. After the activation of a new declaration, a reader MUST NOT use an earlier result as a current result, also before the first pass with the new declaration.
+
+**M-4.** At the end of each `pass-2` with a declaration of the second form, after each other effect of the pass and before F-8, the core MUST look at each calculation, in the byte order of the IDs. It MUST select a calculation when one of these conditions is true:
+
+- the state has no entry for it;
+- `declaration` of its entry is not the digest of the declaration of the pass;
+- the fields and the revisions of `inputs` of its entry are not the fields and the revisions of the current facts;
+- the event of the pass is the result `{"call": "none"}` of the effect for which its entry waits (F-11).
+
+The entry of a selected calculation is replaced in the same transition, so an earlier value goes out of the state with the change of its input. If a field of the calculation has no fact, the new entry has the status `failed` with the code `calculation-input-missing`, `field` is the smallest path with no fact in byte order, and `codes` of the pass record gets that code. The pass makes no effect for it, and it MUST NOT use a default for the missing value. In each other case, the new entry has the status `waiting`, and the pass makes one effect of the kind `calculate`. The request of the effect MUST be an object with exactly three members: `calculation`, the ID, `digest`, the digest of the calculation, and `inputs`, an array with one object for each field, with exactly the members `field`, `revision` and `value`, in the byte order of the paths.
+
+**M-5.** The host does the `calculate` effect as a call of the registered calculation with the request as its input, by the rules of F-4, F-5, F-9 and F-10. The calculation MUST be a pure function of the request: it reads no clock, no random source, no file and no network, it calls no model, and it changes nothing. The same request MUST give the same bytes. The host puts the result event with the object `{"value": "<the value>"}` in the queue. If the application reports that it has no value, or the value is not UTF-8, the result is the object `{"error": "calculation-failed"}`. The host MUST NOT put a text of an error of the application in the event.
+
+**M-6.** For check 4 of F-7, the result of a `calculate` effect MUST be one of the two objects of M-5 or the object of F-11, and `value` MUST have the type of the result of the calculation and be in its range (A-6). After the checks of F-7, the pass MUST check that the entry of the calculation has the status `waiting` and that its `effect` is the ID of the effect. If this check fails, the result is discarded with the code `superseded`, the effect becomes `failed`, and the entry does not change. Thus a late result never replaces the state of a newer input. If each check passes and the result has `value`, the effect becomes `done`, and the entry gets the status `current` and the value. If the result has `error`, the effect becomes `failed` with the code `calculation-failed`, `codes` gets the code, and the entry gets the status `failed` with that code. If check 4 of F-7 fails and the entry waits for this effect, the entry gets the status `failed` with the code `invalid-result`. The core does not start a failed calculation again before M-4 selects it.
+
+**M-7.** A mark says that the last value that the user offered for an input was refused. Thus an application can show that a current result does not belong to the value that the person sees in a form. A mark MUST be an object with exactly three members: `field`, `event`, the ID of the submission, and `code`, the code of the refusal in the receipt (A-14). `marks` of an entry has one mark maximum for each field of the calculation, in the byte order of the paths. In each `pass-2` of a submission, the core MUST read the results of the admission in the order of A-4:
+
+- a refused proposal with the source `user` for a field of the calculation gives the mark of that field, in place of an earlier mark;
+- an admitted value for the field removes the mark, also when the value makes no new revision (A-12).
+
+A proposal with the source `model`, a refused confirmation and a proposal for a field that the calculation does not read change no mark. A mark does not change the status of a result. When M-4 replaces an entry, the new entry keeps the marks of the fields that the calculation reads.
+
+**M-8.** The member `calculations` of a `record/2` MUST have the entries of the state after the pass, without the member `value`. The value stays in the result event, and the inputs stay in the effect record, so the record has no second copy (L-2, L-3). The values of the inputs and of the result are data of the user. The host MUST NOT write them to a log or to telemetry.
+
+**M-9.** A replay MUST NOT call a calculation (Y-1). It uses the recorded result in the result event, and `event_tag` protects those bytes (Y-12). `replay-2` compares the member `calculations` as a part of row 8 of Y-4. A separate check can run a calculation again: it gives the request of a current result to the registered calculation with the same digest, and it compares the bytes of the value. That check is not a part of the replay, and it MUST NOT change the store.
+
+Example: a toy shop calculates the delivery price from the weight and the postal zone. The declaration has this calculation:
+
+```json
+{"id": "delivery-price", "digest": "sha256:<64 lowercase hex digits>",
+ "fields": ["parcel.weight", "parcel.zone"],
+ "result": {"type": "decimal", "range": {"min": "0", "max": "500"}}}
+```
+
+The weight is `2` and the zone is `4`. The calculation gives `6.00`, and the entry is current:
+
+```json
+{"id": "delivery-price", "declaration": "sha256:<64 lowercase hex digits>", "status": "current",
+ "inputs": [{"field": "parcel.weight", "revision": "1"}, {"field": "parcel.zone", "revision": "1"}],
+ "marks": [], "effect": "e1-2", "value": "6.00"}
+```
+
+The person changes the zone to `5`. The pass of that submission removes the value `6.00` and makes the effect `e3-2`. The entry has the status `waiting` until the result `7.00` returns.
+
+Example: the person types the zone `44`, and the gate refuses it with `out-of-range`. The fact stays `4`, and the result `6.00` stays current. The entry gets the mark `{"field": "parcel.zone", "event": "form-3", "code": "out-of-range"}`. When the person sends `4` again, the gate admits it with no new revision, and the mark goes out.

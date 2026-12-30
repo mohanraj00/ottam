@@ -1,0 +1,10 @@
+{
+  "vazhi": "graph/1",
+  "outcomes": [
+    {"id": "parcel-known"},
+    {"id": "parcel-sent", "worth": "2", "needs": [{"all_of": ["parcel-known"]}]}
+  ],
+  "steps": [
+    {"id": "send-parcel", "meets": "parcel-sent", "cost": "0.1", "requires": ["parcel-known"]}
+  ]
+}
