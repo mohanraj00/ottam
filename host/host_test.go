@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +91,10 @@ func read(t *testing.T, object []byte, path ...string) any {
 
 func storeState(t *testing.T, store *Memory) []byte {
 	t.Helper()
-	state, err := store.State()
+	if progress, _, err := store.Read(); err != nil || progress.Passes == 0 {
+		return nil
+	}
+	state, err := (&Host{c: Config{Store: store}}).state()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +177,7 @@ func TestFailedCommit(t *testing.T) {
 	if ok, err := h.Step(); ok || !errors.Is(err, fault) {
 		t.Fatalf("the step gave %v, %v", ok, err)
 	}
-	if lost.Sequence != 1 || len(lost.Effects) != 1 || len(lost.Record) == 0 {
+	if lost.Sequence != 1 || lost.Effects != 1 || len(lost.part(KindEffect)) == 0 || len(lost.part(KindPass)) == 0 {
 		t.Fatalf("the transition of the failed commit is %+v", lost)
 	}
 	passes, _ := store.Passes()
@@ -187,39 +191,37 @@ func TestFailedCommit(t *testing.T) {
 	step(t, h)
 	passes, _ = store.Passes()
 	// Each attempt has its own key (P-13), so only the tag of the event can be different.
-	again, first := read(t, passes[0].Record).(map[string]any), read(t, lost.Record).(map[string]any)
+	again, first := read(t, passes[0].Record).(map[string]any), read(t, lost.part(KindPass)).(map[string]any)
 	delete(again, "event_tag")
 	delete(first, "event_tag")
 	if len(passes) != 1 || !reflect.DeepEqual(again, first) {
 		t.Fatal("the second pass did not give the record of the first pass")
 	}
-	keys, err := store.Keys()
-	if err != nil || len(keys) != 1 || len(keys[0].Key) != 32 || bytes.Equal(keys[0].Key, lost.Key) {
-		t.Fatalf("the store has %d keys, %v, want one new key", len(keys), err)
+	keys := store.Keys()
+	if len(keys) != 1 || len(keys[0]) != 32 || bytes.Equal(keys[0], lost.part(KindKey)) {
+		t.Fatalf("the store has %d keys, want one new key", len(keys))
 	}
 }
 
 // editable is a store whose records a test can change, for the replay of a changed store.
 type editable struct {
 	*Memory
-	change func([]Pass)
-	keys   func([]PassKey) []PassKey
+	change func([]Record) []Record
 }
 
-func (e *editable) Passes() ([]Pass, error) {
-	passes, err := e.Memory.Passes()
-	if e.change != nil {
-		e.change(passes)
+func (e *editable) Read(kinds ...Kind) (Progress, []Record, error) {
+	progress, records, err := e.Memory.Read(kinds...)
+	if e.change != nil && slices.Contains(kinds, KindPass) {
+		records = e.change(records)
 	}
-	return passes, err
+	return progress, records, err
 }
 
-func (e *editable) Keys() ([]PassKey, error) {
-	keys, err := e.Memory.Keys()
-	if e.keys != nil {
-		keys = e.keys(keys)
+// lost gives a store that lost the keys of these passes.
+func lost(passes ...int) func([]Record) []Record {
+	return func(records []Record) []Record {
+		return slices.DeleteFunc(records, func(r Record) bool { return r.Kind == KindKey && slices.Contains(passes, r.Sequence) })
 	}
-	return keys, err
 }
 
 // The host gives each pass its own key, and the replay finds a changed model proposal (Y-12). A store with
@@ -242,36 +244,35 @@ func TestReplayWithKeys(t *testing.T) {
 	}
 	const equal = `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
 	replay("the original store", equal)
-	store.change = func(passes []Pass) {
-		passes[0].Event = bytes.Replace(passes[0].Event, []byte("South"), []byte("West"), 1)
+	store.change = func(records []Record) []Record {
+		records[0].Bytes = bytes.Replace(records[0].Bytes, []byte("South"), []byte("West"), 1)
+		return records
 	}
 	replay("a changed proposal", `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"different","part":"event"},{"sequence":"2","result":"inputs-unavailable"},{"sequence":"3","result":"inputs-unavailable"}]}`)
-	store.change = nil
 	for name, keys := range map[string]struct {
-		change func([]PassKey) []PassKey
+		passes []int
 		input  string
 	}{
-		"a lost first key":  {func(k []PassKey) []PassKey { return k[1:] }, "records"},
-		"a lost middle key": {func(k []PassKey) []PassKey { return []PassKey{k[0], k[2]} }, "keys"},
-		"a lost last key":   {func(k []PassKey) []PassKey { return k[:2] }, "keys"},
-		"no key":            {func([]PassKey) []PassKey { return nil }, "records"},
+		"a lost first key":  {[]int{1}, "records"},
+		"a lost middle key": {[]int{2}, "keys"},
+		"a lost last key":   {[]int{3}, "keys"},
+		"no key":            {[]int{1, 2, 3}, "records"},
 	} {
-		store.keys = keys.change
+		store.change = lost(keys.passes...)
 		replay(name, `{"status":"refused","reason":"invalid-replay-input","input":"`+keys.input+`"}`)
 	}
 	submit(t, h, action, "queued")
 	if err := h.Run(); err != nil {
 		t.Fatalf("the loop stopped after a lost key: %v", err)
 	}
-	store.keys = nil
+	store.change = nil
 	replay("the store after the last pass", strings.Replace(equal, `]}`, `,{"sequence":"4","result":"equal"}]}`, 1))
 	// The state, the events and the records have no key.
-	keys, _ := store.Keys()
 	passes, _ := store.Passes()
-	for _, k := range keys {
+	for _, key := range store.Keys() {
 		for _, data := range append([][]byte{storeState(t, store.Memory)}, passes[0].Event, passes[0].Record, passes[1].Record) {
-			if bytes.Contains(data, k.Key) || bytes.Contains(data, []byte(hex.EncodeToString(k.Key))) {
-				t.Fatalf("a record of the store has the key of the pass %d", k.Sequence)
+			if bytes.Contains(data, key) || bytes.Contains(data, []byte(hex.EncodeToString(key))) {
+				t.Fatal("a record of the store has the key of a pass")
 			}
 		}
 	}
@@ -287,7 +288,13 @@ func TestEarlierStore(t *testing.T) {
 	submit(t, h, form, "queued")
 	event, _, _ := store.Queued(1)
 	r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c})
-	if err := store.Commit(Transition{Sequence: 1, State: r.State, Effects: r.Effects, Record: r.Record}); err != nil {
+	writer, err := store.Acquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := transition(1, r, nil)
+	first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey })
+	if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
 		t.Fatal(err)
 	}
 	replay, err := h.Replay()
@@ -357,18 +364,28 @@ func TestStartCopiesTheConfiguration(t *testing.T) {
 	}
 }
 
-// faulty is a store whose Enqueue fails one time for an event with the ID in fault.
+// faulty is a store whose writer refuses one time an event with the ID in fault.
 type faulty struct {
 	*Memory
 	fault string
 }
 
-func (f *faulty) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
-	if id == f.fault {
-		f.fault = ""
+type faultyWriter struct {
+	Writer
+	f *faulty
+}
+
+func (f *faulty) Acquire() (Writer, error) {
+	writer, err := f.Memory.Acquire()
+	return faultyWriter{writer, f}, err
+}
+
+func (w faultyWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	if id == w.f.fault {
+		w.f.fault = ""
 		return false, errors.New("the store did not take the event")
 	}
-	return f.Memory.Enqueue(id, make)
+	return w.Writer.Enqueue(id, make)
 }
 
 // If the store does not take a result event, the host keeps the result. The next Step puts it in the
@@ -410,17 +427,33 @@ func (o *ordered) Enqueue(id string, make func(sequence int) ([]byte, error)) (b
 	return o.Memory.Enqueue(id, make)
 }
 
-func (o *ordered) Commit(t Transition) error {
-	*o.calls = append(*o.calls, "commit")
-	return o.Memory.Commit(t)
+func (o *ordered) Acquire() (Writer, error) {
+	*o.calls = append(*o.calls, "acquire")
+	writer, err := o.Memory.Acquire()
+	return orderedWriter{writer, o}, err
 }
 
-func (o *ordered) WriteSent(state, delivery []byte) error {
-	*o.calls = append(*o.calls, "sent")
-	if o.fault != nil {
-		return o.fault
+type orderedWriter struct {
+	Writer
+	o *ordered
+}
+
+func (w orderedWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	*w.o.calls = append(*w.o.calls, "enqueue "+id)
+	return w.Writer.Enqueue(id, make)
+}
+
+func (w orderedWriter) Commit(t Transition) error {
+	*w.o.calls = append(*w.o.calls, "commit")
+	return w.Writer.Commit(t)
+}
+
+func (w orderedWriter) WriteSent(sequence, number int, delivery []byte) error {
+	*w.o.calls = append(*w.o.calls, "sent")
+	if w.o.fault != nil {
+		return w.o.fault
 	}
-	return o.Memory.WriteSent(state, delivery)
+	return w.Writer.WriteSent(sequence, number, delivery)
 }
 
 // F-4: the host writes sent before it starts the rank call. If the write fails, no call occurs, and the
@@ -438,7 +471,7 @@ func TestSentBeforeRank(t *testing.T) {
 	if done, err := h.Step(); !done || !errors.Is(err, store.fault) {
 		t.Fatalf("the step gave %v, %v", done, err)
 	}
-	if got, want := strings.Join(calls, ", "), "enqueue form-1, commit, sent"; got != want {
+	if got, want := strings.Join(calls, ", "), "enqueue form-1, acquire, commit, sent"; got != want {
 		t.Fatalf("with a failed write of sent, the calls are %q, want %q", got, want)
 	}
 	calls, store.fault = nil, nil
@@ -523,8 +556,8 @@ func TestTimerAndDelivery(t *testing.T) {
 // broken is a store that gives a state with no shape of P-6.
 type broken struct{ *Memory }
 
-func (broken) State() ([]byte, error) {
-	return []byte(`{"ottam":"state/1","sequence":"0","timers":[],"notifications":[],"effects":[],"facts":[],"proposals":[]}`), nil
+func (broken) Read(...Kind) (Progress, []Record, error) {
+	return Progress{}, []Record{{Ref{KindState, 0, 1}, []byte(`{"ottam":"state/1","sequence":"0","timers":[],"notifications":[],"effects":[],"facts":[],"proposals":[]}`)}}, nil
 }
 
 // P-5: a refusal of pass stops the loop of the user, and the host reports it.

@@ -3,65 +3,115 @@
 package host
 
 import (
+	"bytes"
+	"cmp"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 )
 
+// Kind is the kind of a record (P-17). A store keeps each kind in the same way, also a kind that is not in
+// this list. A later release of the host can thus add a kind with no change of a store.
+type Kind string
+
+// The kinds of this release (P-17).
+const (
+	KindEvent    Kind = "event"    // An event of the queue (P-14).
+	KindPass     Kind = "pass"     // A pass record (P-11).
+	KindKey      Kind = "key"      // The key of a pass (P-13).
+	KindState    Kind = "state"    // The state after the last commit (P-6).
+	KindEffect   Kind = "effect"   // An effect record as its pass wrote it (F-2).
+	KindDelivery Kind = "delivery" // A delivery request (T-7).
+)
+
+// Ref is the reference of one record of a user (P-17). It has no data of the user.
+type Ref struct {
+	Kind     Kind
+	Sequence int // The sequence of the event of the pass that made the record.
+	Number   int // The number of the record in that pass, from 1.
+}
+
+// compare gives the order of two references of one kind.
+func (r Ref) compare(other Ref) int {
+	return cmp.Or(cmp.Compare(r.Sequence, other.Sequence), cmp.Compare(r.Number, other.Number))
+}
+
+// Record is one record of a user. The store does not read the content of Bytes. No record can go to a log.
+type Record struct {
+	Ref
+	Bytes []byte
+}
+
+// Progress has the numbers that a store keeps beside the records (P-15, P-18). An erase changes none of them.
+type Progress struct {
+	Queue   int // The sequence of the last event of the queue.
+	Passes  int // The sequence of the last commit.
+	Effects int // The number of the effects of the last commit.
+	Sent    int // The number of these effects that are sent, from the effect 1.
+}
+
 // Transition is the transition of one pass (P-7), for one transaction of the store (P-9).
 type Transition struct {
 	Sequence int      // The sequence of the event of the pass.
-	State    []byte   // The state of the user after the pass. It has the effect records (P-6).
-	Effects  [][]byte // The effect records that the pass made, in their order.
-	Record   []byte   // The pass record.
-	Key      []byte   // The key of the pass (P-13). A store must not put it in a log.
+	Erase    []Ref    // The records that the store erases, before it writes Put (P-18).
+	Put      []Record // The new records.
+	Effects  int      // The number of the effects that the pass made (P-16).
 }
 
-// Pass is one event of the store that has a committed pass, with its pass record.
-type Pass struct {
-	Event  []byte
-	Record []byte
-}
+// ErrWriterBusy is the error of Acquire while a host has the role of the writer (W-1).
+var ErrWriterBusy = errors.New("ottam: a different host writes to the store")
 
-// PassKey is the key of one committed pass, with the sequence of the pass (P-13).
-type PassKey struct {
-	Sequence int
-	Key      []byte
-}
+// ErrWriterLost is the error of each method of a Writer that does not have the role (W-3).
+var ErrWriterLost = errors.New("ottam: the host is not the writer of the store")
+
+// ErrCopyIncomplete is the error of each method of a store with the mark of an incomplete copy (B-4).
+var ErrCopyIncomplete = errors.New("ottam: the store has an incomplete copy")
 
 // Store is the store contract for one user. Each method is one transaction: after an error, the
-// store has no part of the change.
+// store has no part of the change. The methods that only the loop of the user can use are in Writer.
 //
-// A store keeps the exact bytes of each event, state, record, effect record and delivery request. It gives
-// the same bytes back, because the digests and the replay read them. It keeps its own copy: a later change
-// of a buffer by the caller does not change the store, and a change of a result does not change it.
+// A store keeps the exact bytes of each record. It gives the same bytes back, because the digests and the
+// replay read them. It keeps its own copy: a later change of a buffer by the caller does not change the
+// store, and a change of a result does not change it.
 //
 // The package storetest has the contract tests. Run them for each new store.
 type Store interface {
-	// Enqueue puts an event at the end of the queue (P-1, P-2). The store gives the sequence of the
-	// event to make, and make gives the bytes of the event. If the store has an event with this ID,
-	// the store changes nothing and gives false (E-5). If make gives an error, the store changes nothing
-	// and gives that error. Then the ID and the sequence stay free.
+	// Acquire gives the role of the writer (W-1). While a host has the role, it gives ErrWriterBusy, and that
+	// host keeps the role. This also applies to a host in a different process. If the holder stops, the role
+	// must end. The host gives no sign of life: a store that uses an end time must extend it while the
+	// process of the holder operates, also during a long call.
+	Acquire() (Writer, error)
+	// Enqueue puts an event of the application at the end of the queue (P-1, P-2). It needs no role (W-5). The
+	// store gives the sequence of the event to make, and make gives the bytes of the event. The store writes
+	// them as the record of the kind event with that sequence and the number 1. If the store had an event with
+	// this ID, the store changes nothing and gives false (E-5), also after an erase of that event. If make
+	// gives an error, the store changes nothing and gives that error. Then the ID and the sequence stay free.
 	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
-	// State gives the state of the user after the last committed pass. A store with no committed
-	// pass gives nil.
-	State() ([]byte, error)
-	// Queued gives the event with this sequence. The second result is false when the queue does not
-	// have it.
-	Queued(sequence int) ([]byte, bool, error)
-	// Commit writes one transition: the new state with its effect records, the pass record and the key of
-	// the pass (P-9, P-13).
-	// The sequence of the transition must be the sequence of the last committed pass plus 1, and the queue
-	// must have its event. If not, Commit gives an error and changes nothing.
+	// Read gives the progress and each record of these kinds, in one read. The records are in the order of
+	// the kinds of the call, then of the sequences and then of the numbers. It gives no record of a different
+	// kind (P-13). With no kind, it gives only the progress.
+	Read(kinds ...Kind) (Progress, []Record, error)
+	// Get gives the bytes of one record. The second result is false when the store does not have it.
+	Get(ref Ref) ([]byte, bool, error)
+}
+
+// Writer is the role of the writer of a store. Each method checks the role in its transaction, before each
+// other check. If the role ended, the method gives ErrWriterLost and changes nothing (W-3).
+type Writer interface {
+	// Enqueue puts an event of the host in the same queue as Store.Enqueue, with the same rules (W-5).
+	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	// Commit writes one transition (P-9). It erases the records of Erase, writes the records of Put, and sets
+	// the progress: Passes and Effects from the transition, and Sent to 0. In each case of P-16 and for each
+	// reference that P-18 refuses, Commit gives an error and changes nothing.
 	Commit(t Transition) error
-	// WriteSent writes the state in which the host wrote sent for an effect (F-4). With a delivery
-	// request that is not nil, the store also records that request (T-7).
-	WriteSent(state []byte, delivery []byte) error
-	// Passes gives each event that has a committed pass, in the order of the sequence, with its record.
-	Passes() ([]Pass, error)
-	// Keys gives the key of each committed pass that has one, in the order of the sequence (P-13). A pass
-	// of the release v0.1.0 has no key, and Keys does not name it. No other method gives a key.
-	Keys() ([]PassKey, error)
+	// WriteSent writes that the effect with this number of the last commit is sent (F-12). sequence is the
+	// sequence of the last commit. The numbers come in the order 1, 2, 3. For a different sequence or number,
+	// WriteSent gives an error and changes nothing. If delivery is not nil, the store also writes it as the
+	// record of the kind delivery with the same sequence and number (T-7). No other record changes.
+	WriteSent(sequence, number int, delivery []byte) error
+	// Release returns the role. Then a different host can get it.
+	Release() error
 }
 
 // Memory is a store that keeps the records of one user in memory. The zero value is an empty store.
@@ -70,146 +120,236 @@ type Memory struct {
 	// write. If it gives an error, the commit fails with that error.
 	CommitFault func(Transition) error
 
-	mu         sync.Mutex
-	ids        map[string]bool
-	names      []string // The ID of each event.
-	events     [][]byte
-	state      []byte
-	records    [][]byte
-	keys       []PassKey
-	effects    [][]byte
-	deliveries [][]byte
-	version    int  // The number of the changes (B-3).
-	copying    bool // The mark of an incomplete copy (B-4).
+	mu       sync.Mutex
+	ids      []string // The ID of each event, in the order of the sequence.
+	known    map[string]bool
+	records  map[Kind]map[Ref][]byte
+	progress Progress
+	version  int  // The number of the changes (B-3).
+	copying  bool // The mark of an incomplete copy (B-4).
+	writer   *memoryWriter
 }
 
-var errCopying = errors.New("the store has an incomplete copy")
+// memoryWriter is the role of the writer of a Memory. It is valid while the store names it.
+type memoryWriter struct{ m *Memory }
 
 var errSequence = errors.New("the sequence of the transition is not the sequence of the last committed pass plus 1")
+
+var errUnsent = errors.New("an effect of the last commit is not sent")
+
+var errNumber = errors.New("the number is not the number of the next effect of the last commit")
+
+var errRef = errors.New("a reference of the transition is not correct, is there already, or is absent")
+
+// Acquire gives the role of the writer (W-1). The role ends at Release or at Revoke.
+func (m *Memory) Acquire() (Writer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.copying {
+		return nil, ErrCopyIncomplete
+	}
+	if m.writer != nil {
+		return nil, ErrWriterBusy
+	}
+	m.writer = &memoryWriter{m}
+	return m.writer, nil
+}
+
+// Revoke ends the role of the present writer, as a store does after a stop of the process of the writer. It
+// is for a test, and for an application that knows that the host of the role does not operate.
+func (m *Memory) Revoke() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.writer = nil
+}
+
+// check tells if the writer has the role (W-3). The caller has the lock of the store.
+func (w *memoryWriter) check() error {
+	if w.m.copying {
+		return ErrCopyIncomplete
+	}
+	if w.m.writer != w {
+		return ErrWriterLost
+	}
+	return nil
+}
+
+// Release needs no check of the mark of B-4: the role can end during a copy.
+func (w *memoryWriter) Release() error {
+	w.m.mu.Lock()
+	defer w.m.mu.Unlock()
+	if w.m.writer != w {
+		return ErrWriterLost
+	}
+	w.m.writer = nil
+	return nil
+}
 
 func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.copying {
-		return false, errCopying
+		return false, ErrCopyIncomplete
 	}
-	if m.ids[id] {
+	return m.enqueue(id, make)
+}
+
+func (w *memoryWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	w.m.mu.Lock()
+	defer w.m.mu.Unlock()
+	if err := w.check(); err != nil {
+		return false, err
+	}
+	return w.m.enqueue(id, make)
+}
+
+func (m *Memory) enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	if m.known[id] {
 		return false, nil
 	}
-	event, err := make(len(m.events) + 1)
+	next := m.progress.Queue + 1
+	event, err := make(next)
 	if err != nil {
 		return false, err
 	}
-	if m.ids == nil {
-		m.ids = map[string]bool{}
-	}
-	m.ids[id] = true
-	m.names = append(m.names, id)
+	m.name(id)
+	m.write(Record{Ref{KindEvent, next, 1}, event})
+	m.progress.Queue = next
 	m.version++
-	m.events = append(m.events, copyOf(event))
 	return true, nil
 }
 
-func (m *Memory) State() ([]byte, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.copying {
-		return nil, errCopying
+func (m *Memory) name(id string) {
+	if m.known == nil {
+		m.known = map[string]bool{}
 	}
-	return copyOf(m.state), nil
+	m.known[id] = true
+	m.ids = append(m.ids, id)
 }
 
-func (m *Memory) Queued(sequence int) ([]byte, bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.copying {
-		return nil, false, errCopying
+func (m *Memory) write(r Record) {
+	if m.records == nil {
+		m.records = map[Kind]map[Ref][]byte{}
 	}
-	if sequence < 1 || sequence > len(m.events) {
-		return nil, false, nil
+	if m.records[r.Kind] == nil {
+		m.records[r.Kind] = map[Ref][]byte{}
 	}
-	return copyOf(m.events[sequence-1]), true, nil
+	m.records[r.Kind][r.Ref] = bytes.Clone(r.Bytes)
 }
 
-func (m *Memory) Commit(t Transition) error {
+func (m *Memory) Read(kinds ...Kind) (Progress, []Record, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.copying {
-		return errCopying
+		return Progress{}, nil, ErrCopyIncomplete
 	}
-	if t.Sequence != len(m.records)+1 || t.Sequence > len(m.events) {
+	return m.progress, m.read(kinds), nil
+}
+
+func (m *Memory) read(kinds []Kind) []Record {
+	out := []Record{}
+	for _, kind := range kinds {
+		start := len(out)
+		for ref, data := range m.records[kind] {
+			out = append(out, Record{ref, bytes.Clone(data)})
+		}
+		slices.SortFunc(out[start:], func(a, b Record) int { return a.compare(b.Ref) })
+	}
+	return out
+}
+
+func (m *Memory) Get(ref Ref) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.copying {
+		return nil, false, ErrCopyIncomplete
+	}
+	data, ok := m.records[ref.Kind][ref]
+	return bytes.Clone(data), ok, nil
+}
+
+func (w *memoryWriter) Commit(t Transition) error {
+	m := w.m
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := w.check(); err != nil {
+		return err
+	}
+	if t.Sequence != m.progress.Passes+1 || t.Sequence > m.progress.Queue {
 		return errSequence
+	}
+	if m.progress.Sent != m.progress.Effects {
+		return errUnsent
+	}
+	// Each check comes before the first write, so the writes cannot stop in the middle. present has each
+	// reference of the transition: it tells if the store has the record after the changes before it.
+	present := map[Ref]bool{}
+	for _, ref := range t.Erase {
+		if _, ok := m.records[ref.Kind][ref]; !ok {
+			return errRef
+		}
+		if _, again := present[ref]; again {
+			return errRef
+		}
+		present[ref] = false
+	}
+	for _, r := range t.Put {
+		there, named := present[r.Ref]
+		if !named {
+			_, there = m.records[r.Kind][r.Ref]
+		}
+		if there || r.Kind == "" || r.Sequence < 1 || r.Number < 1 {
+			return errRef
+		}
+		present[r.Ref] = true
 	}
 	if m.CommitFault != nil {
 		if err := m.CommitFault(t); err != nil {
 			return err
 		}
 	}
-	// Each copy is ready before the first write, so the writes cannot stop in the middle.
-	state, record, key := copyOf(t.State), copyOf(t.Record), copyOf(t.Key)
-	effects := make([][]byte, 0, len(t.Effects))
-	for _, e := range t.Effects {
-		effects = append(effects, copyOf(e))
+	for _, ref := range t.Erase {
+		delete(m.records[ref.Kind], ref)
 	}
+	for _, r := range t.Put {
+		m.write(r)
+	}
+	m.progress.Passes, m.progress.Effects, m.progress.Sent = t.Sequence, t.Effects, 0
 	m.version++
-	m.state = state
-	m.records = append(m.records, record)
-	m.effects = append(m.effects, effects...)
-	if key != nil {
-		m.keys = append(m.keys, PassKey{Sequence: t.Sequence, Key: key})
-	}
 	return nil
 }
 
-func (m *Memory) WriteSent(state []byte, delivery []byte) error {
+func (w *memoryWriter) WriteSent(sequence, number int, delivery []byte) error {
+	m := w.m
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.copying {
-		return errCopying
+	if err := w.check(); err != nil {
+		return err
 	}
-	m.version++
-	m.state = copyOf(state)
+	if sequence != m.progress.Passes || number != m.progress.Sent+1 || number > m.progress.Effects {
+		return errNumber
+	}
 	if delivery != nil {
-		m.deliveries = append(m.deliveries, copyOf(delivery))
+		m.write(Record{Ref{KindDelivery, sequence, number}, delivery})
 	}
+	m.progress.Sent = number
+	m.version++
 	return nil
 }
 
-func (m *Memory) Passes() ([]Pass, error) {
+// Contents gives the complete content in one consistent read (B-3).
+func (m *Memory) Contents() (Contents, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.copying {
-		return nil, errCopying
+	kinds := make([]Kind, 0, len(m.records))
+	for kind := range m.records {
+		kinds = append(kinds, kind)
 	}
-	out := make([]Pass, 0, len(m.records))
-	for i, record := range m.records {
-		out = append(out, Pass{Event: copyOf(m.events[i]), Record: copyOf(record)})
-	}
-	return out, nil
+	slices.Sort(kinds)
+	return Contents{IDs: slices.Clone(m.ids), Progress: m.progress, Records: m.read(kinds), Version: strconv.Itoa(m.version)}, nil
 }
 
-func (m *Memory) Keys() ([]PassKey, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.copying {
-		return nil, errCopying
-	}
-	return copyKeys(m.keys), nil
-}
-
-// Records gives each record in one consistent read (B-3).
-func (m *Memory) Records() (Records, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	r := Records{Passes: copyAll(m.records), Effects: copyAll(m.effects), Deliveries: copyAll(m.deliveries),
-		State: copyOf(m.state), Keys: copyKeys(m.keys), Version: strconv.Itoa(m.version)}
-	for i, event := range m.events {
-		r.Events = append(r.Events, Event{ID: m.names[i], Bytes: copyOf(event)})
-	}
-	return r, nil
-}
-
-// IfVersion calls do only if no record changed after the version (B-3).
+// IfVersion calls do only if nothing changed after the version (B-3).
 func (m *Memory) IfVersion(version string, do func() error) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -219,20 +359,21 @@ func (m *Memory) IfVersion(version string, do func() error) (bool, error) {
 	return true, do()
 }
 
-// BeginCopy writes the mark and each record into an empty store (B-4).
-func (m *Memory) BeginCopy(r Records) (bool, error) {
+// BeginCopy writes the mark and the content into an empty store (B-4).
+func (m *Memory) BeginCopy(c Contents) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.copying || m.state != nil || len(m.events)+len(m.records)+len(m.effects)+len(m.deliveries)+len(m.keys) > 0 {
+	if m.copying || m.progress != (Progress{}) {
 		return false, nil
 	}
-	m.copying, m.version, m.ids = true, m.version+1, map[string]bool{}
-	for _, event := range r.Events {
-		m.ids[event.ID] = true
-		m.names, m.events = append(m.names, event.ID), append(m.events, copyOf(event.Bytes))
+	m.copying, m.progress = true, c.Progress
+	for _, id := range c.IDs {
+		m.name(id)
 	}
-	m.records, m.effects, m.deliveries = copyAll(r.Passes), copyAll(r.Effects), copyAll(r.Deliveries)
-	m.state, m.keys = copyOf(r.State), copyKeys(r.Keys)
+	for _, r := range c.Records {
+		m.write(r)
+	}
+	m.version++
 	return true, nil
 }
 
@@ -244,47 +385,11 @@ func (m *Memory) EndCopy() error {
 	return nil
 }
 
-// Copying tells if the store has the mark of an incomplete copy (B-4).
-func (m *Memory) Copying() (bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.copying, nil
-}
-
-// Effects gives each effect record that a pass made, in the order of the commits, as the pass wrote
-// it. The state has the current form of each effect record.
-func (m *Memory) Effects() [][]byte {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return copyAll(m.effects)
-}
-
-// Deliveries gives each delivery request that the host recorded (T-7), in their order.
-func (m *Memory) Deliveries() [][]byte {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return copyAll(m.deliveries)
-}
-
-func copyOf(data []byte) []byte {
-	if data == nil {
-		return nil
-	}
-	return append([]byte{}, data...)
-}
-
-func copyKeys(keys []PassKey) []PassKey {
-	out := make([]PassKey, 0, len(keys))
-	for _, k := range keys {
-		out = append(out, PassKey{Sequence: k.Sequence, Key: copyOf(k.Key)})
-	}
-	return out
-}
-
+// copyAll gives a copy of each item.
 func copyAll(items [][]byte) [][]byte {
 	out := make([][]byte, 0, len(items))
 	for _, item := range items {
-		out = append(out, copyOf(item))
+		out = append(out, bytes.Clone(item))
 	}
 	return out
 }

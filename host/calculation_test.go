@@ -123,6 +123,9 @@ func TestCalculation(t *testing.T) {
 	// An error of the application gives a code. The store never has its text.
 	changed.Run = func([]byte) (string, error) { return "9.00", errors.New("a private text") }
 	c.Calculations = map[string]Calculation{"delivery-price": changed}
+	if err := h.Release(); err != nil {
+		t.Fatal(err)
+	}
 	h = start(t, c)
 	send(order("form-5", "zone", "6"), "failed calculation-failed", 0)
 	event, _, _ := store.Queued(len(passes) + 3)
@@ -139,7 +142,7 @@ func TestReplayAfterChangedDeclaration(t *testing.T) {
 		t.Helper()
 		h := start(t, c)
 		submit(t, h, event, "queued")
-		if err := h.Run(); err != nil {
+		if err := errors.Join(h.Run(), h.Release()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -210,7 +213,7 @@ func TestStartWithCalculations(t *testing.T) {
 // F-9: the process stops at each write. The calculation occurs again after a lost result, with the same
 // request, and the last price belongs to the last zone.
 func TestCalculationStopAtEachWrite(t *testing.T) {
-	for stop := range 2 * 14 {
+	for stop := range 2 * 16 {
 		calls, store := 0, &disk{Memory: &Memory{}}
 		c := shop(t, store, &calls)
 		run := func() error {

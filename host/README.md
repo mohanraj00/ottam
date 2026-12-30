@@ -4,13 +4,13 @@ This folder has the Go module of the host for one process. The host takes the ev
 
 ## Keys of the passes
 
-The host makes a key of 32 random bytes for each new pass and gives it to `Commit` in the member `Key` of the transition (P-13). The store must write it in the same transaction as the state and the record, and it must keep it apart from the events and the records. Only the method `Keys` gives it. Do not put a key in a log or in an export of the records.
+The host makes a key of 32 random bytes for each new pass and gives it to `Commit` as a record of the kind `key` (P-13). `Read` gives it only for a call that names this kind. Do not put a key in a log or in an export of the records.
 
-A store of the release `v0.1.0` has passes with no key. Its events, records and state need no change. Add a place for the keys, and let `Keys` name only the passes that have one.
+A store of the release `v0.1.0` has passes with no key. For these passes, the store has no record of the kind `key`, and the replay uses the earlier rules.
 
 ## A stop of the host
 
-The first `Step` after a start gives a result to each effect that is `sent` and has no result event (F-9):
+The first `Step` with a new role of the writer gives a result to each effect that is `sent` and has no result event (F-9):
 
 - For a `rank` effect, the host does the local call again. The result has the same bytes.
 - For a `deliver` effect, the host does not repeat the delivery, because it cannot know if the delivery occurred. The script of the task gets the result `{"delivery": "unknown"}`, and the pass record has the code `delivery-unknown`.
@@ -38,7 +38,45 @@ A pass record names the digest of its declaration. If a store has passes of an e
 
 ## Write a store
 
-A store keeps the records of one user. It has the methods of the interface `Store` in [store.go](store.go). The store `Memory` keeps the records only in memory.
+A store keeps the records of one user. It has the methods of the interface `Store` in [store.go](store.go), and `Acquire` gives a `Writer`. The store `Memory` keeps the records only in memory.
+
+Section 8 of the specification has the rules of the records (P-15 to P-18). These are the important ones:
+
+- A record has a kind, a sequence, a number and bytes. Keep each kind in the same way, also a kind that you do not know. A table with the columns `user`, `kind`, `sequence`, `number` and `bytes` is sufficient. Then a later release with a new kind needs no change of your store.
+- Do not read or change the bytes. Order the records by the two numbers, not by a text.
+- `Commit` erases records and writes records in one transaction. Keep no earlier version of an erased record.
+- Keep the numbers of `Progress` and the event IDs in their own place. An erase does not change them. Do not count the events to get the next sequence.
+
+### The role of the writer
+
+A store gives the role of the writer to one host at a time (section 17 of the specification). Only that host can commit a pass, write `sent`, or put a timer event or a result event in the queue. `Host.Submit` needs no role, so each process can take the event of a person.
+
+- The host takes the role at its first `Step` or `Tick`. If a different host has the role, the error is `ErrWriterBusy`. Try again later.
+- `Host.Release` returns the role. A server with many users can call it when `Run` ends, so that it keeps no role for a user with an empty queue. The next `Step` takes the role again.
+- After `ErrWriterLost`, the host does no more passes. Start a new host for the user.
+- Your store decides when a role is free after a stop. A lock of the operating system or of a database connection ends with the process. For an end time, use the clock of the database, and extend the time in the background while the process operates.
+- Check the role in the transaction of each write. A check before the transaction is not sufficient.
+
+The role cannot stop a call that the earlier host started. A `rank` call or a calculation can occur two times with the same request. A delivery can get the result `unknown`, although it occurred.
+
+### Move a store of `v0.2.0`
+
+The interface `Store` changed after `v0.2.0`. These steps move the data. No byte of a record changes.
+
+1. Stop each host and each process that calls `Submit`.
+2. Write each event, pass record, key, effect record and delivery request as a record with its kind, sequence and number. The table of P-17 gives the references. The ID of an effect has its sequence and its number (F-3). A delivery request belongs to the effect of the kind `deliver` that has the same request.
+3. Write the state as the record of the kind `state` with the sequence of the last pass.
+4. Set `Queue` to the number of the events, `Passes` to the number of the pass records, and `Effects` to the number of the effect records of the last pass.
+5. Set `Sent` to the number of these effects whose state is not `pending` in the state record.
+6. Run `storetest` for the store, and then `Host.Replay` for each user.
+
+### An erase
+
+`Commit` can erase records, and `storetest` checks it. The host uses it only for the state of the earlier commit. In this version, no operation erases a fact of a user. The design is in [issue 14](https://github.com/mohanraj00/ottam/issues/14).
+
+A contract test shows only that the store does not give the bytes any more. A database can keep them for some time in free pages, in its transaction log, in a replica or in a backup. Write in the documents of your store where this occurs and for how long.
+
+### The contract tests
 
 The package [storetest](storetest/storetest.go) has the contract tests of a store. It is the check for a new store. Run the tests before an application uses the store, and run them again after each change of the store:
 
@@ -56,6 +94,8 @@ func TestContract(t *testing.T) {
 	storetest.Run(t, storetest.Options{
 		New:    func(t testing.TB) host.Store { return newDeskStore(t) },
 		Reopen: func(t testing.TB, s host.Store) host.Store { return openAgain(t, s) },
+		Second: func(t testing.TB, s host.Store) host.Store { return openSecond(t, s) },
+		Revoke: func(t testing.TB, s host.Store) { endRole(t, s) },
 	})
 }
 ```
@@ -64,14 +104,14 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 
 | Member | Tests that need it |
 |---|---|
-| `Reopen` | The store gives the same bytes after a stop and a new start. |
+| `Reopen` | The store gives the same bytes after a stop and a new start, and the role of the writer is free. |
+| `Second` | Two processes with one store have one writer, and each one can add an event. |
+| `Revoke` | A writer that lost its role changes nothing. |
 | `NewTwo` | Two users in one database stay apart. |
-| `FailCommit` | A fault during `Commit` leaves the complete earlier state. |
-| `FailWriteSent` | A fault during `WriteSent` leaves the earlier state and no delivery request. |
-| `Deliveries` | `WriteSent` keeps each delivery request, one time and in order. |
-| `Effects` | `Commit` keeps each effect record, in order. |
+| `FailCommit` | A fault during `Commit` leaves the complete earlier content. |
+| `FailWriteSent` | A fault during `WriteSent` leaves the earlier number and no delivery request. |
 
-If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `FailCommit` and `FailWriteSent`.
+If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `Revoke`, `FailCommit` and `FailWriteSent`. For a store that two processes can open, also give `Second`.
 
 ## Change facts together
 
@@ -87,13 +127,11 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 
 `Copy` copies each record of one user from a source store to a new empty store. It compares each record byte for byte, and it replays each pass from the target. The two stores must have the interface `CopyStore`, and `Memory` has it. `storetest.RunCopy` has the contract tests for a store that you write.
 
-1. Stop the host of the user, or make sure that no event arrives. If the source changes during the copy, `Copy` refuses with `source-changed`.
+1. Stop the host of the user, or call its `Release`. While a host has the role of the writer of one of the two stores, `Copy` refuses with `store-busy`. If an event arrives during the copy, `Copy` refuses with `source-changed`.
 2. Call `Copy` with the files of each declaration of the store.
 3. If the error is nil, start the host with the target. If not, continue with the source. For a second try, use a new empty store.
 4. Erase the source when you do not need it. `Copy` does not erase it.
 
-If you put a store in a wrapper type, give the wrapper the methods of `CopyStore` too. If not, `Start` cannot read the mark of an incomplete copy, and the first `Step` gives the error of the store.
-
 CAUTION: Do not run a host with each of the two stores at one time. The two stores then become different, and ottam cannot merge them.
 
-`Copy` does no effect. An effect with no result keeps its state, and the host does the rules of a stop when it starts with the target. `Copy` calls no part of the application. The result has only numbers and the digest of the state. Write only the numbers to a log, because a person can test a guess of a small state against the digest.
+`Copy` does no effect. An effect with no result keeps its state, and the host does the rules of a stop when it starts with the target. `Copy` calls no part of the application. The result has only the number of the records of each kind, so it can go to a log.

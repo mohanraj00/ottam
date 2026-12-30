@@ -41,10 +41,10 @@ The module has two commands:
 - `Step` does the pass of the next event, commits the transition in one transaction and does each effect. It writes `sent` before it starts the call of an effect (F-4). `Tick` puts the event of each due timer in the queue. `Run` does the two until the queue has no event with no pass.
 - `CheckCalculations` runs each calculation with a current result again and compares the values (M-9). It is not a part of the replay.
 - `Replay` checks each committed pass of the store. For the passes with a key it uses `replay-2`, and for the earlier passes the rules of `replay` (Y-11). `Config.Earlier` gives it the files of earlier declarations (#72).
-- The store contract is the interface `Store`. `Memory` keeps the records of one user in memory. A test shows that a failed commit changes nothing in the store. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
+- The store contract is the interface `Store` with the role `Writer`. After the release `v0.2.0`, `main` changed it: a store keeps records of each kind in the same way, one host at a time is the writer, and a write of `sent` does not write the state again (P-15 to P-18, section 17, #73, #78). `Memory` keeps the records of one user in memory. A test runs two hosts with one store and stops the first one at each point. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
 - After the release `v0.2.0`, `main` has `Copy`. It copies a user from one store to an empty store with the interface `CopyStore`, compares each record and replays each pass from the target (section 16, #64).
 
-After a stop, the first `Step` gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
+After a stop, the first `Step` of the new writer gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
 The host has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 
@@ -56,7 +56,7 @@ The host has no delivery channel (T-7): the host records each delivery request i
 
 Each release has three tags on one commit, for example `v0.2.0`, `core/v0.2.0` and `host/v0.2.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
 
-After the tags of `v0.1.0`, a module outside this repository got `core` and `host` `v0.1.0` from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`. For `v0.2.0`, this check comes after the tags.
+After the tags of `v0.1.0` and of `v0.2.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
 
 ## Next
 

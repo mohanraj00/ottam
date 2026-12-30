@@ -151,6 +151,8 @@ A vector tests one call of an operation. These clauses give a rule that one call
 | X-5 | An internal fault of an implementation has no expected result. |
 | E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
 | P-1, P-3, P-9, P-13 | The queue, the order of the passes, the transaction and the keys are duties of the host. |
+| P-15, P-16, P-17, P-18, F-12, F-13, F-14 | The records and the numbers of the last commit are a part of the store. The contract tests of a store and the tests of the host show it. |
+| W-1, W-2, W-3, W-4, W-5, W-6 | The role of the writer is a part of the store. The contract tests of a store and the tests of the host show it. |
 | T-7 | The host of the example records each delivery. |
 | B-1, B-2, B-3, B-4, B-5, B-6 | The copy of a user is an operation of the host with two stores. The tests of the host show it. |
 | A-16, U-9, Y-9 | These parts are for a later form. |

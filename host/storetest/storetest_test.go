@@ -2,6 +2,7 @@ package storetest
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,29 +28,31 @@ func TestMemory(t *testing.T) {
 				return errFault
 			}
 		},
-		Deliveries: func(_ testing.TB, s host.Store) [][]byte { return s.(*host.Memory).Deliveries() },
-		Effects:    func(_ testing.TB, s host.Store) [][]byte { return s.(*host.Memory).Effects() },
+		Revoke: func(_ testing.TB, s host.Store) { s.(*host.Memory).Revoke() },
 	})
 }
 
-// planted is a store with one planted fault. Its data is in data, which a second planted store can open again.
+// planted is an open store with one planted fault. Its data is in d, which a second planted store can open.
 type planted struct {
 	d     *data
 	user  string
 	fault string
-	fail  string // The method whose next call fails: "commit" or "sent".
+	role  *role // Only for the fault that keeps the role in the open store.
 }
 
 // data is the content of a small database for two users or more.
 type data struct{ users map[string]*rows }
 
 type rows struct {
-	ids                 []string
-	events, records     [][]byte
-	effects, deliveries [][]byte
-	state               []byte
-	keys                []host.PassKey
+	ids      []string
+	records  []host.Record // In the order of the writes.
+	progress host.Progress
+	role     *role
+	fail     string // The method whose next call fails: "commit" or "sent".
 }
+
+// role is the role of the writer of a planted store.
+type role struct{ p *planted }
 
 func (p *planted) rows() *rows {
 	user := p.user
@@ -62,13 +65,46 @@ func (p *planted) rows() *rows {
 	return p.d.users[user]
 }
 
+// holder gives the place that names the present writer.
+func (p *planted) holder() **role {
+	if p.fault == "keeps the role in the open store" {
+		return &p.role
+	}
+	return &p.rows().role
+}
+
+func (p *planted) Acquire() (host.Writer, error) {
+	if *p.holder() != nil && p.fault != "gives the role two times" {
+		return nil, host.ErrWriterBusy
+	}
+	r := &role{p}
+	*p.holder() = r
+	return r, nil
+}
+
+// check does the check of the role in one method.
+func (r *role) check(method string) error {
+	if *r.p.holder() != r && r.p.fault != "no check of the role in "+method {
+		return host.ErrWriterLost
+	}
+	return nil
+}
+
+func (r *role) Release() error {
+	if err := r.check("Release"); err != nil {
+		return err
+	}
+	if r.p.fault != "keeps the role after Release" {
+		*r.p.holder() = nil
+	}
+	return nil
+}
+
 func (p *planted) keep(b []byte) []byte {
-	switch {
-	case b == nil:
-		return nil
-	case p.fault == "keeps the buffer":
+	switch p.fault {
+	case "keeps the buffer":
 		return b
-	case p.fault == "changes the bytes":
+	case "changes the bytes":
 		var v any
 		if json.Unmarshal(b, &v) == nil {
 			b, _ = json.Marshal(v)
@@ -84,16 +120,32 @@ func (p *planted) give(b []byte) []byte {
 	return bytes.Clone(b)
 }
 
+func (r *role) Enqueue(id string, make func(int) ([]byte, error)) (bool, error) {
+	if err := r.check("Enqueue"); err != nil {
+		return false, err
+	}
+	return r.p.enqueue(id, make)
+}
+
 func (p *planted) Enqueue(id string, make func(int) ([]byte, error)) (bool, error) {
+	if *p.holder() == nil && p.fault == "needs a writer for each event" {
+		return false, host.ErrWriterLost
+	}
+	return p.enqueue(id, make)
+}
+
+func (p *planted) enqueue(id string, make func(int) ([]byte, error)) (bool, error) {
 	r := p.rows()
 	if slices.Contains(r.ids, id) && p.fault != "takes one ID two times" {
 		return false, nil
 	}
-	next := len(r.events) + 1
-	if p.fault == "starts from 0" {
+	next := r.progress.Queue + 1
+	switch p.fault {
+	case "starts from 0":
 		next--
-	}
-	if p.fault == "keeps the ID of a failed make" {
+	case "counts the events":
+		next = len(p.of(host.KindEvent)) + 1
+	case "keeps the ID of a failed make":
 		r.ids = append(r.ids, id)
 	}
 	event, err := make(next)
@@ -101,130 +153,150 @@ func (p *planted) Enqueue(id string, make func(int) ([]byte, error)) (bool, erro
 		return false, err
 	}
 	r.ids = append(r.ids, id)
-	r.events = append(r.events, p.keep(event))
+	r.records = append(r.records, host.Record{Ref: ref(host.KindEvent, next, 1), Bytes: p.keep(event)})
+	r.progress.Queue = next
 	return true, nil
 }
 
-func (p *planted) State() ([]byte, error) {
-	if p.fault == "no nil state" && p.rows().state == nil {
-		return []byte("{}"), nil
+// of gives the records of one kind in the order of the numbers.
+func (p *planted) of(kind host.Kind) []host.Record {
+	out := []host.Record{}
+	for _, r := range p.rows().records {
+		if r.Kind == kind {
+			out = append(out, r)
+		}
 	}
-	return p.give(p.rows().state), nil
+	slices.SortFunc(out, func(a, b host.Record) int {
+		if p.fault == "orders the numbers as text" {
+			text := func(r host.Record) string { return fmt.Sprintf("%d-%d", r.Sequence, r.Number) }
+			return cmp.Compare(text(a), text(b))
+		}
+		return cmp.Or(cmp.Compare(a.Sequence, b.Sequence), cmp.Compare(a.Number, b.Number))
+	})
+	return out
 }
 
-func (p *planted) Queued(sequence int) ([]byte, bool, error) {
-	r := p.rows()
-	if sequence < 1 || sequence > len(r.events) {
+func (p *planted) Read(kinds ...host.Kind) (host.Progress, []host.Record, error) {
+	out := []host.Record{}
+	if p.fault == "gives a key with each pass record" && slices.Contains(kinds, host.KindPass) && !slices.Contains(kinds, host.KindKey) {
+		kinds = append(slices.Clone(kinds), host.KindKey)
+	}
+	for _, kind := range kinds {
+		for _, r := range p.of(kind) {
+			out = append(out, host.Record{Ref: r.Ref, Bytes: p.give(r.Bytes)})
+		}
+	}
+	if p.fault == "has a state before the first commit" && p.rows().progress.Passes == 0 && slices.Contains(kinds, host.KindState) {
+		out = append(out, host.Record{Ref: ref(host.KindState, 0, 1), Bytes: []byte("{}")})
+	}
+	return p.rows().progress, out, nil
+}
+
+func (p *planted) at(ref host.Ref) int {
+	return slices.IndexFunc(p.rows().records, func(r host.Record) bool { return r.Ref == ref })
+}
+
+func (p *planted) Get(ref host.Ref) ([]byte, bool, error) {
+	at := p.at(ref)
+	if at < 0 {
 		return nil, false, nil
 	}
-	return p.give(r.events[sequence-1]), true, nil
+	return p.give(p.rows().records[at].Bytes), true, nil
 }
 
-func (p *planted) Commit(t host.Transition) error {
-	r := p.rows()
-	if p.fault != "takes each sequence" && (t.Sequence != len(r.records)+1 || t.Sequence > len(r.events)) {
+func (w *role) Commit(t host.Transition) error {
+	if err := w.check("Commit"); err != nil {
+		return err
+	}
+	p, r := w.p, w.p.rows()
+	if (t.Sequence != r.progress.Passes+1 || t.Sequence > r.progress.Queue) && p.fault != "takes each sequence" {
 		return errors.New("the sequence is not the next one")
 	}
-	before := *r
-	r.state = p.keep(t.State)
-	r.records = append(r.records, p.keep(t.Record))
-	if t.Key != nil || p.fault == "names a pass with no key" {
-		r.keys = append(r.keys, host.PassKey{Sequence: t.Sequence, Key: p.keep(t.Key)})
+	if r.progress.Sent != r.progress.Effects && p.fault != "takes a commit with an unsent effect" {
+		return errors.New("an effect is not sent")
 	}
-	if p.fault != "loses the effects" {
-		for _, e := range t.Effects {
-			if p.fault != "keeps the buffers of the effects" {
-				e = p.keep(e)
-			}
-			r.effects = append(r.effects, e)
+	before := *r
+	before.records, before.fail = slices.Clone(r.records), ""
+	undo := func(err error) error { *r = before; return err }
+	for _, ref := range t.Erase {
+		at := p.at(ref)
+		if at < 0 && p.fault != "takes each reference" {
+			return undo(errors.New("a reference is absent"))
+		}
+		if at >= 0 && (p.fault != "erases only the state" || ref.Kind == host.KindState) {
+			r.records = slices.Delete(r.records, at, at+1)
 		}
 	}
-	if p.fail == "commit" {
-		p.fail = ""
-		if p.fault != "no transaction in Commit" {
-			kept := r.keys
-			*r = before
-			if p.fault == "no transaction for the key" {
-				r.keys = kept
+	for _, record := range t.Put {
+		if p.at(record.Ref) >= 0 && p.fault != "takes each reference" {
+			if p.fault != "erases only the state" {
+				return undo(errors.New("a reference is there"))
 			}
+			continue
+		}
+		r.records = append(r.records, host.Record{Ref: record.Ref, Bytes: p.keep(record.Bytes)})
+	}
+	r.progress.Passes, r.progress.Effects, r.progress.Sent = t.Sequence, t.Effects, 0
+	if r.fail == "commit" {
+		r.fail = ""
+		if p.fault != "no transaction in Commit" {
+			return undo(errFault)
 		}
 		return errFault
 	}
 	return nil
 }
 
-func (p *planted) WriteSent(state, delivery []byte) error {
-	r := p.rows()
-	before := *r
-	if p.fault != "does not write the state of sent" {
-		r.state = p.keep(state)
+func (w *role) WriteSent(sequence, number int, delivery []byte) error {
+	if err := w.check("WriteSent"); err != nil {
+		return err
+	}
+	p, r := w.p, w.p.rows()
+	if (sequence != r.progress.Passes || number != r.progress.Sent+1 || number > r.progress.Effects) && p.fault != "takes each number" {
+		return errors.New("the number is not the next one")
 	}
 	if delivery != nil && p.fault != "loses the delivery" {
-		if p.fault != "keeps the buffer of the delivery" {
-			delivery = p.keep(delivery)
-		}
-		r.deliveries = append(r.deliveries, delivery)
+		r.records = append(r.records, host.Record{Ref: ref(host.KindDelivery, sequence, number), Bytes: p.keep(delivery)})
 	}
-	if p.fail == "sent" {
-		p.fail = ""
-		if p.fault != "no transaction in WriteSent" {
-			*r = before
+	if r.fail == "sent" {
+		r.fail = ""
+		if delivery != nil && p.fault != "no transaction in WriteSent" {
+			r.records = r.records[:len(r.records)-1]
 		}
 		return errFault
 	}
+	r.progress.Sent = number
 	return nil
-}
-
-func (p *planted) Keys() ([]host.PassKey, error) {
-	out := []host.PassKey{}
-	for _, k := range p.rows().keys {
-		out = append(out, host.PassKey{Sequence: k.Sequence, Key: p.give(k.Key)})
-	}
-	return out, nil
-}
-
-func (p *planted) Passes() ([]host.Pass, error) {
-	r, out := p.rows(), []host.Pass{}
-	for i, record := range r.records {
-		if i < len(r.events) {
-			out = append(out, host.Pass{Event: p.give(r.events[i]), Record: p.give(record)})
-		}
-	}
-	if p.fault == "orders the passes as text" {
-		order := make([]int, len(out))
-		for i := range order {
-			order[i] = i
-		}
-		slices.SortFunc(order, func(a, b int) int { return bytes.Compare(fmt.Append(nil, a+1), fmt.Append(nil, b+1)) })
-		sorted := []host.Pass{}
-		for _, i := range order {
-			sorted = append(sorted, out[i])
-		}
-		return sorted, nil
-	}
-	return out, nil
 }
 
 func options(fault string) Options {
+	open := func(d *data, user string) *planted { return &planted{d: d, user: user, fault: fault} }
+	empty := func() *data { return &data{users: map[string]*rows{}} }
 	return Options{
-		New: func(testing.TB) host.Store {
-			return &planted{d: &data{users: map[string]*rows{}}, user: "a", fault: fault}
-		},
+		New: func(testing.TB) host.Store { return open(empty(), "a") },
 		NewTwo: func(testing.TB) (host.Store, host.Store) {
-			d := &data{users: map[string]*rows{}}
-			return &planted{d: d, user: "a", fault: fault}, &planted{d: d, user: "b", fault: fault}
+			d := empty()
+			return open(d, "a"), open(d, "b")
 		},
+		Second: func(_ testing.TB, s host.Store) host.Store { return open(s.(*planted).d, s.(*planted).user) },
 		Reopen: func(_ testing.TB, s host.Store) host.Store {
 			p := s.(*planted)
-			if fault == "loses the data at a stop" {
-				return &planted{d: &data{users: map[string]*rows{}}, user: p.user, fault: fault}
+			switch fault {
+			case "loses the data at a stop":
+				p.d = empty()
+			case "brings an erased record back at a stop":
+				if r := p.rows(); p.at(ref(host.KindEvent, 5, 1)) < 0 && r.progress.Queue == 5 {
+					r.records = append(r.records, host.Record{Ref: ref(host.KindEvent, 5, 1), Bytes: eventBytes("a", 5)})
+				}
 			}
-			return &planted{d: p.d, user: p.user, fault: fault}
+			if fault != "keeps the role after a stop" {
+				p.rows().role = nil
+			}
+			return open(p.d, p.user)
 		},
-		FailCommit:    func(_ testing.TB, s host.Store) { s.(*planted).fail = "commit" },
-		FailWriteSent: func(_ testing.TB, s host.Store) { s.(*planted).fail = "sent" },
-		Deliveries:    func(_ testing.TB, s host.Store) [][]byte { return s.(*planted).rows().deliveries },
-		Effects:       func(_ testing.TB, s host.Store) [][]byte { return s.(*planted).rows().effects },
+		Revoke:        func(_ testing.TB, s host.Store) { *s.(*planted).holder() = nil },
+		FailCommit:    func(_ testing.TB, s host.Store) { s.(*planted).rows().fail = "commit" },
+		FailWriteSent: func(_ testing.TB, s host.Store) { s.(*planted).rows().fail = "sent" },
 	}
 }
 
@@ -258,47 +330,48 @@ func fails(t *testing.T, c check, o Options) bool {
 // A store with no fault passes each test. For each test, a store with one planted fault fails that test.
 func TestPlantedFaults(t *testing.T) {
 	Run(t, options(""))
-	faults := map[string]string{
-		"EmptyStore":          "no nil state",
-		"EnqueueSequence":     "starts from 0",
-		"EnqueueSameID":       "takes one ID two times",
-		"EnqueueFailedMake":   "keeps the ID of a failed make",
-		"ExactBytes":          "changes the bytes",
-		"CopyOfInput":         "keeps the buffer",
-		"CopyOfOutput":        "gives its buffer",
-		"CommitOrder":         "orders the passes as text",
-		"CommitWrongSequence": "takes each sequence",
-		"CommitKeys":          "names a pass with no key",
-		"CommitFault":         "no transaction in Commit",
-		"CommitEffects":       "loses the effects",
-		"WriteSentState":      "does not write the state of sent",
-		"WriteSentDelivery":   "loses the delivery",
-		"WriteSentFault":      "no transaction in WriteSent",
-		"Reopen":              "loses the data at a stop",
-		"TwoUsers":            "one user",
+	faults := map[string][]string{
+		"EmptyStore":          {"has a state before the first commit"},
+		"EnqueueSequence":     {"starts from 0", "orders the numbers as text"},
+		"EnqueueSameID":       {"takes one ID two times"},
+		"EnqueueFailedMake":   {"keeps the ID of a failed make"},
+		"ExactBytes":          {"changes the bytes"},
+		"ReadKinds":           {"gives a key with each pass record"},
+		"CopyOfInput":         {"keeps the buffer"},
+		"CopyOfOutput":        {"gives its buffer"},
+		"CommitOrder":         {"orders the numbers as text"},
+		"CommitWrongSequence": {"takes each sequence"},
+		"CommitUnsent":        {"takes a commit with an unsent effect"},
+		"CommitReferences":    {"takes each reference"},
+		"CommitFault":         {"no transaction in Commit"},
+		"Erase":               {"erases only the state"},
+		"EraseNumbers":        {"counts the events"},
+		"EraseReopen":         {"brings an erased record back at a stop"},
+		"WriteSent":           {"loses the delivery"},
+		"WriteSentOrder":      {"takes each number"},
+		"WriteSentFault":      {"no transaction in WriteSent"},
+		"OneWriter":           {"gives the role two times", "keeps the role after Release"},
+		"ReleasedWriter": {"no check of the role in Enqueue", "no check of the role in Commit",
+			"no check of the role in WriteSent", "no check of the role in Release"},
+		"RevokedWriter": {"no check of the role in Enqueue", "no check of the role in Commit",
+			"no check of the role in WriteSent", "no check of the role in Release"},
+		"EnqueueWithNoRole": {"needs a writer for each event"},
+		"Reopen":            {"loses the data at a stop"},
+		"ReopenWriter":      {"keeps the role after a stop"},
+		"TwoProcesses":      {"keeps the role in the open store"},
+		"TwoUsers":          {"one user"},
 	}
 	if len(faults) != len(checks) {
 		t.Errorf("%d tests have a planted fault, want %d", len(faults), len(checks))
 	}
 	for _, c := range checks {
-		if fault := faults[c.name]; fault == "" || !fails(t, c, options(fault)) {
-			t.Errorf("%s: the store with the fault %q passes the test", c.name, fault)
+		if len(faults[c.name]) == 0 {
+			t.Errorf("%s has no planted fault", c.name)
 		}
-	}
-	// A store that loses the key at a fault, or that writes only the key outside the transaction, fails too.
-	if c := checks[slices.IndexFunc(checks, func(c check) bool { return c.name == "CommitFault" })]; !fails(t, c, options("no transaction for the key")) {
-		t.Error("a store that writes the key outside the transaction passes the test CommitFault")
-	}
-	// Each of these faults fails exactly one test.
-	for _, fault := range []string{"no transaction in Commit", "no transaction in WriteSent", "keeps the buffers of the effects", "keeps the buffer of the delivery"} {
-		count := 0
-		for _, c := range checks {
-			if fails(t, c, options(fault)) {
-				count++
+		for _, fault := range faults[c.name] {
+			if !fails(t, c, options(fault)) {
+				t.Errorf("%s: the store with the fault %q passes the test", c.name, fault)
 			}
-		}
-		if count != 1 {
-			t.Errorf("the fault %q fails %d tests, want 1", fault, count)
 		}
 	}
 }
@@ -311,8 +384,8 @@ func TestSkippedTests(t *testing.T) {
 			skipped[c.name] = member
 		}
 	}
-	want := map[string]string{"CommitFault": "FailCommit", "CommitEffects": "Effects", "WriteSentDelivery": "Deliveries",
-		"WriteSentFault": "FailWriteSent", "Reopen": "Reopen", "TwoUsers": "NewTwo"}
+	want := map[string]string{"CommitFault": "FailCommit", "EraseReopen": "Reopen", "WriteSentFault": "FailWriteSent",
+		"RevokedWriter": "Revoke", "Reopen": "Reopen", "ReopenWriter": "Reopen", "TwoProcesses": "Second", "TwoUsers": "NewTwo"}
 	if fmt.Sprint(skipped) != fmt.Sprint(want) {
 		t.Errorf("the skipped tests are %v, want %v", skipped, want)
 	}

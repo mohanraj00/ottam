@@ -22,7 +22,14 @@ type disk struct {
 	dead   bool
 }
 
-func (d *disk) boot(stop int, after bool) { d.writes, d.stop, d.after, d.dead = 0, stop, after, false }
+// boot starts a new process. The role of the earlier process ends with that process.
+func (d *disk) boot(stop int, after bool) {
+	d.Memory.Revoke()
+	d.arm(stop, after)
+}
+
+// arm sets the next stop of the same process.
+func (d *disk) arm(stop int, after bool) { d.writes, d.stop, d.after, d.dead = 0, stop, after, false }
 
 func (d *disk) write(do func() error) error {
 	if d.dead {
@@ -48,10 +55,36 @@ func (d *disk) Enqueue(id string, make func(int) ([]byte, error)) (queued bool, 
 	})
 	return queued, err
 }
-func (d *disk) Commit(t Transition) error { return d.write(func() error { return d.Memory.Commit(t) }) }
-func (d *disk) WriteSent(state, delivery []byte) error {
-	return d.write(func() error { return d.Memory.WriteSent(state, delivery) })
+func (d *disk) Acquire() (writer Writer, err error) {
+	err = d.write(func() (e error) {
+		writer, e = d.Memory.Acquire()
+		return e
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &diskWriter{writer, d}, nil
 }
+
+type diskWriter struct {
+	Writer
+	d *disk
+}
+
+func (w *diskWriter) Enqueue(id string, make func(int) ([]byte, error)) (queued bool, err error) {
+	err = w.d.write(func() (e error) {
+		queued, e = w.Writer.Enqueue(id, make)
+		return e
+	})
+	return queued, err
+}
+func (w *diskWriter) Commit(t Transition) error {
+	return w.d.write(func() error { return w.Writer.Commit(t) })
+}
+func (w *diskWriter) WriteSent(sequence, number int, delivery []byte) error {
+	return w.d.write(func() error { return w.Writer.WriteSent(sequence, number, delivery) })
+}
+func (w *diskWriter) Release() error { return w.d.write(w.Writer.Release) }
 
 // reminder is the library desk with a script that asks for one notification and ends with its result. told
 // gets the result that the script read. The host can repeat a pass, so the test reads only the last value.
@@ -85,7 +118,10 @@ func life(t *testing.T, c Config) error {
 			return err
 		}
 	}
-	return h.Run()
+	if err := h.Run(); err != nil {
+		return err
+	}
+	return h.Release()
 }
 
 // F-9: the process stops at each write, before the write and after it, and stops again at each write of the
@@ -94,7 +130,7 @@ func life(t *testing.T, c Config) error {
 func TestStopAtEachWrite(t *testing.T) {
 	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	seen := map[string]int{}
-	const writes = 14 // More than the writes of one complete run. A stop that does not occur changes nothing.
+	const writes = 16 // More than the writes of one complete run. A stop that does not occur changes nothing.
 	for first := range writes * 2 {
 		for second := range writes*2 + 1 {
 			store, told := &disk{Memory: &Memory{}}, ""
@@ -150,11 +186,11 @@ func TestWriteSentErrorAfterTheWrite(t *testing.T) {
 	submit(t, h, form, "queued")
 	submit(t, h, action, "queued")
 	step(t, h)
-	store.boot(2, true) // The commit of the action, then the write of sent for its delivery.
+	store.arm(2, true) // The commit of the action, then the write of sent for its delivery.
 	if done, err := h.Step(); !done || !errors.Is(err, errStop) {
 		t.Fatalf("the step gave %v, %v", done, err)
 	}
-	store.boot(0, false)
+	store.arm(0, false)
 	if err := h.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +214,7 @@ func TestRecoveryAfterChangedDeclaration(t *testing.T) {
 		submit(t, h, form, "queued")
 		submit(t, h, action, "queued")
 		step(t, h)
-		store.boot(stop.write, stop.after)
+		store.arm(stop.write, stop.after)
 		if _, err := h.Step(); !errors.Is(err, errStop) {
 			t.Fatalf("%s: the step gave %v", name, err)
 		}
@@ -215,15 +251,15 @@ func TestReturnToEarlierDeclaration(t *testing.T) {
 	second.Declaration = fixture(t, "desk-limit-1.declaration.json")
 	second.Activation = activation("1", second.Declaration)
 	// between runs the first declaration for one event. That process stops after the commit. Then it runs the
-	// second declaration, which stops at its commit: the writes before it are sent and the result event.
+	// second declaration, which stops at its commit: the writes before it are the role, sent and the result event.
 	between := func(event string) {
 		h := start(t, first)
 		submit(t, h, event, "queued")
-		store.boot(1, true)
+		store.boot(2, true)
 		if _, err := h.Step(); !errors.Is(err, errStop) {
 			t.Fatalf("the first declaration gave %v", err)
 		}
-		store.boot(3, false)
+		store.boot(4, false)
 		if _, err := start(t, second).Step(); !errors.Is(err, errStop) {
 			t.Fatalf("the second declaration gave %v", err)
 		}
