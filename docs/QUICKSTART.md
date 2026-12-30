@@ -4,7 +4,7 @@ This quickstart runs the loop of ottam for one user of a library desk, in one pr
 
 ## Before you start
 
-You need Git and Go 1.27 or later. The first run downloads one module, the vazhi core `v0.1.0`, and Go checks it against `go.sum`.
+You need Git and Go 1.27 or later. The first run downloads one module, the vazhi core `v0.2.0`, and Go checks it against `go.sum`.
 
 ## Run the example
 

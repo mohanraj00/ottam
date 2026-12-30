@@ -11,18 +11,18 @@ check:
 	$(PYTHON) -B conformance/run.py --command "$(PYTHON) -B conformance/null.py" 2>/dev/null | $(PYTHON) -B -c \
 		'import json, sys; r = json.load(sys.stdin); print("null implementation: %d of %d vectors failed" % (len(r["failed"]), r["total"])); sys.exit(0 if r["failed"] and not r["passed"] else 1)'
 	@# The module of the core has one requirement, the vazhi core (constitution, principle 14).
-	cd core && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/core\ngithub.com/mohanraj00/vazhi/core v0.1.0')"
+	cd core && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/core\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
 	@# The format check, the vet and the tests of the core and of its commands.
 	cd core && test -z "$$(gofmt -l .)" && $(GO) vet ./... && $(GO) test ./...
 	@# The core must pass each vector: the runner must give the exit code 0. The build cache of Go keeps the command.
 	cd core && $(GO) build ./...
 	$(PYTHON) -B conformance/run.py --command "$(GO) run -C core ./cmd/ottam-conform" --out /dev/null
 	@# The module of the host has two requirements: the core of this checkout and the vazhi core.
-	cd host && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/host\ngithub.com/mohanraj00/ottam/core v0.1.0 => ../core\ngithub.com/mohanraj00/vazhi/core v0.1.0')"
+	cd host && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/host\ngithub.com/mohanraj00/ottam/core v0.2.0 => ../core\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
 	@# The format check, the vet and the tests of the host.
 	cd host && test -z "$$(gofmt -l .)" && $(GO) vet ./... && $(GO) test ./...
 	@# The example uses the host and the core of this checkout, and the vazhi core.
-	cd examples/library-desk && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/examples/library-desk\ngithub.com/mohanraj00/ottam/core v0.1.0 => ../../core\ngithub.com/mohanraj00/ottam/host v0.1.0 => ../../host\ngithub.com/mohanraj00/vazhi/core v0.1.0')"
+	cd examples/library-desk && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/examples/library-desk\ngithub.com/mohanraj00/ottam/core v0.2.0 => ../../core\ngithub.com/mohanraj00/ottam/host v0.2.0 => ../../host\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
 	cd examples/library-desk && test -z "$$(gofmt -l .)" && $(GO) vet ./...
 	@# The data files of the example are the fixtures of the vectors. The output of the example is the stored file.
 	cmp examples/library-desk/declaration.json conformance/fixtures/desk.declaration.json
