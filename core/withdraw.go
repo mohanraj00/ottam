@@ -281,8 +281,11 @@ func noStep(v value) value {
 func LateSuggestion(state, event []byte) ([]byte, bool) {
 	v, err := readJSON(event)
 	data, _ := v.get("data")
+	if err != nil || !envelope(v) || !dataShape("suggestion", data) || len(data.list("suggested")) == 0 {
+		return nil, false
+	}
 	s, ok := readState(state, form{second: true, third: true})
-	if err != nil || !ok || !envelope(v) || !dataShape("suggestion", data) || len(data.list("suggested")) == 0 {
+	if !ok {
 		return nil, false
 	}
 	rank := data.text("rank")

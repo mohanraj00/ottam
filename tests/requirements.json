@@ -19,6 +19,40 @@
       ],
       "fault": "The operation check reads the clock, so a file of the core imports the package time. The list of the permitted packages does not have time, and the check of the imports fails."
     },
+    "G-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawalLeavesNoTrace"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"}
+      ],
+      "fault": "The withdrawal keeps the timers that the value reached. Then a timer of the two stores is different in TestWithdrawalLeavesNoTrace, and the comparison of the records fails."
+    },
+    "G-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestStopDuringWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"}
+      ],
+      "fault": "The host gives the withdrawal event to a pass. Then the pass refuses it with invalid-event, and the run of the queue in TestWithdrawal gives an error."
+    },
+    "G-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestStopDuringWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestSuggestionAfterWithdrawal"},
+        {"tier": "unit", "test": "host/withdraw_test.go::TestResultAfterRelease"},
+        {"tier": "vector", "test": "withdraw-one-form"}
+      ],
+      "fault": "The host does not erase the delivery requests of the erased passes. Then the store still has the title in TestWithdrawal, and the count of the value is not 0. If the host does not replace a late suggestion, TestSuggestionAfterWithdrawal finds its step."
+    },
+    "G-11": {
+      "tests": [
+        {"tier": "unit", "test": "host/withdraw_test.go::TestCopyAfterWithdrawal"}
+      ],
+      "fault": "The copy counts only the result equal. Then the copy of a store after a withdrawal gives replay-not-equal in TestCopyAfterWithdrawal, and the test fails."
+    },
+    "G-12": {
+      "reason": "The clause is a duty of an application that offers a withdrawal. Ottam cannot see the text of an application.",
+      "issue": "#14"
+    },
     "H-2": {
       "tests": [
         {"tier": "unit", "test": "host/host_test.go::TestStartRefused"},

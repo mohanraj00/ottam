@@ -102,7 +102,7 @@ func copyRecords(source, target CopyStore, files [][]byte) (Copied, error) {
 	if !same(from, to) {
 		return nil, copyRefusal("copy-different", "target")
 	}
-	replayed, err := replay(files, kindsOf(to.Records, KindEvent, KindPass, KindKey))
+	replayed, err := replay(files, kindsOf(to.Records, KindEvent, KindPass, KindKey, KindStart), to.Progress.Passes)
 	if err != nil {
 		return nil, err
 	}
@@ -113,13 +113,14 @@ func copyRecords(source, target CopyStore, files [][]byte) (Copied, error) {
 	if err := json.Unmarshal(replayed.JSON(), &results); err != nil {
 		return nil, errors.New("ottam: the result of the replay is not correct")
 	}
-	equal := 0
+	// G-11: after a withdrawal, a pass can be erased, or it can have no state before it.
+	good := 0
 	for _, pass := range results.Passes {
-		if pass.Result == "equal" {
-			equal++
+		if slices.Contains([]string{"equal", "erased", "state-erased", "start"}, pass.Result) {
+			good++
 		}
 	}
-	if equal != to.Progress.Passes {
+	if good != len(results.Passes) || good != to.Progress.Passes {
 		return nil, copyRefusal("replay-not-equal", "source")
 	}
 	if unchanged, err := source.IfVersion(from.Version, target.EndCopy); err != nil {
@@ -155,15 +156,24 @@ func agrees(c Contents) bool {
 	if len(c.IDs) != p.Queue || p.Passes > p.Queue || p.Sent < 0 || p.Sent > p.Effects {
 		return false
 	}
+	withdrawn, ok := withdrawnSequences(kindsOf(c.Records, KindStart))
+	if !ok {
+		return false
+	}
 	for kind, last := range map[Kind]int{KindEvent: p.Queue, KindPass: p.Passes} {
 		records := kindsOf(c.Records, kind)
-		if len(records) != last {
+		if len(records)+len(withdrawn) != last {
 			return false
 		}
-		for i, r := range records {
-			if r.Sequence != i+1 || r.Number != 1 {
+		next := 1
+		for _, r := range records {
+			for withdrawn[next] {
+				next++
+			}
+			if r.Sequence != next || r.Number != 1 {
 				return false
 			}
+			next++
 		}
 	}
 	states := kindsOf(c.Records, KindState)
@@ -176,6 +186,35 @@ func agrees(c Contents) bool {
 	var last string
 	err := member(states[0].Bytes, "sequence", &last)
 	return err == nil && last == strconv.Itoa(p.Passes)
+}
+
+// withdrawnSequences gives the sequences that have no event and no pass record (G-11): the sequence of each start record,
+// and each sequence in erased of the last one.
+func withdrawnSequences(starts []Record) (map[int]bool, bool) {
+	out := map[int]bool{}
+	for i, r := range starts {
+		out[r.Sequence] = true
+		if i < len(starts)-1 {
+			continue
+		}
+		var last struct {
+			Erased []struct{ First, Last string }
+		}
+		if json.Unmarshal(r.Bytes, &last) != nil {
+			return nil, false
+		}
+		for _, part := range last.Erased {
+			from, errFirst := strconv.Atoi(part.First)
+			to, errLast := strconv.Atoi(part.Last)
+			if errFirst != nil || errLast != nil || from < 1 || to >= r.Sequence {
+				return nil, false
+			}
+			for sequence := from; sequence <= to; sequence++ {
+				out[sequence] = true
+			}
+		}
+	}
+	return out, true
 }
 
 // kindsOf gives the records of these kinds in the order of Store.Read.
@@ -212,9 +251,10 @@ func same(a, b Contents) bool {
 	return true
 }
 
-// replay does the operation that the records need: replay-3 for a store with a record/3 (V-10), replay-2 for a store
-// with a key (Y-11), and replay in each other case (Y-2). records has the kinds event, pass and key in the order of Read.
-func replay(files [][]byte, records []Record) (core.Result, error) {
+// replay does the operation that the records need: replay-4 for a store with a start record (G-9), replay-3 for a store
+// with a record/3 (V-10), replay-2 for a store with a key (Y-11), and replay in each other case (Y-2). records has the
+// kinds event, pass, key and start in the order of Read. last is the sequence of the last commit.
+func replay(files [][]byte, records []Record, last int) (core.Result, error) {
 	joined, err := passes(records)
 	if err != nil {
 		return core.Result{}, err
@@ -230,6 +270,17 @@ func replay(files [][]byte, records []Record) (core.Result, error) {
 		if record.Ottam == "record/3" {
 			sourced = min(sourced, i)
 		}
+	}
+	if starts := kindsOf(records, KindStart); len(starts) > 0 {
+		keys, startKeys := [][]byte{}, [][]byte{}
+		for _, r := range kindsOf(records, KindKey) {
+			if slices.ContainsFunc(starts, func(start Record) bool { return start.Sequence == r.Sequence }) {
+				startKeys = append(startKeys, r.Bytes)
+			} else {
+				keys = append(keys, r.Bytes)
+			}
+		}
+		return core.Replay4(files, []byte(strconv.Itoa(last)), events, made, keys, bytesOf(starts), startKeys), nil
 	}
 	first, keys := 0, [][]byte{}
 	for _, r := range records {

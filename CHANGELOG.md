@@ -6,7 +6,7 @@ Each release has an entry. The newest entry is first.
 
 - Change of the interface `host.Store`: each store of an application needs new code. [host/README.md](host/README.md#move-a-store-of-v020) has the steps for the data (#73, #78).
   - A store keeps records with a kind, a sequence, a number and bytes (P-17). A later release can add a kind with no change of a store. `Read` and `Get` replace `State`, `Queued`, `Passes` and `Keys`.
-  - `Commit` erases records and writes records in one transaction (P-18). No operation of ottam erases a fact of a user yet (#14).
+  - `Commit` erases records and writes records in one transaction (P-18).
   - The store keeps the number of the effects that are `sent` beside the state (P-15). A write of `sent` does not write the state again (F-12 to F-14).
 - One writer for each store (section 17). `Store.Acquire` gives the role, and each write of the loop checks it. A second host gets `ErrWriterBusy`, and a host that lost the role gets `ErrWriterLost` and stops its loop. `Host.Release` returns the role. `Submit` needs no role (#73).
 - New function `host.Passes`. It gives the committed passes of a store. The methods `Memory.Effects` and `Memory.Deliveries` are removed: use `Read`.
@@ -18,10 +18,16 @@ Each release has an entry. The newest entry is first.
 - New operation `pass-3` (section 18). The new state has the marker `state/2` and the member `sources`: for each item, the set of the fields whose value reached it. The record has the marker `record/3` and the member `from`. The host uses `pass-3` for each new pass, and `v0.2.0` refuses such a state (#14).
   - A set has the names of fields and no value. It shows what a call received, and not what it used.
   - A state of an earlier release has no sources. The first `pass-3` gives each of its items the set `all`: the sources are not known.
-  - No operation withdraws a value yet. An event ID or a timer ID must not have a value of a user in it (E-1, T-1, V-11).
+  - An event ID or a timer ID must not have a value of a user in it (E-1, T-1, V-11).
+- New operation `host.Withdraw` (section 19). It erases each value of a field, and each record and each item that the value reached, in one transaction (#14).
+  - Facts that were made from the value also go. In a store of an earlier release, the sources are not known, so each fact of that state goes. The application must tell the person this before the withdrawal (G-12).
+  - The store gets a start record. `Host.Replay` continues from it with the new operation `replay-4`, and it gives the new results `erased`, `state-erased` and `start` (G-10).
+  - `host.Passes` does not give an erased pass. `host.Copy` accepts a store after a withdrawal (G-11).
+  - The ID of an event from the application must not start with `withdraw-` (E-3).
+  - `Host.Release` erases the results of calls that the store did not take. The next host does the search of F-9.
 - New operation `replay-3` (V-10). `Host.Replay` uses it for a store with a `record/3`, and its result then has the member `sourced` (#14).
 - The file `tests/requirements.json` names the test or the exception of each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
-- The set has 395 conformance vectors.
+- The set has 447 conformance vectors.
 
 ## v0.2.0
 
