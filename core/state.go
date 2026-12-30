@@ -7,11 +7,13 @@ import "slices"
 type timer struct {
 	id, typ, due string
 	set          int
+	from         set // The sources of the item (V-2), also in the types below.
 }
 
 type notification struct {
 	id, task string
 	body     value
+	from     set
 }
 
 type effect struct {
@@ -23,6 +25,7 @@ type effect struct {
 	task        string // Only for the kind deliver (F-2).
 	reason      string // Only for the state failed (F-2).
 	sequence    int    // The sequence of the event of its pass, from the ID (F-3).
+	from        set
 }
 
 type fact struct {
@@ -31,14 +34,17 @@ type fact struct {
 	source       string
 	event        string
 	confirmed    string // Only for a fact from a confirmation (A-11).
+	from         set
 }
 
 type proposal struct {
 	event, id, field, value, source string
+	from                            set
 }
 
 type instance struct {
 	id, task, status, event string
+	from                    set
 }
 
 type router struct {
@@ -46,6 +52,7 @@ type router struct {
 	state   value
 	receipt value
 	list    value
+	from    set
 }
 
 type state struct {
@@ -60,6 +67,8 @@ type state struct {
 	removed       []input     // The next revision of each field whose fact a group removed (A-21).
 	hasCalcs      bool        // The state has the member calculations.
 	router        *router     // nil before the first rank result that vazhi accepted (R-8).
+	names         *names      // The positions of the paths in the sets of the state.
+	sourced       bool        // The state has the marker state/2 and the member sources (V-2).
 }
 
 // numbered reads an ID of F-3 or K-2: the letter, the sequence of the event, "-" and a number from 1.
@@ -143,34 +152,43 @@ func inOrder(keys []string) bool {
 }
 
 // readState reads a state and checks the shape of P-6. Each member has its form, each list has its
-// order, and no list has one ID two times. Only a state for pass-2 has a calculation (second).
-func readState(data []byte, second bool) (*state, bool) {
+// order, and no list has one ID two times. Only a state for pass-2 or pass-3 has a calculation. Only a state for
+// pass-3 can be a state/2 (V-4).
+func readState(data []byte, f form) (*state, bool) {
+	second := f.second
 	v, err := readJSON(data)
-	if err != nil || v.kind != kindObject || !onlyText(v) || !isString(v, "ottam") || v.text("ottam") != "state/1" || !isString(v, "sequence") {
+	if err != nil || v.kind != kindObject || !onlyText(v) || !isString(v, "ottam") || !isString(v, "sequence") {
 		return nil, false
 	}
-	names := []string{"ottam", "sequence", "timers", "notifications", "effects", "facts", "proposals", "tasks"}
-	for _, name := range names[2:] {
+	sourced := f.third && v.text("ottam") == "state/2"
+	if v.text("ottam") != "state/1" && !sourced {
+		return nil, false
+	}
+	members := []string{"ottam", "sequence", "timers", "notifications", "effects", "facts", "proposals", "tasks"}
+	for _, name := range members[2:] {
 		if !isArray(v, name) {
 			return nil, false
 		}
 	}
 	held, hasRouter := v.get("router")
 	if hasRouter {
-		names = append(names, "router")
+		members = append(members, "router")
 	}
 	calcs, hasCalcs := v.get("calculations")
 	if hasCalcs && second {
-		names = append(names, "calculations")
+		members = append(members, "calculations")
 	}
 	removed, hasRemoved := v.get("removed")
 	if hasRemoved && second {
-		names = append(names, "removed")
+		members = append(members, "removed")
 	}
-	if !isObject(v, names...) {
+	if sourced {
+		members = append(members, "sources")
+	}
+	if !isObject(v, members...) {
 		return nil, false
 	}
-	s := &state{}
+	s := &state{names: &names{}}
 	var ok bool
 	if s.sequence, ok = count(v.text("sequence")); !ok {
 		return nil, false
@@ -319,6 +337,12 @@ func readState(data []byte, second bool) (*state, bool) {
 		}
 		s.router = r
 	}
+	if sourced {
+		held, _ := v.get("sources")
+		return s, s.readSources(held)
+	}
+	// V-4: an earlier state has no sources, so the sources of each entry are not known.
+	s.each(func(from *set) { *from = set{all: true} })
 	return s, true
 }
 
@@ -475,6 +499,9 @@ func (s *state) json() value {
 			removed.items = append(removed.items, obj("field", r.field, "revision", countText(r.revision)))
 		}
 		v = v.with("removed", removed)
+	}
+	if s.sourced {
+		v = v.with("ottam", str("state/2")).with("sources", s.sources())
 	}
 	return v
 }

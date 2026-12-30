@@ -26,7 +26,7 @@ var (
 	recordSome   = []string{"router", "admission", "action", "suggestion", "result", "ranked", "vazhi_reason", "router_after"}
 	// The members that the part record of Y-4 compares, in the order of the table of L-1.
 	recordOthers = []string{"event", "declaration", "reads", "router", "calls", "admission", "action", "suggestion", "result",
-		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations", "check_failures"}
+		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations", "check_failures", "from"}
 )
 
 // eachObject tells if the member is an array of objects with exactly these members, each a string.
@@ -67,14 +67,14 @@ func eventMember(v value) bool {
 }
 
 // recordShape tells if v has the shape of a pass record for a replay (Y-2, Y-11): the marker, each member
-// that each record has, no member that L-1 and L-4 do not name, and the form of each value. second is for
-// a record of pass-2.
-func recordShape(v value, second bool) bool {
+// that each record has, no member that L-1 and L-4 do not name, and the form of each value. f gives the
+// operation of the record.
+func recordShape(v value, f form) bool {
 	if v.kind != kindObject || !onlyText(v) {
 		return false
 	}
 	always, some, marker := recordAlways, recordSome, "record/1"
-	if second {
+	if f.second {
 		some = slices.Concat(recordSome, []string{"calculations", "check_failures"})
 		if _, has := v.get("check_failures"); has && !eachObject(v, "check_failures", "field", "code") {
 			return false
@@ -86,6 +86,12 @@ func recordShape(v value, second bool) bool {
 		if !isString(v, "event_tag") || !isTag(v.text("event_tag")) {
 			return false
 		}
+	}
+	if f.third {
+		if from, has := v.get("from"); !has || !fromShape(from) {
+			return false
+		}
+		always, marker = append(always, "from"), "record/3"
 	}
 	for _, name := range always {
 		if _, ok := v.get(name); !ok {
@@ -216,12 +222,21 @@ func pinnedFiles(files map[string][]byte, stored value) (declaration, graph, tab
 	return declaration, graph, table, hasGraph && hasTable
 }
 
-// span is the range of replay-2 (Y-11): the passes after the sequence after, with one key for each pass.
-// For the operation replay, second is false, and no pass is in the range.
+// span is the range of replay-2 (Y-11): the passes after the sequence after, with one key for each pass. For replay-3,
+// the passes after the sequence sourced are passes of pass-3 (V-10). operation is the last operation of the history.
 type span struct {
-	second bool
-	after  int
-	keys   [][]byte
+	operation      form
+	after, sourced int
+	keys           [][]byte
+}
+
+// form gives the operation of the pass with this sequence, with its key when there is one.
+func (r span) form(sequence int) form {
+	f := form{second: sequence > r.after, third: sequence > r.sourced}
+	if at := sequence - r.after - 1; f.second && at < len(r.keys) {
+		f.key = r.keys[at]
+	}
+	return f
 }
 
 // Replay does the operation replay (Y-1 to Y-8). files has the bytes of each declaration, graph and
@@ -232,12 +247,22 @@ func Replay(files, events, records [][]byte) Result {
 	if fault != nil {
 		return fault.result()
 	}
-	return replay(files, events, records, queued, span{after: len(events)})
+	return replay(files, events, records, queued, span{after: len(events), sourced: len(events)})
 }
 
 // Replay2 does the operation replay-2 (Y-11 to Y-13). after is the count of the last pass before the
 // range, as text, and keys has the key of each pass of the range. Each earlier pass gets the rules of Replay.
 func Replay2(files, events, records [][]byte, after []byte, keys [][]byte) Result {
+	return replayRange(files, events, records, after, nil, keys, form{second: true})
+}
+
+// Replay3 does the operation replay-3 (V-10). It is Replay2 for a history whose last passes are passes of Pass3. sourced
+// is the count of the last pass before them, as text.
+func Replay3(files, events, records [][]byte, after, sourced []byte, keys [][]byte) Result {
+	return replayRange(files, events, records, after, sourced, keys, form{second: true, third: true})
+}
+
+func replayRange(files, events, records [][]byte, after, sourced []byte, keys [][]byte, operation form) Result {
 	queued, fault := replayEvents(events)
 	if fault != nil {
 		return fault.result()
@@ -245,6 +270,12 @@ func Replay2(files, events, records [][]byte, after []byte, keys [][]byte) Resul
 	last, ok := count(string(after))
 	if !ok || last > len(events) {
 		return refuse("invalid-replay-input", "after").result()
+	}
+	first := len(events)
+	if operation.third {
+		if first, ok = count(string(sourced)); !ok || first < last || first >= len(events) {
+			return refuse("invalid-replay-input", "sourced").result()
+		}
 	}
 	legacy := false
 	for _, data := range records {
@@ -259,7 +290,7 @@ func Replay2(files, events, records [][]byte, after []byte, keys [][]byte) Resul
 	if legacy {
 		return refuse("legacy-record", "records").result()
 	}
-	return replay(files, events, records, queued, span{second: true, after: last, keys: keys})
+	return replay(files, events, records, queued, span{operation: operation, after: last, sourced: first, keys: keys})
 }
 
 // replayEvents reads the events of a replay and checks their envelope and their order (Y-2).
@@ -283,7 +314,7 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 		v, err := readJSON(data)
 		named, _ := v.get("event")
 		sequence, _ := count(named.text("sequence"))
-		if err != nil || !recordShape(v, sequence > r.after) {
+		if err != nil || !recordShape(v, r.form(sequence)) {
 			return refuse("invalid-replay-input", "records").result()
 		}
 		stored = append(stored, v)
@@ -303,7 +334,7 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 			return refuse("invalid-replay-input", "records").result()
 		}
 	}
-	if r.second {
+	if r.operation.second {
 		if len(events) == r.after {
 			return refuse("empty-replay", "events").result()
 		}
@@ -316,7 +347,7 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 		byDigest[digest(data)] = data
 	}
 	// Y-3: the replay starts from the state with the sequence 0 and no other entry.
-	held := &state{}
+	held := &state{names: &names{}}
 	passes := arr()
 	for i, v := range queued {
 		sequence := v.text("sequence")
@@ -339,10 +370,9 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 			entries := record.list("calls")
 			return listCaller{entries: entries, replay: true}, len(entries), true
 		}
-		var f form
-		if i >= r.after {
-			f = form{second: true, key: r.keys[i-r.after]}
-			// Y-12: a different tag stops the replay of the pass before the operation pass-2.
+		f := r.form(i + 1)
+		// Y-12: a different tag stops the replay of the pass before the operation of the pass.
+		if f.second {
 			if !hmac.Equal([]byte(eventTag(f.key, events[i])), []byte(record.text("event_tag"))) {
 				held = nil
 				entry("different", "part", "event")
@@ -374,8 +404,11 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 		}
 	}
 	result := obj("status", "ok")
-	if r.second {
+	if r.operation.second {
 		result = result.with("after", str(countText(r.after)))
+	}
+	if r.operation.third {
+		result = result.with("sourced", str(countText(r.sourced)))
 	}
 	return Result{Status: "ok", json: result.with("passes", passes)}
 }

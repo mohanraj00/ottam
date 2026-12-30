@@ -31,7 +31,7 @@ func main() {
 type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
-	Key, After, Calculations                                            *[]byte
+	Key, After, Sourced, Calculations                                   *[]byte
 	Files, Events, Records, Keys                                        *[][]byte
 }
 
@@ -63,7 +63,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Calculations}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
 	exact := func(wanted ...*[]byte) bool {
@@ -123,10 +123,16 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.Pass2JSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls, *c.Key), nil
-	case "replay", "replay-2":
-		second := c.Operation == "replay-2"
+	case "pass-3":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event, c.Calls, c.Key) {
+			return core.Result{}, fault
+		}
+		return core.Pass3JSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls, *c.Key), nil
+	case "replay", "replay-2", "replay-3":
+		third := c.Operation == "replay-3"
+		second := third || c.Operation == "replay-2"
 		for _, input := range single {
-			if (input != nil) != (second && input == c.After) {
+			if (input != nil) != (second && input == c.After || third && input == c.Sourced) {
 				return core.Result{}, fault
 			}
 		}
@@ -135,8 +141,11 @@ func operate(c call) (core.Result, error) {
 				return core.Result{}, fault
 			}
 		}
-		if second != (c.After != nil) || second != (c.Keys != nil) {
+		if second != (c.After != nil) || third != (c.Sourced != nil) || second != (c.Keys != nil) {
 			return core.Result{}, fault
+		}
+		if third {
+			return core.Replay3(*c.Files, *c.Events, *c.Records, *c.After, *c.Sourced, *c.Keys), nil
 		}
 		if second {
 			return core.Replay2(*c.Files, *c.Events, *c.Records, *c.After, *c.Keys), nil
