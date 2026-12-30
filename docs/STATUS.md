@@ -1,6 +1,6 @@
 # Status
 
-2026-12-12. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The first release is `v0.1.0`. The [release notes](releases/v0.1.0.md) give its content, its stability statement and its limits.
+2026-12-29. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The newest release is `v0.2.0`. The [release notes](releases/v0.2.0.md) give its content, its compatibility with `v0.1.0` and its limits.
 
 ## Specification
 
@@ -23,7 +23,7 @@
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.1.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
 The module has two commands:
 
@@ -32,7 +32,7 @@ The module has two commands:
 
 ## Host
 
-[host/](../host) is the Go module of the host for one process (#11). In this repository, it uses the core of the checkout. Its module needs the core `v0.1.0` and the vazhi core `v0.1.0`.
+[host/](../host) is the Go module of the host for one process (#11). In this repository, it uses the core of the checkout. Its module needs the core `v0.2.0` and the vazhi core `v0.2.0`.
 
 - `host.Start` does the operation `start`. If the core refuses, the loop does not start.
 - `Submit` does the operation `intake` and puts an accepted event in the queue, with the time of the host and the next sequence.
@@ -43,7 +43,7 @@ The module has two commands:
 
 After a stop, the first `Step` gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
-The first release has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
+The host has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 
 ## Example
 
@@ -51,11 +51,9 @@ The first release has no delivery channel (T-7): the host records each delivery 
 
 ## Release
 
-The release `v0.1.0` has three tags on one commit: `v0.1.0`, `core/v0.1.0` and `host/v0.1.0`. The owner made the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name.
+Each release has three tags on one commit, for example `v0.2.0`, `core/v0.2.0` and `host/v0.2.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
 
-After the tags, a module outside this repository got `core` and `host` `v0.1.0` from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
-
-After the release, `main` has the rules of four cases that the specification of `v0.1.0` does not give (#31, #32, #33 and #34). The [changelog](../CHANGELOG.md) gives them. No release has them.
+After the tags of `v0.1.0`, a module outside this repository got `core` and `host` `v0.1.0` from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`. For `v0.2.0`, this check comes after the tags.
 
 ## Next
 

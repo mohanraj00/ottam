@@ -2,7 +2,12 @@
 
 Each release has an entry. The newest entry is first.
 
-## Unreleased
+## v0.2.0
+
+Release v0.2.0 is the second release. The formats and the API are not stable before 1.0. The [release notes](docs/releases/v0.2.0.md) give the content, the compatibility with v0.1.0 and the limits of the release.
+
+- The core uses the vazhi core `v0.2.0`. That release writes receipts with the marker `receipt/2`, and it accepts a receipt with the marker `receipt/1`. No conformance vector changed for it.
+- The module of the host needs the core `v0.2.0`.
 
 - **Change of behavior:** no listener gets the event of a refused suggestion (P-10, U-6). In `v0.1.0`, each listener got it. No listener gets the event of a refused action, as in `v0.1.0` (#31). If a store has a pass of `v0.1.0` with a refused suggestion and a listener, the replay of that pass gives `different`.
 - `start` refuses an input `scripts` that is not an array of strings with the new reason code `invalid-scripts` (H-5). The function `core.StartJSON` takes `scripts` as a JSON text (#33).
