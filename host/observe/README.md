@@ -20,7 +20,22 @@ Before any run, these are the expected outcomes:
 - Replay gives five `equal` comparisons, no new delivery and no application calls. Recovery gives one result pass. A closed recorder gives no report and the same state and pass results.
 - Separate toy shop: an order of weight 2, zone 4 gives price 6.00, one calculation call and successful replay. An error from the calculation gives `failed` with no raw error in diagnostics.
 
-Measurement: 60 consecutive paired trials of the library workload, alternating baseline-first and observed-first. No excluded warm-up trials. Each trial times the complete sequence after the initial start, including refusal, duplicate, timeout, retry, stop, restart, late result and replay. Each operation is also timed from before its call until return. All attempts are included; each trial must have the expected results above. Report nearest-rank p50 and p95 (ceil(p*n)), count and total elapsed for both modes, and the percentage change in p95 of the complete sequence. The comparison target is <=5% for this workload. Do not stop a run to remove a slow sample. The toy shop is a correctness fixture, outside this measurement.
+Paired report (`TestObserverMeasurement`): 60 consecutive paired trials of the library workload, alternating baseline-first and observed-first. No excluded warm-up trials. Each trial times the complete sequence after the initial start, including refusal, duplicate, timeout, retry, stop, restart, late result and replay. Each operation is also timed from before its call until return. All attempts are included; each trial must have the expected results above. Report nearest-rank p50 and p95 (ceil(p*n)), count and total elapsed for both modes, and the percentage change in p95 of the complete sequence. Do not stop a run to remove a slow sample. The toy shop is a correctness fixture, outside this measurement. This report has no limit, because it cannot find a change of 5%: with no recorder in either mode (`OTTAM_OBSERVER_CONTROL=1`), 5 of 20 runs gave more than 5%.
+
+Direct cost (`TestObserverDirectCost`): the target is at most 5% of the library workload. The share is (21 attempts x the p95 of the batch means + one life of a recorder) / the p50 of 60 sequences with no recorder. A batch is 105,000 pairs of `Begin` and `End` on a full ring of 64 entries, and there are 60 batches. A life is `New`, an empty `Snapshot` and `Close`. In the same run, a control adds a wait of 10% of the sequence, and the method must then give more than 5%, else the run fails. The method measures the time in the recorder only. It does not measure indirect effects, for example on the processor cache or on concurrent calls.
+
+Result on 2026-12-30, one run, Linux, 8 vCPUs, Go 1.27.2, `GOMAXPROCS=2`:
+
+| Value | Result |
+|---|---:|
+| Share of the recorder in one sequence | 0.079% |
+| Share with the added wait (control) | 10.18% |
+| p50 of the sequence with no recorder | 10.34 ms |
+| One life of a recorder | 2.9 µs |
+| Paired report, recorder in the second mode, p95 | +2.2% |
+| Paired report, no recorder in either mode, p95 | -5.6% |
+
+Before this method, two paired runs with the limit of 5% gave 18.20% and 8.28%. They are misses of that method. The [method](https://github.com/mohanraj00/ottam/pull/95#issuecomment-8236913216) was set before the run, and the [result](https://github.com/mohanraj00/ottam/pull/95#issuecomment-8236944522) gives the evidence.
 
 The actual device store, withdrawal list, restore, typed binding and render still require the released Aavanam and Mugham contracts. Vazhi core v0.2.0 is the host module's current pin. The `v0.2.0` Ottam tags contain F-9 and M-1 to M-9. The v0.3.0 release has the writer, source, withdrawal, context and state lifetime rules. The device store and binding integrations still need their own producer pins.
 

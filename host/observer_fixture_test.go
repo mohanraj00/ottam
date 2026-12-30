@@ -378,6 +378,8 @@ func TestObserverMeasurement(t *testing.T) {
 	if os.Getenv("OTTAM_OBSERVER_MEASURE") != "1" {
 		t.Skip("measurement is opt-in")
 	}
+	// The control of the trial has no recorder in either mode.
+	control := os.Getenv("OTTAM_OBSERVER_CONTROL") == "1"
 	const pairs = 60
 	type key struct {
 		stage  observe.Stage
@@ -387,7 +389,7 @@ func TestObserverMeasurement(t *testing.T) {
 	for i := range pairs {
 		for _, mode := range []int{i % 2, 1 - i%2} {
 			meter := &observerMeter{}
-			if mode == 1 {
+			if mode == 1 && !control {
 				var err error
 				meter.recorder, err = observe.New(64, time.Minute)
 				if err != nil {
@@ -400,7 +402,7 @@ func TestObserverMeasurement(t *testing.T) {
 				k := key{sample.stage, sample.result}
 				all[mode][k] = append(all[mode][k], sample.elapsed)
 			}
-			if mode == 1 {
+			if mode == 1 && !control {
 				report := meter.recorder.Snapshot()
 				if report.Discarded != 0 || len(report.Entries) != len(meter.samples) {
 					t.Fatalf("pair %d lost observations: %+v", i, report)
