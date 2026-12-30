@@ -32,6 +32,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `B` | Copy of a user |
 | `W` | Writer of a store |
 | `V` | Sources of a value |
+| `G` | Withdrawal of a value |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -89,13 +90,14 @@ In this specification, these terms have one meaning:
 | `invalid-calculations` | In the JSON form of `start`, the input `calculations` does not have the shape of H-6. | | H-6 |
 | `calculation-missing` | The application did not register a calculation of the declaration. | subject | H-6 |
 | `calculation-mismatch` | The digest of a registered calculation is not the digest in the declaration. | subject | H-6 |
-| `reserved-event-id` | The ID of an event from the application starts with `timer-` or `result-`. | | E-3, E-5 |
+| `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
-| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. | | Y-2, Y-11, V-10 |
-| `invalid-key` | The key of `pass-2` or `pass-3` does not have 32 bytes. | | P-12 |
+| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
+| `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
+| `invalid-withdrawal-input` | In `withdraw`, the records do not agree with the sequences of the store, or a later event of the queue is not in its order. | | G-4 |
 | `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
 | `empty-replay` | The range of `replay-2` or `replay-3` has no pass. | | Y-11 |
 
@@ -393,7 +395,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 2 | The event is JSON that N-1 permits. | `invalid-json` |
 | 3 | The event is an object with exactly the members `id`, `source`, `type` and `data`. `id`, `source` and `type` are strings, and `data` is an object. | `invalid-event` |
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
-| 5 | `id` does not start with `timer-` or `result-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
+| 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
 | 7 | The kind of the type is `submission`, `action` or `suggestion`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
@@ -402,7 +404,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 
 **E-4.** An event that `intake` refuses MUST NOT go into the queue, and no pass occurs for it. The host gives the refusal to the sender as the status of the event.
 
-**E-5.** The host MUST NOT put an event in the queue when the store of the user already has an event with the same `id`. The status of that event is `duplicate`, and nothing changes. The host gives each event that it makes an ID by a fixed rule. A timer event has the ID `timer-`, the ID of the timer, `-` and `set` of the timer (T-1). A result event has the ID `result-` and the ID of the effect (F-6). The limits of T-1, N-5 and F-3 keep each of these IDs in 64 bytes. Thus a second result of one effect is a duplicate.
+**E-5.** The host MUST NOT put an event in the queue when the store of the user already has an event with the same `id`. The status of that event is `duplicate`, and nothing changes. The host gives each event that it makes an ID by a fixed rule. A timer event has the ID `timer-`, the ID of the timer, `-` and `set` of the timer (T-1). A result event has the ID `result-` and the ID of the effect (F-6). A withdrawal event has the ID `withdraw-` and an ID of the application (G-2). The limits of T-1, N-5 and F-3 keep each of these IDs in 64 bytes. Thus a second result of one effect is a duplicate.
 
 **E-6.** `data` MUST have exactly the members of its kind, with these values:
 
@@ -512,12 +514,13 @@ Later sections add members to this table.
 | `state` | The sequence of the last commit | 1 | The state after that commit (P-6) |
 | `effect` | The sequence of the event of the pass | The number of the effect (F-3) | The effect record as the pass wrote it (F-2) |
 | `delivery` | The sequence of the event of the pass | The number of the effect | The delivery request (T-7) |
+| `start` | The sequence of the event of the withdrawal | 1 | The start record (G-7) |
 
 A read of records MUST name the kinds that it needs, and the store MUST NOT give a record of a different kind. Thus a read of the events or of the pass records gives no key (P-13).
 
 **P-18.** A commit has a list of the references that the store erases and a list of the records that the store writes. In the transaction of P-9, the store MUST erase first and then write. The store MUST refuse a commit that erases a reference which the store does not have. It MUST also refuse a commit that writes a reference which the store has at that point. After an erase, no operation of the store gives the bytes of that record, and the store MUST remove them from each place that it controls, for example an index, a cache or an earlier version of the record. An erase MUST NOT change a number of P-15, and it MUST NOT permit a second event with the ID of an erased event (E-5). At each commit, the host erases the `state` record of the commit before it.
 
-Note: P-18 is about the store that the host uses. A database can keep erased bytes for some time in free pages, in its transaction log, in a replica or in a backup. The author of a store must say where this occurs and for how long. In this version, no operation of ottam erases a fact of a user. The removal of A-21 is not an erase.
+Note: P-18 is about the store that the host uses. A database can keep erased bytes for some time in free pages, in its transaction log, in a replica or in a backup. The author of a store must say where this occurs and for how long. Section 19 gives the erase of a value. The removal of A-21 is not an erase.
 
 Example: the first event of a user. The state before the pass:
 
@@ -662,7 +665,7 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 
 **A-15.** The pass of a submission MUST do the admission first. Then it gives the event to the listeners of its type (P-10).
 
-**A-16.** These parts are for a later form: the withdrawal of a fact and the erase of its values, the link between a fact and a component of the UI, the admission of facts from a document, and the screen of chat text for identifiers.
+**A-16.** These parts are for a later form: the link between a fact and a component of the UI, the admission of facts from a document, and the screen of chat text for identifiers.
 
 **A-17.** A submission of the group form (E-7) has one group of changes. The gate MUST admit all changes of the group or none. The rules of A-4 and A-9 for separate proposals and for confirmations are only for the other form. For a group, the gate MUST do these checks in this order. It MUST do each check for each change and, for the checks 1 and 2, for each entry of `checks`. If a check fails one time or more, the gate does not do the next check, and it refuses the group.
 
@@ -687,7 +690,7 @@ The revision of a field is the revision of its fact, or its revision in the memb
 
 **A-21.** A change with `remove` takes the fact of its field out of the member `facts`. The state MUST then have the field in the member `removed`: an array of objects, each with exactly the members `field` and `revision`, in the byte order of the paths. `revision` is the revision of the fact plus 1, thus `2` or more, and the entry of `admission` has the same revision. The next admitted value of the field, also from a submission of the other form, has the revision in `removed` plus 1, and it takes the field out of `removed`. Thus a value never comes back with an earlier revision, and an edit from a page that shows the removed value gets `stale-edit`. A state with no such field MUST NOT have the member `removed`. A field MUST NOT be in `facts` and in `removed`. The operation `pass` does not have this member and refuses the state with `invalid-state`.
 
-A removal says that the value does not apply now. It is not a withdrawal (A-16) and MUST NOT be shown to a person as an erase: the events, the records and the calls keep the earlier value, and a replay of an earlier pass does not change. The rules for a field with no fact apply after the removal: a need can become not met (S-2), and a calculation can have a missing input (M-4). An open proposal for the field stays open.
+A removal says that the value does not apply now. It is not a withdrawal (G-1) and MUST NOT be shown to a person as an erase: the events, the records and the calls keep the earlier value, and a replay of an earlier pass does not change. The rules for a field with no fact apply after the removal: a need can become not met (S-2), and a calculation can have a missing input (M-4). An open proposal for the field stays open.
 
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 
@@ -1216,3 +1219,114 @@ Example: `desk.branch` and `desk.shelf` have one fact type, and `fee.fine` has a
 | The fact `fee.fine` | `fee.fine` | `2` |
 
 `from` of the first pass is `["desk.branch", "fee.fine"]`, and `from` of the second pass is `["desk.branch", "desk.shelf"]`. A withdrawal of the branch erases the branch and the shelf. The fact `fee.fine` stays.
+
+## 19. Withdrawal of a value
+
+A person can take back a value that they gave. This section gives the operation that erases the value and each record that the value reached. It uses the sources of section 18.
+
+**G-1.** A withdrawal names one field. It erases each value of that field in the store of the user, and each record and each item of the state that has the field in its sources. A set `all` has each field. A removal of A-21 is a change of a fact. It is not a withdrawal, and it erases nothing.
+
+**G-2.** Only the application asks for a withdrawal, after it checked the person. A script and a model MUST NOT ask for it. The application gives the host an ID of 55 bytes maximum and a field path. The host MUST put this event in the queue, with the rules of P-2 and E-5:
+
+| Member | Value |
+|---|---|
+| `id` | `withdraw-` and the ID that the application gave |
+| `source` | `host` |
+| `type` | `withdrawal` |
+| `data` | An object with exactly one member, `field`, the field path |
+
+A field that the declaration does not name is permitted, because the store can have a value from an earlier declaration. The declaration does not name the type `withdrawal` for this event. An event is a withdrawal event only if each value of this table is correct. No other event has a `data` of this form (E-6), so a declaration can have an event type with the name `withdrawal`. The operation `pass` and its later forms refuse a withdrawal event with `invalid-event`.
+
+**G-3.** The withdrawal takes its place in the queue. When the event is the next event of the queue, the host MUST do the operation `withdraw` in place of a pass. Each earlier event has its pass before it. An event that the application puts in the queue later is a new submission: it can give a value of the field again.
+
+**G-4.** The operation `withdraw` takes these inputs: `declaration`, `graph`, `table`, `state` and `event` of `pass-3`, `records`, an array of each pass record and each start record of the store, in the order of their sequences, `queued`, an array of each event of the queue after the withdrawal event, in the order of the sequences, and `key`, a new key of 32 bytes. The operation MUST do these checks in this order. The first check that fails gives the refusal:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks of C-2 pass. | The input of C-2 | The codes of C-2 |
+| 2 | V-4 accepts the state. | `state` | `invalid-state` |
+| 3 | The event is a withdrawal event (G-2). | `event` | `invalid-event` |
+| 4 | `sequence` of the event is `sequence` of the state plus 1. | `event` | `out-of-order` |
+| 5 | Each record is an object. It has a marker `record/1`, `record/2`, `record/3` or `start/1`, and it has `event` in the form of L-1. A `record/3` has `from` in the form of V-9, and a `start/1` has the shape of G-7. The sequences are in order, and no sequence occurs two times. The sequences from 1 to the sequence of the state that have no record are exactly the sequences in `erased` of the last start record. If there is no start record, each sequence has a record. | `records` | `invalid-withdrawal-input` |
+| 6 | Each event of `queued` has the envelope of E-1, and their sequences follow the sequence of the withdrawal event with no gap. | `queued` | `invalid-withdrawal-input` |
+| 7 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
+
+A refusal is a fault of the host or of the store. The host MUST stop the loop of that user, as P-5 says for a pass. The operation makes no call of the application.
+
+**G-5.** The operation MUST make the new state from the state of V-4 with these changes, in this order. An item is affected if its set has the field of the withdrawal or is `all`.
+
+1. For each affected fact, take it out of `facts` and put its field in `removed` with its revision plus 1. For each affected entry of `removed`, increase its revision by 1. The set of each of these entries becomes the empty set. A field that never had a fact gets no entry.
+2. Remove each affected proposal, task instance, timer, notification and effect record, in each state of the effect. Remove `router` if it is affected.
+3. Remove each effect record of the kind `deliver` whose task instance is not in the state now, and the notification of that effect.
+4. Remove each entry of `calculations` whose set `result` is affected, and each affected mark of the other entries.
+5. Make one effect of the kind `rank` (R-2) with the facts that stay. Its set is the union of the sets of the outcomes in `met` of its request.
+6. Do the rules of M-4 and then of F-8. The new effects have the declaration of the operation.
+7. Set `sequence` to the sequence of the event, and make the table again (V-8).
+
+An item that is not affected stays with its set and its revision. An effect that stays keeps its state, and its result comes later. After these changes, no set of the state has the field, and no set is `all`.
+
+Note: the new `rank` effect has a larger sequence than each other one, so the late result of an earlier `rank` effect that stays gets `superseded` (R-5).
+
+**G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each pass record that is affected, and the sequence of each start record that is affected. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
+
+The operation MUST also find each event of `queued` that a value of the field reached. An event of the kind `result` or `suggestion` is affected if its set of V-5, from the state before G-5, has the field or is `all`. In place of an affected event, the store gets an event with the same members, apart from one value: for a result, `result` is `{"call": "none"}`, and for a suggestion, `suggested` is an empty array. The other kinds have no value from the state, so they stay. The later pass of such a result gives `unknown-effect`, because the effect is not in the state.
+
+**G-7.** The operation MUST make one start record. A replay continues from it. It MUST be an object with exactly these members:
+
+| Member | Value |
+|---|---|
+| `ottam` | The string `start/1` |
+| `event` | `id`, `type` and `sequence` of the withdrawal event, in the form of L-1 |
+| `declaration` | `version` and `digest` of the declaration of the operation |
+| `erased` | Each sequence before the withdrawal that has no event in the store after it. It is an array of objects with exactly the members `first` and `last`, each a count: the first and the last sequence of a part with no gap. The parts are in order, and the sequence after a part has an event or a start record. |
+| `state` | The complete state of G-5 |
+| `tag` | `hmac-sha256:` and the HMAC-SHA-256 of the canonical text of the record with no member `tag`, with the key of the withdrawal, in the form of L-5 |
+
+`erased` has the sequences that this withdrawal erases, and the sequences in `erased` of the last start record before it. The sequence of the withdrawal event itself is not in `erased`. The canonical text of a JSON value is UTF-8 with no space between the parts, with the members of each object in the byte order of their names. In a string, only these characters have an escape: `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r`, and `\u00` with two lowercase hex digits for each other character before the space.
+
+The start record is the receipt of the withdrawal. It MUST NOT have the field path of the withdrawal, a value of an erased record or a digest of one.
+
+**G-8.** The result of `withdraw` MUST be `ok` with these members and no other: `status`, `state`, `effects`, the effect records that the operation made, `start`, the start record, `erase`, an array of the sequences of G-6 as counts, in order, and `queued`, an array of each event that replaces an affected event. The host MUST do all of this in one transaction of the store (P-9, P-18):
+
+- It erases each record of the kinds `event`, `pass`, `key`, `effect`, `delivery` and `start` that has a sequence of `erase`. An effect record of an erased pass goes also if its own set does not have the field, because the store has no set for it.
+- It erases each event that `queued` replaces, and it writes the new event with the same sequence.
+- It erases the state of the commit before. It writes the new state, the new effect records, the start record, and the key of the withdrawal as a record of the kind `key`.
+
+If the transaction fails, nothing changes, and the host does the withdrawal again with a new key. After the transaction, the host MUST NOT put a result in the queue for an effect that G-5 removed, and it MUST NOT keep a copy of an erased record in its memory. The store keeps the ID of each erased event, so a second copy of it gets `duplicate` (E-5).
+
+**G-9.** The host MUST use the operation `replay-4` for a store that has a start record. Each pass record of such a store is a `record/3` (G-6). The operation takes these inputs: `files` of Y-2, `events`, each event of the store that has a pass, `records`, its pass records, `keys`, the key of each pass, `starts`, the start records, and `start_keys`, the key of each start record. Each array is in the order of the sequences. The operation MUST do these checks in this order, and each one gives the reason code `invalid-replay-input`:
+
+| Order | Check | Input |
+|---|---|---|
+| 1 | Each event has the envelope of E-1. The sequences increase. | `events` |
+| 2 | Each pass record has the shape of V-9 with the marker `record/3`. The events and the pass records match one to one (Y-2). | `records` |
+| 3 | There is one start record or more. Each one has the shape of G-7, V-4 accepts its state as a `state/2`, and the sequence of that state is the sequence of the record. The sequences increase, and no event has one of them. | `starts` |
+| 4 | The sequences before the last start record with no event and no start record are exactly the sequences in its `erased`. Each sequence after it has an event, with no gap. | `starts` |
+| 5 | `keys` has one key for each pass record, and each key has 32 bytes. | `keys` |
+| 6 | `start_keys` has one key for each start record, and each key has 32 bytes. | `start_keys` |
+
+**G-10.** `replay-4` MUST start from the state of Y-3. For each sequence from 1 to the largest one, it MUST give one of these results:
+
+| Sequence | Result | State after it |
+|---|---|---|
+| In `erased` of the last start record | `erased` | None |
+| Of a start record whose tag is correct | `start` | The state of the start record, with `sent` for each `pending` effect (F-5) |
+| Of a start record whose tag is not correct | `different` with the part `start` | None |
+| Of a pass, when there is no state because a pass before it is erased | `state-erased` | None |
+| Of each other pass | The result of Y-12 with the operation `pass-3` | The state of Y-8 |
+
+`state-erased` applies until the next start record. If a different cause removed the state before that, the result is `inputs-unavailable` (Y-8). The replay MUST NOT give `equal` for a pass that it did not run. The result MUST be `ok` with exactly the members `status` and `passes`, and `passes` has the form of Y-7 with one object for each sequence.
+
+A start record is not a proof of the withdrawal: the inputs of the withdrawal are erased, so the replay does not calculate its state again.
+
+**G-11.** A copy of a user (section 16) MUST accept a store with a start record. In step 3 of B-5, a sequence of `erased` of the last start record and the sequence of a start record have no event and no pass record. In step 6, the replay is `replay-4`. In step 7, the results `equal`, `erased`, `state-erased` and `start` pass. Each other result gives `replay-not-equal`.
+
+**G-12.** The erase applies to the store that the host uses. An application that offers a withdrawal MUST tell the person these limits before the withdrawal, and also the limits of V-11:
+
+- Facts that were made from the value also go. For a store with passes of an earlier release, the sources are not known, so each fact of that state goes.
+- A delivery or a request that already left does not come back.
+- A copy in a different store, a replica, a backup or the log of a database stays until its owner erases it.
+
+The application MUST NOT say that each copy of the value is erased.
+
+Example: a member of the library desk gives the branch `North` and the fine `4` in one form. The two fields have different fact types, and no outcome uses the fine. Event 1 has the two values. Event 2 is the result of the `rank` effect `e1-1`, which has the source branch. Event 3 withdraws the branch. The pass records of 1 and 2 have the branch in `from`, so the store erases the sequences 1, 2 and 3. The fact of the branch goes, and `removed` has the branch with the revision `2`. The fine stays with the revision `1`. The operation makes the effect `e3-1` of the kind `rank`. Event 4 is its result, and event 5 changes the fine to `5`. The replay gives `erased` for 1 and 2, `start` for 3, and `equal` for 4 and 5.
