@@ -26,7 +26,7 @@ Each release has an entry. The newest entry is first.
   - The ID of an event from the application must not start with `withdraw-` (E-3).
   - `Host.Release` erases the results of calls that the store did not take. The next host does the search of F-9.
 - New operation `replay-3` (V-10). `Host.Replay` uses it for a store with a `record/3`, and its result then has the member `sourced` (#14).
-- The file `tests/requirements.json` names the test or the exception of each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
+- The file `tests/requirements.json` names the test, the exception or the duty of another party for each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
 - The set has 456 conformance vectors.
 
 ## v0.2.0
