@@ -98,6 +98,7 @@ In this specification, these terms have one meaning:
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
 | `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
 | `invalid-withdrawal-input` | In `withdraw`, the records do not agree with the sequences of the store, or a later event of the queue is not in its order. | | G-4 |
+| `sources-unknown` | A withdrawal erases a value of a different field only because the sources of that value are not known, and the event does not accept this. | | G-4 |
 | `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
 | `empty-replay` | The range of `replay-2` or `replay-3` has no pass. | | Y-11 |
 
@@ -1233,7 +1234,9 @@ A person can take back a value that they gave. This section gives the operation 
 | `id` | `withdraw-` and the ID that the application gave |
 | `source` | `host` |
 | `type` | `withdrawal` |
-| `data` | An object with exactly one member, `field`, the field path |
+| `data` | An object with the member `field`, the field path. It can also have the member `unknown_sources` with the value `erase`. It has no other member. |
+
+The set `all` of a value from an earlier release does not say that the withdrawn value reached it. The withdrawal of one field can thus erase each value of the person. The member `unknown_sources` says that the application accepts this for the withdrawal. Before the host puts the event in the queue, it MUST do the checks 2 and 8 of G-4 with the present state. If the check 8 fails, the host MUST give the application the refusal `sources-unknown`, and it MUST NOT put the event in the queue. The store then keeps each record, and the application can ask again with the same ID and with `unknown_sources`. A pass of `pass-3` gives no fact and no open proposal the set `all` if no fact and no open proposal has it before the pass (V-5, V-7). Thus the check 8 also passes in the turn of the event. The application MUST NOT ask for a withdrawal while a host of an earlier release can do a pass of that user: that host cannot do the withdrawal, and it writes values with no sources.
 
 A field that the declaration does not name is permitted, because the store can have a value from an earlier declaration. An event is a withdrawal event only if each value of this table is correct. No kind of E-6 has a `data` of this form. Thus the operation `pass` and its later forms refuse a withdrawal event with `invalid-event`, also when the declaration has an event type with the name `withdrawal`. If the status is `duplicate`, the store had an event with that ID before, and the application MUST use a different ID for a new withdrawal.
 
@@ -1250,8 +1253,9 @@ A field that the declaration does not name is permitted, because the store can h
 | 5 | Each record is an object with a marker `record/1`, `record/2`, `record/3` or `start/1`, and with `event` in the form of L-1. A `record/3` has `from` in the form of V-9. A `start/1` has the form of G-7. Each sequence from 1 to the sequence of the state occurs one time: in a record, or in `erased` of the last start record. No other sequence occurs. | `records` | `invalid-withdrawal-input` |
 | 6 | Each event of `queued` has the envelope of E-1, and the sequences follow the sequence of the withdrawal event with no gap. | `queued` | `invalid-withdrawal-input` |
 | 7 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
+| 8 | `data` of the event has `unknown_sources`, or each fact and each open proposal with the set `all`, after the conversion of V-4, is of the field of the withdrawal. | `event` | `sources-unknown` |
 
-A refusal is a fault of the host or of the store. The host MUST stop the loop of that user, as P-5 says for a pass. The operation makes no call of the application. It cannot find a `from` or a set that a different program changed in the store.
+The check 8 reads only facts and open proposals, because only they have a value that a person gave. The set `all` of a different item, for example of a task, does not cause this refusal, and G-5 removes that item. A refusal of the operation changes nothing in the store. In the turn of the event, a refusal is a fault of the host or of the store. The host MUST stop the loop of that user, as P-5 says for a pass. The operation makes no call of the application. It cannot find a `from` or a set that a different program changed in the store.
 
 **G-5.** The operation MUST convert the state by V-4 and then make the new state, a `state/2`, with these changes in this order. An item is affected if its set has the field of the withdrawal or is `all`.
 
@@ -1333,11 +1337,12 @@ The result `start` proves only that the start record has its tag. The inputs of 
 
 **G-12.** The erase applies to the store that the host uses. An application that offers a withdrawal MUST tell the person these limits before the withdrawal, and also the limits of V-11:
 
-- Facts that were made from the value also go. An item from an earlier release has no known sources, so it goes also.
+- Facts that were made from the value also go.
+- If the host refused the withdrawal with `sources-unknown`, each value from the earlier release goes, also if it has no relation to the withdrawn value. The person gives these values again if they are necessary.
 - Work that ottam accepted before the withdrawal can still occur before it. A delivery or a request that left does not come back.
 - A copy in a different store, a replica, a backup or the log of a database stays until its owner erases it.
 - The store keeps the ID of each event and the name of the field. These show that an event occurred and that the field had a value.
 
-The application MUST NOT say that each copy of the value is erased.
+The application MUST NOT say that each copy of the value is erased. It MUST NOT send `unknown_sources` before the person saw what goes and accepted it.
 
 Example: a member of the library desk gives the branch `North` and the fine `4` in one form. The two fields have different fact types, and no outcome uses the fine. Event 1 has the two values, and its pass makes the effect `e1-1` of the kind `rank`. Its set has the two fields, because R-2 adds each new revision. Event 2 withdraws the branch, and the result of `e1-1` waits as event 3. The pass record of 1 has the branch in `from`, so the store erases the sequences 1 and 2. The fact of the branch goes, and `removed` has the branch with the revision `2`. The fine stays with the revision `1`. The effect `e1-1` goes, the operation makes the effect `e2-1`, and event 3 becomes a result with no value. Event 4 is the result of `e2-1`, and event 5 changes the fine to `5`. The replay gives `erased` for 1, `start` for 2, and `equal` for 3, 4 and 5.

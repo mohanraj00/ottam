@@ -1,0 +1,21 @@
+{
+  "id": "withdraw-unknown-own-field",
+  "clauses": ["G-4", "G-5"],
+  "title": "The state/1 of an earlier release has only the branch, and the person withdraws the branch. No value of a different field goes, so the event does not need unknown_sources.",
+  "operation": "withdraw",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "1", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "withdraw-w2", "source": "host", "type": "withdrawal", "time": "2026-12-20T10:00:00Z", "sequence": "2", "data": {"field": "member.branch"}}},
+  "records": [{"json": {"ottam": "record/2", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}}}],
+  "queued": [],
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "effects": [{"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "withdraw-w2"}],
+    "start": {"ottam": "start/1", "event": {"id": "withdraw-w2", "type": "withdrawal", "sequence": "2"}, "erased": [{"first": "1", "last": "1"}], "state": {"ottam": "state/2", "sequence": "2", "timers": [], "notifications": [], "effects": [{"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "pending", "event": "withdraw-w2"}], "facts": [], "proposals": [], "tasks": [], "removed": [{"field": "member.branch", "revision": "2"}], "sources": {"fields": [], "timers": [], "notifications": [], "effects": [""], "facts": [], "proposals": [], "tasks": [], "removed": [""]}}, "tag": "hmac-sha256:0352ac54601e750490e469534dcb432932cee01a5163e5b3142e042b018f3b53"},
+    "erase": ["1", "2"],
+    "queued": []
+  }
+}

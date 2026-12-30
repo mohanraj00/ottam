@@ -1,0 +1,20 @@
+{
+  "id": "withdraw-sources-unknown-proposal",
+  "clauses": ["G-2", "G-4"],
+  "title": "No fact has the set all, but the open proposal of the title has it. The event has no unknown_sources.",
+  "operation": "withdraw",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [{"event": "form-1", "id": "p2", "field": "reservation.title", "value": "Maps", "source": "model"}], "tasks": [], "sources": {"fields": ["member.branch"], "timers": [], "notifications": [], "effects": [], "facts": ["8"], "proposals": ["all"], "tasks": []}}},
+  "event": {"json": {"id": "withdraw-w2", "source": "host", "type": "withdrawal", "time": "2026-12-20T10:00:00Z", "sequence": "2", "data": {"field": "member.branch"}}},
+  "records": [{"json": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "from": "all"}}],
+  "queued": [],
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "withdraw-unknown-proposal",
+  "expected": {
+    "status": "refused",
+    "reason": "sources-unknown",
+    "input": "event"
+  }
+}
