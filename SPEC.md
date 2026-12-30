@@ -1105,3 +1105,89 @@ Two hosts can open one store at the same time, for example during an update of a
 **W-6.** The role stops each write of an earlier writer. It does not stop a call that the earlier writer started. Thus, after a change of the writer, a `rank` call or a `calculate` call can occur two times with the same request. A `deliver` effect can get the result `unknown`, although the earlier writer knows the result. A form with a delivery channel needs a check at the receiver of the delivery.
 
 Example: a server of the library desk starts a new process before the old process stops. The old host has the role, and it wrote `sent` for the effect `e3-1`. The old process loses its connection, and the store ends the role. The new host gets the role, finds that `e3-1` has no result event, and puts the result `unknown` in the queue. The old host then sends its result event. The store refuses it with `writer-lost`, and the old host stops its loop. An event that a member sends to the old process still goes into the queue.
+
+## 18. Sources of a value
+
+**V-1.** The operation `pass-3` takes the inputs of `pass-2` (P-12) and does the pass by the rules of `pass-2`, with the differences of this section. It also keeps the sources of each item. The sources of an item are the set of the fields whose value reached the item, direct or indirect. The set has field paths and no value. A withdrawal of a field, in a later form, uses these sets to find what it erases. The operations `pass` and `pass-2` keep no sources.
+
+**V-2.** The state of `pass-3` MUST have the marker `state/2`, the members of P-6 by the same conditions, and one more member, `sources`. The state before the first pass has the sequence `0`, no entry in each array, and the `sources` of a state with no entry. `sources` MUST be an object with these members and no other:
+
+| Member | Value | Present |
+|---|---|---|
+| `fields` | The table: each field path that is in one set or more, in the byte order of the paths, with no path two times | Always |
+| `facts`, `proposals`, `tasks`, `timers`, `notifications`, `effects` | An array with one set for each entry of the member of the state with that name, in the same order | Always |
+| `removed` | An array with one set for each entry of `removed` | Only when the state has `removed` |
+| `calculations` | An array with one object for each entry of `calculations`, with exactly two members: `result`, a set, and `marks`, an array with one set for each mark of the entry | Only when the state has `calculations` |
+| `router` | A set | Only when the state has `router` |
+
+**V-3.** A set MUST be a string in one of these two forms:
+
+- A bitmap: lowercase hex digits, one digit for each 4 paths of `fields`, and one more digit for the paths that remain. The first path is the largest bit of the first digit. A bit that has no path MUST be `0`. When `fields` is empty, the bitmap is the empty string.
+- The string `all`: the sources are not known. A set of this form has each field, also a field that is not in `fields`.
+
+The union of two sets is `all` when one of them is `all`. Example: `fields` has five paths. The set of the first path and the fifth path is `88`. The set of the second path is `40`.
+
+**V-4.** `pass-3` accepts a state with the marker `state/1` only as the state of an earlier `pass` or `pass-2`. Then each entry has the set `all`, because that state has no sources. The new state MUST have the marker `state/2`. A state with the marker `state/2` and a member `sources` that does not have the shape of V-2 is refused with `invalid-state` (P-5, check 2). The operations `pass` and `pass-2` refuse the marker `state/2` with the same code.
+
+**V-5.** The set of an event is:
+
+| Kind of the event | Set |
+|---|---|
+| `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A field that is only in `checks` is not in the set, because no value of it is in the event and no decision gets it (A-18). |
+| `action` | Empty. The step is a new input of the person. |
+| `suggestion` | The set of the member `router` of the state before the pass. If that state has no such member, the set is empty. |
+| `timer` | The set of the timer. If check of T-3 fails, the set is `all`. |
+| `result` | The set of the effect record. If the state has no such effect record (F-7, check 1), the set is `all`. |
+
+**V-6.** The set of a call of the application is the union of the sets of its inputs:
+
+| Call | Set |
+|---|---|
+| `decide` | The field of the offer, the set of the open proposal that the confirmation names, and the set of each fact in `facts` of its input |
+| `decide-group` | The field of each change of the group, and the set of each fact in `before` and in `facts` of its input. A fact that the group makes has the fields of all changes. |
+| `authorize` | The set of the event |
+| A script call | The set of the event, the set of the task instance, and the set of each fact in `facts` of its input |
+
+A refused output does not change the set of its call.
+
+**V-7.** A pass MUST give each item that it makes or changes this set:
+
+| Item | Set |
+|---|---|
+| A new revision of a fact, and an entry of `removed` | The set of the call that decided it |
+| A fact with an equal offer (A-12) | No change |
+| An open proposal | The field of the proposal |
+| An outcome of a need that is `met` | The union of the sets of the facts of its rule (S-1) |
+| A `rank` effect | The union of the sets of the outcomes in `met` of its request, and of the sets of the new revisions and of the new entries of `removed` of the pass |
+| The member `router` | The set of its `rank` effect. An accepted suggestion does not change it. |
+| A task instance that an accepted action starts | The set of the event, and the sets of the outcomes in `met` that vazhi got (S-3) |
+| A task instance that a listener starts | The set of the event |
+| A task instance after a script call | The union of its earlier set and the set of the call, also when the core refuses the output |
+| A timer, a notification and its `deliver` effect | The set of the script call that asked for it |
+| A `calculate` effect | The union of the sets of the facts in its request |
+| `result` of a calculation entry | The set of the last `calculate` effect of the entry. If the entry has no such effect, the set is empty. |
+| A mark | The set of the call that refused the offer. If a check of the gate refused it before a call, the set is the field of the offer, or the fields of all changes of the group. |
+
+When an effect becomes `sent`, `done` or `failed`, its set does not change.
+
+**V-8.** At the end of the pass, the core MUST make the table `fields` again from the sets that stay, and it MUST write each set over the new table. Thus two states with the same entries and the same sets have the same bytes.
+
+**V-9.** The record of `pass-3` MUST have the marker `record/3`, the members of `record/2` by the same conditions, and the member `from` after `codes`. `from` is the string `all`, or an array of field paths in byte order: the union of the set of the event and of the set of each call, each effect that the pass made, each outcome in `needs`, each task instance in `tasks`, each entry of `calculations` and the member `router` after the pass. The members `reads` and `facts` have only names and revisions of fields, so they add nothing. A withdrawal of a field that is in `from` erases all records with the sequence of that pass.
+
+**V-10.** The operation `replay-3` takes the inputs of `replay-2` (Y-11) and one more input, `sourced`, a count: the sequence of the last pass before the first `record/3`. It MUST do each pass with a larger sequence with `pass-3` and the rules of `replay-2`, and each other pass by the rules of `replay-2`. The comparison of `from` is a part of row 8 of Y-4.
+
+**V-11.** The sources show what a decision or a call received. They do not show what it used. They do not show these relations, and an application MUST tell the person about them before a withdrawal:
+
+- The application, a model outside ottam or the person copied a value into a different field.
+- A person selected a step from a list, and the withdrawn value changed that list.
+- An ID has a value in it. The application MUST NOT put a value of a user in an ID, because the store keeps the ID of an erased event (P-18).
+
+Example: `desk.branch` and `desk.shelf` have one fact type, and `fee.fine` has a different one. The first submission offers the branch `North` and the fine `4`. The `decide` call for the branch gets no fact, and the call for the fine gets no fact, because no fact of its fact type exists. The second submission offers the shelf `7`, and its `decide` call gets the branch. Then the sets of the facts are:
+
+| Fact | Set | Bitmap over `desk.branch`, `desk.shelf`, `fee.fine` |
+|---|---|---|
+| `desk.branch` | `desk.branch` | `8` |
+| `desk.shelf` | `desk.branch`, `desk.shelf` | `c` |
+| `fee.fine` | `fee.fine` | `2` |
+
+A withdrawal of the branch erases the branch and the shelf. The fine stays. The event of the first submission has the branch and the fine, so its records go, and the fact of the fine stays in the state.
