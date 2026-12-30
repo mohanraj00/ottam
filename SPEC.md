@@ -37,7 +37,7 @@ In this specification, these terms have one meaning:
 - "The core" is an implementation of the pure function of ottam and of its operations.
 - "The host" is the part of ottam that starts first, calls the core, commits each transition and does each effect.
 - "The application" is the code of the owner that uses ottam. "The owner" is the owner of the application.
-- "Vazhi" is the router. This specification uses the vazhi specification with the rule version `1`, as the vazhi release `v0.1.0` has it. A clause of that specification has the word "vazhi" before its ID, for example vazhi C-9.
+- "Vazhi" is the router. This specification uses the vazhi specification as the vazhi release `v0.2.0` has it. That release writes the rule version `2`, and it reads a receipt with the rule version `1` or `2`. A clause of that specification has the word "vazhi" before its ID, for example vazhi C-9.
 
 ## 2. Results and reason codes
 
@@ -710,7 +710,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 ### Router call
 
-**R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The replay also uses `replay` (Y-5). The vazhi specification with the rule version `1` defines each one.
+**R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The replay also uses `replay` (Y-5). The vazhi specification defines each one. A `rank` request of ottam has no member `focus` (U-9).
 
 **R-2.** A pass that admits a new revision of one fact or more (A-12) MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
 
