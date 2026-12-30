@@ -501,7 +501,22 @@ func resultShape(kind string, result value) bool {
 	return false
 }
 
-// result is the pass of a result event (F-7, R-5, R-6, T-4, K-6).
+// receiptAgrees is the check of R-9: the receipt of a rank result with the status ok is pending, and it
+// agrees with the request of the effect and with the list of the result.
+func receiptAgrees(request, result value) bool {
+	if result.text("status") != "ok" {
+		return true
+	}
+	receipt, _ := result.get("receipt")
+	if _, complete := receipt.get("suggested"); complete {
+		return false
+	}
+	inner, _ := request.get("request")
+	return sameMember(receipt, request, "graph") && sameMember(receipt, request, "table") &&
+		sameMember(receipt, inner, "state") && sameMember(receipt, inner, "policy") && sameMember(receipt, result, "list")
+}
+
+// result is the pass of a result event (F-7, R-9, R-5, R-6, T-4, K-6).
 func (p *pass) result() {
 	result, _ := p.e.data.get("result")
 	at := slices.IndexFunc(p.s.effects, func(e effect) bool { return e.id == p.e.data.text("effect") })
@@ -518,7 +533,7 @@ func (p *pass) result() {
 	switch {
 	case e.declaration != p.d.digest:
 		code = "declaration-changed"
-	case !resultShape(e.kind, result):
+	case !resultShape(e.kind, result), e.kind == "rank" && !receiptAgrees(e.request, result):
 		code = "invalid-result"
 	case e.kind == "rank" && p.newerRank(e.sequence):
 		code = "superseded"

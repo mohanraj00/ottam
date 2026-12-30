@@ -63,6 +63,13 @@ type Host struct {
 	// results has each result event that the store did not take (F-6). The next Step puts it in the
 	// queue before it does a different effect or a pass.
 	results []kept
+	// rank does the call of a rank effect (R-4). A test replaces it.
+	rank func(graph, table, request []byte) []byte
+}
+
+// localRank is a local call of the vazhi core. The result of vazhi has no change (R-4).
+func localRank(graph, table, request []byte) []byte {
+	return vazhi.Rank(graph, table, request).JSON()
 }
 
 // kept is a result event that is not in the queue.
@@ -108,7 +115,7 @@ func Start(c Config) (*Host, error) {
 	if r := core.Start(c.Activation, c.Declaration, c.Graph, c.Table, scripts); r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
 	}
-	return &Host{c: c}, nil
+	return &Host{c: c, rank: localRank}, nil
 }
 
 // envelope gives an event with its full envelope (E-1), as one JSON object.
@@ -251,25 +258,29 @@ func (h *Host) effects(state []byte) error {
 		if err != nil {
 			return err
 		}
-		var result, delivery []byte
+		// Each check of the request comes before the write of sent. Thus no fault of the request can
+		// leave an effect that is sent and has no call.
+		var delivery []byte
+		var call func() []byte
 		switch effect.kind {
 		case "rank":
-			// R-4: a local call of the vazhi core. The result of vazhi is the result of the event, with no change.
 			var request json.RawMessage
 			if err := member(effect.request, "request", &request); err != nil {
 				return err
 			}
-			result = vazhi.Rank(h.c.Graph, h.c.Table, request).JSON()
+			call = func() []byte { return h.rank(h.c.Graph, h.c.Table, request) }
 		case "deliver":
-			// T-7: the first release has no delivery channel. The host records the request.
-			delivery, result = effect.request, []byte(`{"delivery":"delivered"}`)
+			// T-7: the first release has no delivery channel. The write of sent also records the request.
+			delivery = effect.request
+			call = func() []byte { return []byte(`{"delivery":"delivered"}`) }
 		default:
 			return errors.New("ottam: the state has an effect of a kind that the host does not know")
 		}
-		// The host writes sent before it starts the call (F-4).
+		// The host writes sent before it starts the call (F-4). If the write fails, no call occurs.
 		if err := h.c.Store.WriteSent(sent, delivery); err != nil {
 			return err
 		}
+		result := call()
 		data, err := encode(struct {
 			Effect string          `json:"effect"`
 			Result json.RawMessage `json:"result"`

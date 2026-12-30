@@ -281,6 +281,58 @@ func TestResultAfterFailedEnqueue(t *testing.T) {
 	}
 }
 
+// ordered is a store that adds the name of each write to a list. WriteSent fails while fault is not nil.
+type ordered struct {
+	*Memory
+	calls *[]string
+	fault error
+}
+
+func (o *ordered) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	*o.calls = append(*o.calls, "enqueue "+id)
+	return o.Memory.Enqueue(id, make)
+}
+
+func (o *ordered) Commit(t Transition) error {
+	*o.calls = append(*o.calls, "commit")
+	return o.Memory.Commit(t)
+}
+
+func (o *ordered) WriteSent(state, delivery []byte) error {
+	*o.calls = append(*o.calls, "sent")
+	if o.fault != nil {
+		return o.fault
+	}
+	return o.Memory.WriteSent(state, delivery)
+}
+
+// F-4: the host writes sent before it starts the rank call. If the write fails, no call occurs, and the
+// next Step writes sent again and then does the call one time.
+func TestSentBeforeRank(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	var calls []string
+	store := &ordered{Memory: &Memory{}, calls: &calls, fault: errors.New("the store did not write sent")}
+	h := start(t, desk(t, store, &now))
+	h.rank = func(graph, table, request []byte) []byte {
+		calls = append(calls, "rank")
+		return localRank(graph, table, request)
+	}
+	submit(t, h, form, "queued")
+	if done, err := h.Step(); !done || !errors.Is(err, store.fault) {
+		t.Fatalf("the step gave %v, %v", done, err)
+	}
+	if got, want := strings.Join(calls, ", "), "enqueue form-1, commit, sent"; got != want {
+		t.Fatalf("with a failed write of sent, the calls are %q, want %q", got, want)
+	}
+	calls, store.fault = nil, nil
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(calls, ", "), "sent, rank, enqueue result-e1-1, commit"; got != want {
+		t.Fatalf("the calls are %q, want %q", got, want)
+	}
+}
+
 func TestSubmitStatus(t *testing.T) {
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	store := &Memory{}
