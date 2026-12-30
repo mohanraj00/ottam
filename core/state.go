@@ -57,6 +57,7 @@ type state struct {
 	proposals     []proposal
 	tasks         []instance
 	calcs         []calcState // In the byte order of their IDs (M-3).
+	removed       []input     // The next revision of each field whose fact a group removed (A-21).
 	hasCalcs      bool        // The state has the member calculations.
 	router        *router     // nil before the first rank result that vazhi accepted (R-8).
 }
@@ -161,6 +162,10 @@ func readState(data []byte, second bool) (*state, bool) {
 	calcs, hasCalcs := v.get("calculations")
 	if hasCalcs && second {
 		names = append(names, "calculations")
+	}
+	removed, hasRemoved := v.get("removed")
+	if hasRemoved && second {
+		names = append(names, "removed")
 	}
 	if !isObject(v, names...) {
 		return nil, false
@@ -280,6 +285,23 @@ func readState(data []byte, second bool) (*state, bool) {
 	if !inOrder(keys) {
 		return nil, false
 	}
+	if hasRemoved {
+		if !revisionList(v, "removed") || len(removed.items) == 0 {
+			return nil, false
+		}
+		keys = nil
+		for _, item := range removed.items {
+			revision, _ := count(item.text("revision"))
+			if revision < 1 || s.hasFact(item.text("field")) {
+				return nil, false
+			}
+			s.removed = append(s.removed, input{field: item.text("field"), revision: revision})
+			keys = append(keys, item.text("field"))
+		}
+		if !inOrder(keys) {
+			return nil, false
+		}
+	}
 	if hasCalcs {
 		if s.hasCalcs = true; !s.readCalcs(calcs) {
 			return nil, false
@@ -349,7 +371,9 @@ func (s *state) set(f fact) (int, bool) {
 	at, held := slices.BinarySearchFunc(s.facts, f.field, func(h fact, field string) int { return compare(h.field, field) })
 	switch {
 	case !held:
-		f.revision = 1
+		// A-21: a field whose fact went out has an earlier revision.
+		f.revision = s.revision(f.field) + 1
+		s.removed = slices.DeleteFunc(s.removed, func(r input) bool { return r.field == f.field })
 		s.facts = slices.Insert(s.facts, at, f)
 	case s.facts[at].value == f.value:
 		return s.facts[at].revision, false
@@ -444,6 +468,13 @@ func (s *state) json() value {
 	}
 	if s.hasCalcs {
 		v = v.with("calculations", calcList(s.calcs, true))
+	}
+	if len(s.removed) > 0 {
+		removed := arr()
+		for _, r := range s.removed {
+			removed.items = append(removed.items, obj("field", r.field, "revision", countText(r.revision)))
+		}
+		v = v.with("removed", removed)
 	}
 	return v
 }

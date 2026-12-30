@@ -118,6 +118,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-decision-output` | The output of a `decide` call does not have the shape of A-8, or the output of a `decide-group` call does not have the shape of A-18. | A-8, A-9, A-18 |
 | `stale-edit` | The expected revision of a field is not its revision before the pass. | A-17, L-6 |
 | `group-refused` | A different part of the group is the cause of its refusal. | A-19 |
+| `fact-missing` | A change removes the fact of a field that has no fact. | A-17 |
 | `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
 | `task-not-active` | The result of a `deliver` effect is for a task instance that is not `active`. | K-6 |
 | `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state, or the result of a `calculate` effect is not the result that the calculation waits for. | R-5, M-6 |
@@ -409,7 +410,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 
 **E-7.** A submission can have the group form. Then `data` MUST have exactly the members `group` and `checks`:
 
-- `group` is an array of 1 to 1,024 changes. A change is an object with exactly the members `id`, an ID, `field`, a field path, `source`, the string `user`, `expected_revision`, a count, and `value`, a string.
+- `group` is an array of 1 to 1,024 changes. A change is an object with exactly the members `id`, an ID, `field`, a field path, `source`, the string `user`, `expected_revision`, a count, and one of these two members: `value`, a string, or `remove`, the string `yes`.
 - `checks` is an array of 0 to 1,024 objects, each with exactly the members `field`, a field path, and `expected_revision`, a count. It names the fields that the person read for the edit and did not change.
 
 Two changes MUST NOT have the same `id`, and a path MUST NOT occur two times in the two arrays together. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8). The operation `pass` does not have this form and refuses it with `invalid-event` (P-5, check 3). A confirmation and a proposal of a model are only for the other form. A group with one change is an edit of one field from a known revision.
@@ -467,6 +468,7 @@ A refusal of `pass` is a fault of the host, of the store or of the input `calls`
 | `tasks` | The task instances | K-1 |
 | `router` | The last vazhi state, receipt and list. Only after the first `rank` result that vazhi accepted. | R-6, R-8 |
 | `calculations` | The state of each calculation. Only after a `pass-2` with a declaration of the second form. | M-3 |
+| `removed` | The revision of each field whose fact a group removed. Only when there is one. | A-21 |
 
 Later sections add members to this table.
 
@@ -631,10 +633,10 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 |---|---|---|
 | 1 | The declaration has the field. | `unknown-field` |
 | 2 | `expected_revision` is the revision of the field before the pass. | `stale-edit` |
-| 3 | The value has the type of the field, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). | The code of A-5 |
+| 3 | For a change with `value`: the value has the type of the field, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact. | The code of A-5, or `fact-missing` |
 | 4 | The application admits the group (A-18). | `refused-by-application` or `invalid-decision-output` |
 
-The revision of a field is the revision of its fact. It is `0` for a field that never had a fact. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
+The revision of a field is the revision of its fact, or its revision in the member `removed` of the state (A-21). It is `0` for a field that never had a fact. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
 
 **A-18.** The decision of the application on a group is one call, `decide-group`. Its input is an object with these members: `event`, the ID of the event, `group`, the array of E-7, `before`, the facts before the pass of the fields that the group changes, and `facts`, each fact of the state that the group makes (A-20). The two arrays have the objects of A-11 in the byte order of the paths. The output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `failures`, an array of 1 or more objects, each with exactly two members: `id`, the ID of a change of the group, and `code`, an ID that the application selects. Two entries of `failures` MUST NOT have the same `id`. The application names each change that is a cause of its refusal. If the output has a different shape, each change gets the code `invalid-decision-output`. An application with no such call gives an empty output, and the core MUST NOT use the call `decide` in its place.
 
@@ -645,6 +647,10 @@ The revision of a field is the revision of its fact. It is `0` for a field that 
 - each other change has the code `group-refused`: a different part of the group is the cause.
 
 **A-20.** If each check passes, the pass writes each change to the facts by A-12, and each entry of `admission` has the result `admitted` and the revision. For the rank effect (R-2), the listeners (P-10) and the calculations (M-4), the group is one admission: they read the facts after the last change.
+
+**A-21.** A change with `remove` takes the fact of its field out of the member `facts`. The state MUST then have the field in the member `removed`: an array of objects, each with exactly the members `field` and `revision`, in the byte order of the paths. `revision` is the revision of the fact plus 1, and the entry of `admission` has the same revision. The next admitted value of the field, also from a submission of the other form, has the revision in `removed` plus 1, and it takes the field out of `removed`. Thus a value never comes back with an earlier revision, and an edit from a page that shows the removed value gets `stale-edit`. A state with no such field MUST NOT have the member `removed`. A field MUST NOT be in `facts` and in `removed`. The operation `pass` does not have this member and refuses the state with `invalid-state`.
+
+A removal says that the value does not apply now. It is not a withdrawal (A-16) and MUST NOT be shown to a person as an erase: the events, the records and the calls keep the earlier value, and a replay of an earlier pass does not change. The rules for a field with no fact apply after the removal: a need can become not met (S-2), and a calculation can have a missing input (M-4). An open proposal for the field stays open.
 
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 

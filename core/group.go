@@ -2,14 +2,29 @@ package core
 
 import "slices"
 
-// A group of changes: the gate admits all changes or none (SPEC.md, A-17 to A-20).
+// A group of changes: the gate admits all changes or none (SPEC.md, A-17 to A-21).
 
-// revision gives the revision of a field in the state, and 0 for a field with no fact (A-17).
+// revision gives the revision of a field in the state, and 0 for a field that never had a fact (A-17).
 func (s *state) revision(field string) int {
 	if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == field }); at >= 0 {
 		return s.facts[at].revision
 	}
+	if at := slices.IndexFunc(s.removed, func(r input) bool { return r.field == field }); at >= 0 {
+		return s.removed[at].revision
+	}
 	return 0
+}
+
+func (s *state) hasFact(field string) bool {
+	return slices.ContainsFunc(s.facts, func(f fact) bool { return f.field == field })
+}
+
+// remove takes the fact of a field out of the state and keeps its next revision (A-21).
+func (s *state) remove(field string) {
+	revision := s.revision(field) + 1
+	s.facts = slices.DeleteFunc(s.facts, func(f fact) bool { return f.field == field })
+	at, _ := slices.BinarySearchFunc(s.removed, field, func(r input, field string) int { return compare(r.field, field) })
+	s.removed = slices.Insert(s.removed, at, input{field: field, revision: revision})
 }
 
 // admitGroup is the admission gate for a group. It tells if the gate admitted the group.
@@ -34,7 +49,15 @@ func (p *pass) admitGroup() bool {
 			if offered, change := c.get("value"); change {
 				return p.gate(c.text("field"), offered.str, "user")
 			}
-			return "" // An entry of checks.
+			if _, remove := c.get("remove"); remove {
+				if !slices.Contains(p.d.fields[c.text("field")].sources, "user") {
+					return "source-not-permitted"
+				}
+				if !p.s.hasFact(c.text("field")) {
+					return "fact-missing"
+				}
+			}
+			return "" // An entry of checks has no value.
 		},
 	} {
 		failed := false
@@ -87,7 +110,7 @@ func (p *pass) admitGroup() bool {
 		p.offers = append(p.offers, mark{field: field, event: p.e.id})
 		p.admission = append(p.admission, p.changeEntry(c).with("result", str("admitted")).with("revision", str(countText(revision))))
 	}
-	p.s.facts = next.facts
+	p.s.facts, p.s.removed = next.facts, next.removed
 	return true
 }
 
@@ -114,11 +137,15 @@ func (p *pass) refuseGroup(group []value, codes []string, application map[string
 	}
 }
 
-// changed gives a state with the facts after the group, by the rule of A-12. It does not change the state of
+// changed gives a state with the facts after the group, by the rules of A-12 and A-21. It does not change the state of
 // the pass.
 func (p *pass) changed(group []value) *state {
-	next := &state{facts: slices.Clone(p.s.facts)}
+	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed)}
 	for _, c := range group {
+		if _, remove := c.get("remove"); remove {
+			next.remove(c.text("field"))
+			continue
+		}
 		next.set(fact{field: c.text("field"), value: c.text("value"), source: "user", event: p.e.id})
 	}
 	return next

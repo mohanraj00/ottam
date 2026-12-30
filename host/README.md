@@ -79,5 +79,6 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 
 - Give each change the revision that the person saw, in `expected_revision`. If the fact has a newer revision at the pass, the gate refuses the group with `stale-edit`. Give the fields that the person only read in `checks`.
 - Give the decision in `Config.DecideGroup`. Its input has the facts before the group and the facts after it.
+- A change with `remove` takes a fact out of the state. This is not an erase: the events and the records keep the earlier value. Do not tell the person that the value is erased.
 - If the gate refuses the group, keep the text of the person in the form, show the present facts, and let the person decide. Do not send the edit again with a newer revision without the person.
 - The other form of a submission, with `proposals` and `confirms`, has no expected revision. An edit in that form can replace a newer value.

@@ -46,17 +46,23 @@ func family(t testing.TB, store Store) Config {
 	}
 }
 
-// edit gives a submission with a group. Each change has the text "field expected-revision value".
+// edit gives a submission with a group. Each change has the text "field expected-revision value", and
+// the value "-" removes the fact.
 func edit(id string, changes ...string) string {
 	group := []string{}
 	for i, change := range changes {
 		part := strings.SplitN(change, " ", 3)
+		if part[2] == "-" { // The change removes the fact.
+			group = append(group, fmt.Sprintf(`{"id": "p%d", "field": "membership.%s", "source": "user", "expected_revision": "%s", "remove": "yes"}`, i+1, part[0], part[1]))
+			continue
+		}
 		group = append(group, fmt.Sprintf(`{"id": "p%d", "field": "membership.%s", "source": "user", "expected_revision": "%s", "value": "%s"}`, i+1, part[0], part[1], part[2]))
 	}
 	return `{"id": "` + id + `", "source": "desk-app", "type": "member-form", "data": {"group": [` + strings.Join(group, ", ") + `], "checks": []}}`
 }
 
-// The person changes the type of the membership and the number of the persons in one edit. A second page
+// The person changes the type of the membership and the number of the persons, and removes the name of the
+// second person, in one edit. A second page
 // sends an edit from the earlier revision.
 func Example_group() {
 	t, store := &testing.T{}, &Memory{}
@@ -67,9 +73,9 @@ func Example_group() {
 	}
 	// The two pages send their edits before the first pass, so the queue has both.
 	for _, event := range []string{
-		edit("form-1", "kind 0 family", "persons 0 2"),
+		edit("form-1", "kind 0 family", "persons 0 2", "second_name 0 Ana"),
 		edit("form-2", "kind 1 single"),
-		edit("form-3", "kind 1 single", "persons 1 1"),
+		edit("form-3", "kind 1 single", "persons 1 1", "second_name 1 -"),
 		edit("form-4", "kind 1 family", "persons 1 3"),
 	} {
 		if _, err := h.Submit([]byte(event)); err != nil {
@@ -99,9 +105,9 @@ func Example_group() {
 	replay, err := h.Replay()
 	fmt.Println(strings.Count(string(replay.JSON()), `"result":"equal"`), "of", len(passes), "passes equal,", err)
 	// Output:
-	// kind admitted 1, persons admitted 1
+	// kind admitted 1, persons admitted 1, second_name admitted 1
 	// kind refused refused-by-application
-	// kind admitted 2, persons admitted 2
+	// kind admitted 2, persons admitted 2, second_name admitted 2
 	// kind refused stale-edit, persons refused stale-edit
 	// 6 of 6 passes equal, <nil>
 }
