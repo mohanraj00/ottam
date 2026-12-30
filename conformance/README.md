@@ -58,7 +58,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `replay` or `replay-2`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `replay`, `replay-2` or `replay-3`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -72,12 +72,14 @@ The inputs of each operation have these names. The specification uses the same n
 | `intake` | `declaration`, `graph`, `table`, `event` | E-3 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
+| `pass-3` | The inputs of `pass-2` | V-1 |
 | `replay` | `files`, `events`, `records`, each an array of inputs | Y-2 |
 | `replay-2` | The inputs of `replay`, `after`, and `keys`, an array of inputs | Y-11 |
+| `replay-3` | The inputs of `replay-2`, and `sourced` | V-10 |
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6). The inputs `scripts`, `calculations` and `calls` are JSON texts: the array of H-5, the array of H-6 and the array of P-8.
 
-The codes of X-7 of a `pass` vector or of a `pass-2` vector are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
+The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
 
 ## Input
 

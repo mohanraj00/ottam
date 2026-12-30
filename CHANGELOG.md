@@ -15,8 +15,13 @@ Each release has an entry. The newest entry is first.
 - A submission can have a group of changes (E-7). The gate admits all changes or none, and the application decides one time on the complete group (A-17 to A-20). Each change has the revision that the person saw, and a different revision gives the code `stale-edit`. Only `pass-2` accepts a group (#66).
 - A change of a group can remove a fact (A-21). The state then has the new member `removed` with the next revision of the field, and `v0.2.0` refuses such a state. A removal is not an erasure: the events and the records keep the earlier value (#66).
 - New member `Config.DecideGroup` of the host and new interface `core.GroupDecider`. If the application gives no such function, the gate refuses each group (#66).
+- New operation `pass-3` (section 18). The new state has the marker `state/2` and the member `sources`: for each item, the set of the fields whose value reached it. The record has the marker `record/3` and the member `from`. The host uses `pass-3` for each new pass, and `v0.2.0` refuses such a state (#14).
+  - A set has the names of fields and no value. It shows what a call received, and not what it used.
+  - A state of an earlier release has no sources. The first `pass-3` gives each of its items the set `all`: the sources are not known.
+  - No operation withdraws a value yet. An event ID or a timer ID must not have a value of a user in it (E-1, T-1, V-11).
+- New operation `replay-3` (V-10). `Host.Replay` uses it for a store with a `record/3`, and its result then has the member `sourced` (#14).
 - The file `tests/requirements.json` names the test or the exception of each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
-- The set has 330 conformance vectors.
+- The set has 395 conformance vectors.
 
 ## v0.2.0
 

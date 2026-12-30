@@ -6,12 +6,17 @@ import "slices"
 
 // mark is a refused value that the user offered for an input (M-7). In the work of a pass, an empty code is
 // an admitted value.
-type mark struct{ field, event, code string }
+type mark struct {
+	field, event, code string
+	from               set
+}
 
-// input is a fact that a calculation read, by its field and its revision (M-3).
+// input is a fact that a calculation read, by its field and its revision (M-3). An input of a calculation has no set,
+// because the entry has it. Only an entry of removed has one (V-2).
 type input struct {
 	field    string
 	revision int
+	from     set
 }
 
 // calcState is the state of one calculation (M-3).
@@ -23,6 +28,7 @@ type calcState struct {
 	value                   string // Only with the status current.
 	code                    string // Only with the status failed.
 	field                   string // Only with the code calculation-input-missing.
+	from                    set    // The sources of the result. Each mark has its own set (V-2).
 }
 
 // fail gives the entry the status failed (M-6).
@@ -48,7 +54,7 @@ func (p *pass) calculate() {
 		if at := slices.IndexFunc(earlier, func(e calcState) bool { return e.id == c.id }); at >= 0 {
 			held = earlier[at]
 		}
-		inputs, values, missing := p.inputs(c)
+		inputs, values, from, missing := p.inputs(c)
 		if held.id == "" || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || (held.status == "waiting" && held.effect == "") {
 			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, marks: held.marks}
 			if missing != "" {
@@ -56,8 +62,8 @@ func (p *pass) calculate() {
 				held.field = missing
 				p.codes = append(p.codes, held.code)
 			} else {
-				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values)})
-				held.status, held.effect = "waiting", p.made[len(p.made)-1].id
+				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values), from: from})
+				held.status, held.effect, held.from = "waiting", p.made[len(p.made)-1].id, from
 			}
 		}
 		held.marks = marksAfter(c, held.marks, p.offers)
@@ -82,9 +88,10 @@ func calculationRequest(id, digest string, inputs value) value {
 	return obj("calculation", id, "digest", digest, "inputs", inputs)
 }
 
-// inputs gives the facts of the fields of a calculation, their values for the request, and the first field
-// with no fact.
-func (p *pass) inputs(c calculation) (inputs []input, values value, missing string) {
+// inputs gives the facts of the fields of a calculation, their values for the request, the union of their sets, and
+// the first field with no fact.
+func (p *pass) inputs(c calculation) (inputs []input, values value, from set, missing string) {
+	var sets []set
 	values = arr()
 	for _, path := range c.fields {
 		at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == path })
@@ -95,10 +102,10 @@ func (p *pass) inputs(c calculation) (inputs []input, values value, missing stri
 			continue
 		}
 		f := p.s.facts[at]
-		inputs = append(inputs, input{field: path, revision: f.revision})
+		inputs, sets = append(inputs, input{field: path, revision: f.revision}), append(sets, f.from)
 		values.items = append(values.items, obj("field", path, "revision", countText(f.revision), "value", f.value))
 	}
-	return inputs, values, missing
+	return inputs, values, union(sets...), missing
 }
 
 // marksAfter gives the marks of a calculation after the offers of a pass, in the byte order of the fields.

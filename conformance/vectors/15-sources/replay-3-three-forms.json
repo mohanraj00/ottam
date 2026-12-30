@@ -1,0 +1,18 @@
+{
+  "id": "replay-3-three-forms",
+  "clauses": ["V-10"],
+  "title": "A store with one pass of pass, one pass of pass-2 and one pass of pass-3. The third event is an empty submission, so its record has an empty from.",
+  "operation": "replay-3",
+  "files": [{"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"}, {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"}],
+  "events": [{"text": "{\"id\":\"chat-1\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:05:00Z\",\"sequence\":\"1\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"member.branch\",\"value\":\"South\",\"source\":\"model\"}],\"confirms\":[]}}"}, {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:06:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[],\"confirms\":[{\"event\":\"chat-1\",\"proposal\":\"p1\"}]}}"}, {"text": "{\"id\":\"form-9\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:30:00Z\",\"sequence\":\"3\",\"data\":{\"proposals\":[],\"confirms\":[]}}"}],
+  "records": [{"json": {"ottam": "record/1", "event": {"id": "chat-1", "type": "member-form", "sequence": "1"}, "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": [{"event": "chat-1", "proposal": "p1", "field": "member.branch", "result": "proposed"}]}}, {"json": {"ottam": "record/2", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:ecd72d60a12015f852a891d7bd307e5e84bec2086cc945599d27b1cc7a1a3382", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "decide", "input": {"field": "member.branch", "value": "South", "source": "model", "event": "form-2", "facts": []}, "output": {"decision": "admit"}}], "effects": [{"id": "e2-1", "kind": "rank"}], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}], "needs": [], "codes": [], "admission": [{"event": "chat-1", "proposal": "p1", "field": "member.branch", "result": "admitted", "revision": "1"}]}}, {"json": {"ottam": "record/3", "event": {"id": "form-9", "type": "member-form", "sequence": "3"}, "event_tag": "hmac-sha256:7b23c085a45a310e8ca80439e2b5a20f49863065df95ab3866233f5e157b4863", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [{"field": "member.branch", "revision": "1"}], "calls": [], "admission": [], "effects": [], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}], "needs": [], "codes": [], "from": []}}],
+  "after": {"text": "1"},
+  "sourced": {"text": "2"},
+  "keys": [{"base64": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="}, {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="}],
+  "expected": {
+    "status": "ok",
+    "after": "1",
+    "sourced": "2",
+    "passes": [{"sequence": "1", "result": "equal"}, {"sequence": "2", "result": "equal"}, {"sequence": "3", "result": "equal"}]
+  }
+}

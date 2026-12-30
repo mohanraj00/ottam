@@ -156,7 +156,7 @@ func TestSubmissionAndAction(t *testing.T) {
 		t.Fatalf("a step with an empty queue gave %v, %v", ok, err)
 	}
 	replay, err := h.Replay()
-	want := `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
+	want := `{"status":"ok","after":"0","sourced":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
 	if err != nil || string(replay.JSON()) != want {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
 	}
@@ -242,24 +242,17 @@ func TestReplayWithKeys(t *testing.T) {
 			t.Errorf("%s: the replay gave %s, %v, want %s", name, r.JSON(), err, want)
 		}
 	}
-	const equal = `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
+	const equal = `{"status":"ok","after":"0","sourced":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
 	replay("the original store", equal)
 	store.change = func(records []Record) []Record {
 		records[0].Bytes = bytes.Replace(records[0].Bytes, []byte("South"), []byte("West"), 1)
 		return records
 	}
-	replay("a changed proposal", `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"different","part":"event"},{"sequence":"2","result":"inputs-unavailable"},{"sequence":"3","result":"inputs-unavailable"}]}`)
-	for name, keys := range map[string]struct {
-		passes []int
-		input  string
-	}{
-		"a lost first key":  {[]int{1}, "records"},
-		"a lost middle key": {[]int{2}, "keys"},
-		"a lost last key":   {[]int{3}, "keys"},
-		"no key":            {[]int{1, 2, 3}, "records"},
-	} {
-		store.change = lost(keys.passes...)
-		replay(name, `{"status":"refused","reason":"invalid-replay-input","input":"`+keys.input+`"}`)
+	replay("a changed proposal", `{"status":"ok","after":"0","sourced":"0","passes":[{"sequence":"1","result":"different","part":"event"},{"sequence":"2","result":"inputs-unavailable"},{"sequence":"3","result":"inputs-unavailable"}]}`)
+	// V-10: the records give the range, so a lost key never gives a smaller range.
+	for name, passes := range map[string][]int{"a lost first key": {1}, "a lost middle key": {2}, "a lost last key": {3}, "no key": {1, 2, 3}} {
+		store.change = lost(passes...)
+		replay(name, `{"status":"refused","reason":"invalid-replay-input","input":"keys"}`)
 	}
 	submit(t, h, action, "queued")
 	if err := h.Run(); err != nil {
@@ -278,35 +271,49 @@ func TestReplayWithKeys(t *testing.T) {
 	}
 }
 
-// A store of the release v0.1.0 has records of the operation pass and no key. The host continues it, and
-// the replay checks each pass (Y-11).
+// A store of an earlier release has records of the operation pass and no key, or records of pass-2. The host continues
+// it with pass-3, and the replay checks each pass (P-13, Y-11, V-4, V-10).
 func TestEarlierStore(t *testing.T) {
-	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
-	store := &Memory{}
-	c := desk(t, store, &now)
-	h := start(t, c)
-	submit(t, h, form, "queued")
-	event, _, _ := store.Queued(1)
-	r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c})
-	writer, err := store.Acquire()
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := transition(1, r, nil)
-	first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey })
-	if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
-		t.Fatal(err)
-	}
-	replay, err := h.Replay()
-	if want := `{"status":"ok","passes":[{"sequence":"1","result":"equal"}]}`; err != nil || string(replay.JSON()) != want {
-		t.Fatalf("the replay of the earlier store gave %s, %v", replay.JSON(), err)
-	}
-	if err := h.Run(); err != nil {
-		t.Fatal(err)
-	}
-	replay, err = h.Replay()
-	if want := `{"status":"ok","after":"1","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"}]}`; err != nil || string(replay.JSON()) != want {
-		t.Fatalf("the replay after the first new pass gave %s, %v", replay.JSON(), err)
+	for name, earlier := range map[string]struct {
+		second        bool
+		before, after string
+	}{
+		"v0.1.0": {false, `{"status":"ok","passes":[{"sequence":"1","result":"equal"}]}`, `{"status":"ok","after":"1","sourced":"1",`},
+		"v0.2.0": {true, `{"status":"ok","after":"0","passes":[{"sequence":"1","result":"equal"}]}`, `{"status":"ok","after":"0","sourced":"1",`},
+	} {
+		now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+		store := &Memory{}
+		c := desk(t, store, &now)
+		h := start(t, c)
+		submit(t, h, form, "queued")
+		event, _, _ := store.Queued(1)
+		key := make([]byte, 32)
+		r := core.Pass(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c})
+		if earlier.second {
+			r = core.Pass2(c.Declaration, c.Graph, c.Table, []byte(firstState), event, application{&c}, key)
+		}
+		writer, err := store.Acquire()
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := transition(1, r, key)
+		first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey && !earlier.second })
+		if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
+			t.Fatal(err)
+		}
+		if replay, err := h.Replay(); err != nil || string(replay.JSON()) != earlier.before {
+			t.Fatalf("%s: the replay of the earlier store gave %s, %v", name, replay.JSON(), err)
+		}
+		if err := h.Run(); err != nil {
+			t.Fatal(err)
+		}
+		want := earlier.after + `"passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"}]}`
+		if replay, err := h.Replay(); err != nil || string(replay.JSON()) != want {
+			t.Fatalf("%s: the replay after the first new pass gave %s, %v", name, replay.JSON(), err)
+		}
+		if state := storeState(t, store); !bytes.Contains(state, []byte(`"facts":["all","all"]`)) {
+			t.Errorf("%s: the state of the earlier release has sources: %s", name, state)
+		}
 	}
 }
 

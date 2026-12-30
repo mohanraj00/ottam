@@ -123,6 +123,20 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 - If the gate refuses the group, keep the text of the person in the form, show the present facts, and let the person decide. Do not send the edit again with a newer revision without the person.
 - The other form of a submission, with `proposals` and `confirms`, has no expected revision. An edit in that form can replace a newer value.
 
+## Sources of the facts
+
+Each item of the state and each pass record has the set of the fields whose value reached it (V-1 to V-9). The host writes these sets in each pass, and your application gives nothing for them. A later version uses the sets to erase what came from a value that a person withdraws ([issue 14](https://github.com/mohanraj00/ottam/issues/14)). The sets have the names of fields and no value.
+
+- Do not put a value of a user in the ID of an event or in the ID of a timer (E-1, T-1). Ottam keeps the ID after an erase, and it cannot find such a value.
+- The store of an earlier release has no sources. Each item of that state gets the set `all`, because its sources are not known. A new revision of a fact in the same fact type then also gets the set `all`.
+
+The sets have two limits (V-11). An application that offers a withdrawal must tell the person these limits before the withdrawal. You can use this text:
+
+> When you delete an answer, we also delete what we made from it. Two things stay:
+>
+> - An answer in which you wrote the same information again. Delete that answer too.
+> - A step that you selected from a list. Your selection stays, also if the deleted answer changed the list.
+
 ## Copy a user to a different store
 
 `Copy` copies each record of one user from a source store to a new empty store. It compares each record byte for byte, and it replays each pass from the target. The two stores must have the interface `CopyStore`, and `Memory` has it. `storetest.RunCopy` has the contract tests for a store that you write.

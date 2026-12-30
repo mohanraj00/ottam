@@ -115,10 +115,11 @@ func callsShape(data []byte) ([]value, bool) {
 	return v.items, true
 }
 
-// form is the operation of a pass: pass with the zero value, or pass-2 with its key (P-12).
+// form is the operation of a pass: pass with the zero value, or pass-2 with its key (P-12). third is for pass-3,
+// which also has second, because it has the rules of pass-2 (V-1).
 type form struct {
-	second bool
-	key    []byte
+	second, third bool
+	key           []byte
 }
 
 // keyBytes is the length of the key of a pass (P-12).
@@ -140,6 +141,10 @@ type pass struct {
 	halted  bool    // A fault of the calls ended the pass (P-8, Y-3).
 	stopped int     // In a replay: the position of the call that stopped the pass.
 
+	event  set // The sources of the event (V-5).
+	from   set // The union of the sets of the event and of the calls (V-9).
+	caused set // The union of the sets of the new revisions of the pass (V-7).
+
 	open        []proposal // The open proposals of the state before the pass (A-9).
 	made        []effect
 	started     int
@@ -155,8 +160,9 @@ type pass struct {
 }
 
 // call makes one call of the application (P-8). accept tells if the core accepts the output. The
-// second result is false when the core refused the output, or when the pass halted.
-func (p *pass) call(kind, name string, input value, accept func(value) bool) (value, bool) {
+// second result is false when the core refused the output, or when the pass halted. from is the set of the call (V-6).
+func (p *pass) call(kind, name string, input value, from set, accept func(value) bool) (value, bool) {
+	p.from = union(p.from, from)
 	position := len(p.calls) + 1
 	out, ok := p.source.next(position, kind, name, input)
 	if !ok {
@@ -235,25 +241,28 @@ func (f *field) check(offered string) string {
 	return ""
 }
 
-// decide makes the call decide (A-8). It gives the code of a refusal and the code of the application.
-func (p *pass) decide(path, offered, source string) (string, string) {
+// decide makes the call decide (A-8). It gives the code of a refusal, the code of the application and the set of the
+// call (V-6). offer is the set of the offer.
+func (p *pass) decide(path, offered, source string, offer set) (string, string, set) {
 	factType, _, _ := splitPath(path)
+	from := union(offer, p.s.factSources(factType))
 	input := obj("field", path, "value", offered, "source", source, "event", p.e.id, "facts", p.s.factList(factType))
-	out, ok := p.call(callDecide, callDecide, input, decisionShape("admit", "refuse"))
+	out, ok := p.call(callDecide, callDecide, input, from, decisionShape("admit", "refuse"))
 	switch {
 	case !ok:
-		return "invalid-decision-output", ""
+		return "invalid-decision-output", "", from
 	case out.text("decision") == "refuse":
-		return "refused-by-application", out.text("code")
+		return "refused-by-application", out.text("code"), from
 	}
-	return "", ""
+	return "", "", from
 }
 
-// settle writes the result of one proposal or one confirmation to its entry (A-10, A-12, A-14).
+// settle writes the result of one proposal or one confirmation to its entry (A-10, A-12, A-14). The set of admitted is
+// the set of its decide call, or of its field when the gate made no call (V-7).
 func (p *pass) settle(entry value, code, applicationCode string, admitted fact) {
 	// M-7: a refused proposal of the user gives a mark, and each admitted value removes it.
 	if code == "" || admitted.source == "user" {
-		p.offers = append(p.offers, mark{field: admitted.field, event: p.e.id, code: code})
+		p.offers = append(p.offers, mark{field: admitted.field, event: p.e.id, code: code, from: admitted.from})
 	}
 	if code != "" {
 		entry = entry.with("result", str("refused")).with("code", str(code))
@@ -264,7 +273,9 @@ func (p *pass) settle(entry value, code, applicationCode string, admitted fact) 
 		return
 	}
 	revision, changed := p.s.set(admitted)
-	p.revised = p.revised || changed
+	if changed {
+		p.revised, p.caused = true, union(p.caused, admitted.from)
+	}
 	p.admission = append(p.admission, entry.with("result", str("admitted")).with("revision", str(countText(revision))))
 }
 
@@ -274,19 +285,19 @@ func (p *pass) admit() {
 	for _, item := range p.e.data.list("proposals") {
 		id, path, offered, source := item.text("id"), item.text("field"), item.text("value"), item.text("source")
 		entry := obj("event", p.e.id, "proposal", id, "field", path)
-		code, applicationCode := p.gate(path, offered, source), ""
+		code, applicationCode, from := p.gate(path, offered, source), "", p.s.names.field(path)
 		if code == "" && source == "model" {
 			// A-7: the proposal of a model stays open until the user confirms it.
-			p.s.proposals = append(p.s.proposals, proposal{event: p.e.id, id: id, field: path, value: offered, source: source})
+			p.s.proposals = append(p.s.proposals, proposal{event: p.e.id, id: id, field: path, value: offered, source: source, from: from})
 			p.admission = append(p.admission, entry.with("result", str("proposed")))
 			continue
 		}
 		if code == "" {
-			if code, applicationCode = p.decide(path, offered, source); p.halted {
+			if code, applicationCode, from = p.decide(path, offered, source, from); p.halted {
 				return
 			}
 		}
-		p.settle(entry, code, applicationCode, fact{field: path, value: offered, source: source, event: p.e.id})
+		p.settle(entry, code, applicationCode, fact{field: path, value: offered, source: source, event: p.e.id, from: from})
 	}
 	for _, item := range p.e.data.list("confirms") {
 		named := func(o proposal) bool { return o.event == item.text("event") && o.id == item.text("proposal") }
@@ -299,14 +310,14 @@ func (p *pass) admit() {
 		// A-9: the proposal closes when check 1 passes, also when a later check fails.
 		p.s.proposals = slices.DeleteFunc(p.s.proposals, named)
 		o := p.open[at]
-		code, applicationCode := p.gate(o.field, o.value, o.source), ""
+		code, applicationCode, from := p.gate(o.field, o.value, o.source), "", union(p.s.names.field(o.field), o.from)
 		if code == "" {
-			if code, applicationCode = p.decide(o.field, o.value, "model"); p.halted {
+			if code, applicationCode, from = p.decide(o.field, o.value, "model", from); p.halted {
 				return
 			}
 		}
 		p.settle(entry.with("field", str(o.field)), code, applicationCode,
-			fact{field: o.field, value: o.value, source: "model", event: o.event, confirmed: p.e.id})
+			fact{field: o.field, value: o.value, source: "model", event: o.event, confirmed: p.e.id, from: from})
 	}
 }
 
@@ -399,10 +410,12 @@ func (p *pass) scriptShape(v value) bool {
 func (p *pass) script(at int) {
 	t := p.s.tasks[at]
 	input := obj("task", t.task, "instance", t.json(), "facts", p.s.factList(""), "event", p.e.full)
-	out, ok := p.call(callScript, t.task, input, p.scriptShape)
+	from := union(p.event, t.from, p.s.factSources(""))
+	out, ok := p.call(callScript, t.task, input, from, p.scriptShape)
 	if p.halted {
 		return
 	}
+	p.s.tasks[at].from = from // Also after a refused output (V-7).
 	if !ok {
 		// The output has no effect, and the status of the instance does not change (K-4).
 		p.codes = append(p.codes, "invalid-script-output")
@@ -416,12 +429,12 @@ func (p *pass) script(at int) {
 	// T-2: a timer with the ID of a timer that is set replaces it.
 	p.s.timers = slices.DeleteFunc(p.s.timers, func(held timer) bool { return slices.Contains(gone, held.id) })
 	for _, item := range out.list("timers") {
-		p.s.timers = append(p.s.timers, timer{id: item.text("id"), typ: item.text("type"), due: item.text("due"), set: p.e.sequence})
+		p.s.timers = append(p.s.timers, timer{id: item.text("id"), typ: item.text("type"), due: item.text("due"), set: p.e.sequence, from: from})
 	}
 	for _, item := range out.list("notifications") {
 		body, _ := item.get("body")
-		p.s.notifications = append(p.s.notifications, notification{id: item.text("id"), task: t.id, body: body})
-		p.effect(effect{kind: "deliver", request: obj("notification", item.text("id"), "body", body), task: t.id})
+		p.s.notifications = append(p.s.notifications, notification{id: item.text("id"), task: t.id, body: body, from: from})
+		p.effect(effect{kind: "deliver", request: obj("notification", item.text("id"), "body", body), task: t.id, from: from})
 	}
 }
 
@@ -430,7 +443,7 @@ func (p *pass) act() (string, bool) {
 	step := p.e.data.text("step")
 	refused := func(code string) value { return obj("step", step, "result", "refused", "code", code) }
 	input := obj("event", p.e.id, "step", step, "actor", p.e.data.text("actor"), "tenant", p.e.data.text("tenant"))
-	out, ok := p.call(callAuthorize, callAuthorize, input, decisionShape("allow", "deny"))
+	out, ok := p.call(callAuthorize, callAuthorize, input, p.event, decisionShape("allow", "deny"))
 	if p.halted {
 		return "", false
 	}
@@ -598,7 +611,7 @@ func (p *pass) result() {
 		e.state, e.reason = "failed", "no-call"
 		p.codes = append(p.codes, e.reason)
 		if e.kind == "rank" {
-			p.rank()
+			p.rank(e.from)
 		} else {
 			p.waiting(e.id).effect = "" // M-4 selects the calculation at the end of the pass.
 		}
@@ -625,7 +638,7 @@ func (p *pass) result() {
 		list, _ := result.get("list")
 		limited := arr(list.items[:min(len(list.items), p.d.listLimit)]...)
 		request, _ := e.request.get("request")
-		held := &router{effect: e.id, list: limited}
+		held := &router{effect: e.id, list: limited, from: e.from}
 		held.state, _ = request.get("state")
 		held.receipt, _ = result.get("receipt")
 		p.s.router = held
@@ -647,14 +660,15 @@ func (p *pass) result() {
 	p.script(to)
 }
 
-// rank makes the effect of the kind rank from the facts of the state (R-2, R-3).
-func (p *pass) rank() {
+// rank makes the effect of the kind rank from the facts of the state (R-2, R-3). cause has the sources of what caused
+// it: the new revisions of the pass, or the effect that it replaces (V-7).
+func (p *pass) rank(cause set) {
 	policy := "listed"
 	if p.d.listLimit == 1 {
 		policy = "best"
 	}
 	p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table,
-		"request", obj("state", p.vazhiState(), "policy", policy))})
+		"request", obj("state", p.vazhiState(), "policy", policy)), from: union(cause, p.metSources())})
 }
 
 // run does the pass of the event by its kind.
@@ -672,7 +686,7 @@ func (p *pass) run() {
 			return
 		}
 		if p.revised {
-			p.rank()
+			p.rank(p.caused)
 		}
 		p.listen("")
 	case "action":
@@ -704,6 +718,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	r := obj("ottam", "record/1", "event", obj("id", p.e.id, "type", p.e.typ, "sequence", countText(p.e.sequence)))
 	if p.form.second {
 		r = r.with("ottam", str("record/2")).with("event_tag", str(eventTag(p.form.key, p.queued)))
+	}
+	if p.form.third {
+		r = r.with("ottam", str("record/3"))
 	}
 	r = r.with("declaration", obj("version", p.d.version, "digest", p.d.digest)).with("reads", reads)
 	if routerBefore != "" {
@@ -739,6 +756,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	if p.failures != nil {
 		r = r.with("check_failures", arr(p.failures...))
 	}
+	if p.form.third {
+		r = r.with("from", p.recordSources())
+	}
 	return r
 }
 
@@ -751,13 +771,13 @@ type transition struct {
 }
 
 // runPass does the checks of P-5 and then the pass. open gives the caller after check 4. In the JSON
-// form of pass, it does check 5. f selects pass or pass-2.
+// form of pass, it does check 5. f selects pass, pass-2 or pass-3.
 func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool, f form) (*transition, *refusal) {
 	d, fault := checkForm(declaration, graph, table, f.second)
 	if fault != nil {
 		return nil, fault
 	}
-	s, ok := readState(held, f.second)
+	s, ok := readState(held, f)
 	if !ok {
 		return nil, refuse("invalid-state", "state")
 	}
@@ -780,6 +800,9 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	if f.second {
 		s.removeLostNotifications()
 	}
+	s.sourced = f.third
+	p.event = p.eventSources()
+	p.from = p.event
 	reads, routerBefore := s.revisions(), ""
 	if s.router != nil {
 		routerBefore = s.router.effect
@@ -833,6 +856,13 @@ func Pass2(declaration, graph, table, state, event []byte, application Applicati
 	return passResult(runPass(declaration, graph, table, state, event, open, false, form{second: true, key: key}))
 }
 
+// Pass3 does the operation pass-3 (V-1). It is Pass2 with the sources of each item: it gives a state/2, and a record/3
+// with the member from. It also takes the state/1 of an earlier Pass or Pass2 (V-4).
+func Pass3(declaration, graph, table, state, event []byte, application Application, key []byte) Result {
+	open := func() (caller, int, bool) { return applicationCaller{application}, -1, true }
+	return passResult(runPass(declaration, graph, table, state, event, open, false, form{second: true, third: true, key: key}))
+}
+
 // PassJSON does the operation pass in its JSON form: the input calls gives the output of each call (P-8).
 func PassJSON(declaration, graph, table, state, event, calls []byte) Result {
 	return passJSON(declaration, graph, table, state, event, calls, form{})
@@ -841,6 +871,11 @@ func PassJSON(declaration, graph, table, state, event, calls []byte) Result {
 // Pass2JSON does the operation pass-2 in its JSON form (P-8, P-12).
 func Pass2JSON(declaration, graph, table, state, event, calls, key []byte) Result {
 	return passJSON(declaration, graph, table, state, event, calls, form{second: true, key: key})
+}
+
+// Pass3JSON does the operation pass-3 in its JSON form (P-8, V-1).
+func Pass3JSON(declaration, graph, table, state, event, calls, key []byte) Result {
+	return passJSON(declaration, graph, table, state, event, calls, form{second: true, third: true, key: key})
 }
 
 func passJSON(declaration, graph, table, state, event, calls []byte, f form) Result {

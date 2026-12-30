@@ -212,16 +212,24 @@ func same(a, b Contents) bool {
 	return true
 }
 
-// replay does replay-2 for the passes with a key and the rules of replay for the earlier passes (Y-11). With
-// no key, it does the operation replay (Y-2). records has the kinds event, pass and key in the order of Read.
+// replay does the operation that the records need: replay-3 for a store with a record/3 (V-10), replay-2 for a store
+// with a key (Y-11), and replay in each other case (Y-2). records has the kinds event, pass and key in the order of Read.
 func replay(files [][]byte, records []Record) (core.Result, error) {
 	joined, err := passes(records)
 	if err != nil {
 		return core.Result{}, err
 	}
 	events, made := make([][]byte, 0, len(joined)), make([][]byte, 0, len(joined))
-	for _, pass := range joined {
+	sourced := len(joined) // The sequence of the last pass before the first record/3.
+	for i, pass := range joined {
 		events, made = append(events, pass.Event), append(made, pass.Record)
+		var record struct{ Ottam string }
+		if err := json.Unmarshal(pass.Record, &record); err != nil {
+			return core.Result{}, err
+		}
+		if record.Ottam == "record/3" {
+			sourced = min(sourced, i)
+		}
 	}
 	first, keys := 0, [][]byte{}
 	for _, r := range records {
@@ -231,6 +239,13 @@ func replay(files [][]byte, records []Record) (core.Result, error) {
 			}
 			keys = append(keys, r.Bytes)
 		}
+	}
+	if len(keys) == 0 {
+		first = len(joined) + 1
+	}
+	if sourced < len(joined) {
+		// The record gives the range and not the key. Thus a lost key of a pass of pass-3 gives a refusal.
+		return core.Replay3(files, events, made, []byte(strconv.Itoa(min(first-1, sourced))), []byte(strconv.Itoa(sourced)), keys), nil
 	}
 	if len(keys) == 0 {
 		return core.Replay(files, events, made), nil
