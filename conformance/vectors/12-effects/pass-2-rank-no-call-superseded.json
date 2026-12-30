@@ -1,0 +1,20 @@
+{
+  "id": "pass-2-rank-no-call-superseded",
+  "clauses": ["F-11", "R-5"],
+  "title": "The host did no call for e1-1, and the state has the newer rank effect e2-1. The check of R-5 fails first, so the pass makes no new rank effect.",
+  "operation": "pass-2",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "2", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-1"}, {"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-2"}], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []}},
+  "event": {"text": "{\"id\":\"result-e1-1\",\"source\":\"host\",\"type\":\"effect-result\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"3\",\"data\":{\"effect\":\"e1-1\",\"result\":{\"call\":\"none\"}}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/1", "sequence": "3", "timers": [], "notifications": [], "effects": [{"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-2"}], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": []},
+    "effects": [],
+    "record": {"ottam": "record/2", "event": {"id": "result-e1-1", "type": "effect-result", "sequence": "3"}, "event_tag": "hmac-sha256:9cd22900864c56f1d312eb64a66c85200e8b713d6882d26aebbc5e9738ab5165", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}], "needs": ["member-known"], "codes": ["superseded"], "result": "e1-1"}
+  },
+  "pair": "pass-2-rank-no-call"
+}

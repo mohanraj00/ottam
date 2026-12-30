@@ -344,6 +344,16 @@ func (s *state) removeCompleted() {
 	})
 }
 
+// removeLostNotifications removes each notification that no effect with an open result names (T-9). An
+// earlier pass of the operation pass can leave one.
+func (s *state) removeLostNotifications() {
+	s.notifications = slices.DeleteFunc(s.notifications, func(n notification) bool {
+		return !slices.ContainsFunc(s.effects, func(e effect) bool {
+			return e.kind == "deliver" && (e.state == "pending" || e.state == "sent") && e.request.text("notification") == n.id
+		})
+	})
+}
+
 // sort puts each list in the order of P-6.
 func (s *state) sort() {
 	slices.SortFunc(s.timers, func(a, b timer) int { return compare(a.id, b.id) })

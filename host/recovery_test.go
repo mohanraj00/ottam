@@ -205,6 +205,71 @@ func TestRecoveryAfterChangedDeclaration(t *testing.T) {
 	}
 }
 
+// F-11: a process with a different declaration puts the result of each effect in the queue and stops before
+// its first commit. Then the first declaration is active again. The ranked list is not lost, and the script
+// gets the result of the delivery.
+func TestReturnToEarlierDeclaration(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	store, told := &disk{Memory: &Memory{}}, ""
+	first := reminder(t, store, &now, &told)
+	second := first
+	second.Declaration = fixture(t, "desk-limit-1.declaration.json")
+	second.Activation = fmt.Appendf(nil, `{"ottam": "activation/1", "version": "1", "declaration": "sha256:%x"}`, sha256.Sum256(second.Declaration))
+	// between runs the first declaration for one event. That process stops after the commit. Then it runs the
+	// second declaration, which stops at its commit: the writes before it are sent and the result event.
+	between := func(event string) {
+		h := start(t, first)
+		submit(t, h, event, "queued")
+		store.boot(1, true)
+		if _, err := h.Step(); !errors.Is(err, errStop) {
+			t.Fatalf("the first declaration gave %v", err)
+		}
+		store.boot(3, false)
+		if _, err := start(t, second).Step(); !errors.Is(err, errStop) {
+			t.Fatalf("the second declaration gave %v", err)
+		}
+		store.boot(0, false)
+		if err := start(t, first).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	between(form)
+	state := storeState(t, store.Memory)
+	if effect := read(t, state, "router", "effect"); effect != "e2-1" {
+		t.Fatalf("the ranked list comes from %v, and the state is %s", effect, state)
+	}
+	between(action)
+	if told != "unknown" || len(store.Deliveries()) != 0 {
+		t.Errorf("the script got %q, and the store has %d delivery requests", told, len(store.Deliveries()))
+	}
+	replay, err := start(t, first).Replay()
+	if passes, _ := store.Passes(); err != nil || len(passes) != 5 || strings.Count(string(replay.JSON()), `"result":"equal"`) != 5 {
+		t.Errorf("the replay gave %s, %v", replay.JSON(), err)
+	}
+}
+
+// F-9: a call that stops with a panic leaves an effect that is sent. If the caller continues, the same host
+// gives the effect a result.
+func TestPanicInCall(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	store := &Memory{}
+	h := start(t, desk(t, store, &now))
+	submit(t, h, form, "queued")
+	good := h.rank
+	h.rank = func(_, _, _ []byte) []byte { panic("a synthetic fault") }
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = h.Step()
+	}()
+	h.rank = good
+	if err := h.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if effect := read(t, storeState(t, store), "router", "effect"); effect != "e1-1" {
+		t.Errorf("the ranked list comes from %v", effect)
+	}
+}
+
 // F-9: the order of the effects is the order of the numbers, not the byte order of the IDs.
 func TestEffectOrder(t *testing.T) {
 	_, _, records, err := effectRecords([]byte(`{"effects":[{"id":"e10-1","kind":"rank","state":"sent","declaration":"d"},{"id":"e9-10","kind":"rank","state":"sent","declaration":"d"},{"id":"e9-2","kind":"rank","state":"sent","declaration":"d"}]}`))

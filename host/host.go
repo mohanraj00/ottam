@@ -249,9 +249,6 @@ func effectRecords(state []byte) (map[string]json.RawMessage, []map[string]json.
 	return members, raw, records, nil
 }
 
-// noCall is the result of an effect whose declaration is not the activated one (F-10).
-func noCall() []byte { return []byte(`{}`) }
-
 // call gives the call of an effect and, for a delivery, the request that the host records (R-4, T-7).
 // Each check of the request occurs here, before the write of sent. Thus no fault of the request can leave
 // an effect that is sent and has no call. For an effect of a different declaration, no call occurs (F-10).
@@ -271,7 +268,11 @@ func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
 		return nil, nil, errors.New("ottam: the state has an effect of a kind that the host does not know")
 	}
 	if r.declaration != h.digest {
-		return noCall, nil, nil
+		result := `{"call":"none"}`
+		if r.kind == "deliver" {
+			result = `{"delivery":"unknown"}`
+		}
+		return func() []byte { return []byte(result) }, nil, nil
 	}
 	return call, delivery, nil
 }
@@ -359,12 +360,15 @@ func (h *Host) effects(state []byte) error {
 			return err
 		}
 		// The host writes sent before it starts the call (F-4). If the write fails, no call occurs. The
-		// store can have the write also after an error, so the next Step does the search of F-9 again.
+		// store can have the write also after an error, and the call can stop with a panic. In these cases,
+		// search stays true, so the next Step does the search of F-9 again.
+		h.search = true
 		if err := h.c.Store.WriteSent(sent, delivery); err != nil {
-			h.search = true
 			return err
 		}
-		if err := h.putResult(r.id, call()); err != nil {
+		result := call()
+		h.search = false
+		if err := h.putResult(r.id, result); err != nil {
 			return err
 		}
 	}

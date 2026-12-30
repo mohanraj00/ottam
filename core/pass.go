@@ -493,8 +493,14 @@ func (p *pass) timer() bool {
 	return true
 }
 
-// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4).
+// noCall tells if the host did no call for an effect, because a different declaration was active (F-10).
+func noCall(result value) bool { return isObject(result, "call") && result.text("call") == "none" }
+
+// resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4, F-11).
 func resultShape(kind string, result value, second bool) bool {
+	if second && kind != "deliver" && noCall(result) {
+		return true
+	}
 	if kind == "deliver" {
 		return isObject(result, "delivery") && isString(result, "delivery") &&
 			(result.text("delivery") == "delivered" || result.text("delivery") == "failed" || (second && result.text("delivery") == "unknown"))
@@ -531,7 +537,7 @@ func receiptAgrees(request, result value) bool {
 		sameMember(receipt, inner, "state") && sameMember(receipt, inner, "policy") && sameMember(receipt, result, "list")
 }
 
-// result is the pass of a result event (F-7, R-9, R-5, R-6, T-4, T-8, T-9, K-6).
+// result is the pass of a result event (F-7, F-11, R-9, R-5, R-6, T-4, T-8, T-9, K-6).
 func (p *pass) result() {
 	result, _ := p.e.data.get("result")
 	at := slices.IndexFunc(p.s.effects, func(e effect) bool { return e.id == p.e.data.text("effect") })
@@ -559,6 +565,13 @@ func (p *pass) result() {
 		if p.form.second && e.kind == "deliver" {
 			p.removeNotification(e.request.text("notification")) // T-9
 		}
+		return
+	}
+	if e.kind == "rank" && noCall(result) {
+		// F-11: the declaration of the effect is active again, so the pass makes the call again.
+		e.state, e.reason = "failed", "no-call"
+		p.codes = append(p.codes, e.reason)
+		p.rank()
 		return
 	}
 	e.state = "done"
@@ -593,6 +606,16 @@ func (p *pass) result() {
 	p.script(to)
 }
 
+// rank makes the effect of the kind rank from the facts of the state (R-2, R-3).
+func (p *pass) rank() {
+	policy := "listed"
+	if p.d.listLimit == 1 {
+		policy = "best"
+	}
+	p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table,
+		"request", obj("state", p.vazhiState(), "policy", policy))})
+}
+
 // run does the pass of the event by its kind.
 func (p *pass) run() {
 	switch p.e.kind {
@@ -602,12 +625,7 @@ func (p *pass) run() {
 			return
 		}
 		if p.revised {
-			policy := "listed"
-			if p.d.listLimit == 1 {
-				policy = "best"
-			}
-			p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table,
-				"request", obj("state", p.vazhiState(), "policy", policy))})
+			p.rank()
 		}
 		p.listen("")
 	case "action":
@@ -705,6 +723,9 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	}
 	p := &pass{d: d, graph: graph, table: table, s: s, e: e, source: source, replay: replay, form: f, queued: queued,
 		open: slices.Clone(s.proposals)}
+	if f.second {
+		s.removeLostNotifications()
+	}
 	reads, routerBefore := s.revisions(), ""
 	if s.router != nil {
 		routerBefore = s.router.effect
