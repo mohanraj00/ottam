@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "code": ["core/*", "host/*", "conformance/*", "examples/*", "tests/*", "tools/*", "Makefile", ".github/workflows/ci.yml"],
+  "code": ["SPEC.md", "docs/contracts/*", "core/*", "host/*", "conformance/*", "examples/*", "tests/*", "tools/*", "Makefile", ".github/workflows/ci.yml"],
   "security_sources": ["core/*", "host/*", "tools/*.py", "conformance/*.py"],
   "not_security": ["tests/*", "*_test.go"],
   "boundaries": ["tools/*"],
