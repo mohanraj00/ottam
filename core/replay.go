@@ -308,31 +308,9 @@ func replayEvents(events [][]byte) ([]value, *refusal) {
 
 // replay does the checks of the records and of the keys, and then the replay of each pass.
 func replay(files, events, records [][]byte, queued []value, r span) Result {
-	bySequence := map[string]value{}
-	stored := make([]value, 0, len(records))
-	for _, data := range records {
-		v, err := readJSON(data)
-		named, _ := v.get("event")
-		sequence, _ := count(named.text("sequence"))
-		if err != nil || !recordShape(v, r.form(sequence)) {
-			return refuse("invalid-replay-input", "records").result()
-		}
-		stored = append(stored, v)
-	}
-	// The events and the records match one to one by id, type and sequence (Y-2).
-	for _, v := range stored {
-		named, _ := v.get("event")
-		bySequence[named.text("sequence")] = v
-	}
-	if len(stored) != len(queued) || len(bySequence) != len(queued) {
+	bySequence, ok := matched(records, queued, r.form)
+	if !ok {
 		return refuse("invalid-replay-input", "records").result()
-	}
-	for _, v := range queued {
-		record, ok := bySequence[v.text("sequence")]
-		named, _ := record.get("event")
-		if !ok || named.text("id") != v.text("id") || named.text("type") != v.text("type") {
-			return refuse("invalid-replay-input", "records").result()
-		}
 	}
 	if r.operation.second {
 		if len(events) == r.after {
@@ -342,10 +320,7 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 			return refuse("invalid-replay-input", "keys").result()
 		}
 	}
-	byDigest := map[string][]byte{}
-	for _, data := range files {
-		byDigest[digest(data)] = data
-	}
+	byDigest := filesByDigest(files)
 	// Y-3: the replay starts from the state with the sequence 0 and no other entry.
 	held := &state{names: &names{}}
 	passes := arr()
@@ -360,48 +335,9 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 			entry("inputs-unavailable")
 			continue
 		}
-		declaration, graph, table, ok := pinnedFiles(byDigest, record)
-		if !ok {
-			held = nil
-			entry("inputs-unavailable")
-			continue
-		}
-		open := func() (caller, int, bool) {
-			entries := record.list("calls")
-			return listCaller{entries: entries, replay: true}, len(entries), true
-		}
-		f := r.form(i + 1)
-		// Y-12: a different tag stops the replay of the pass before the operation of the pass.
-		if f.second {
-			if !hmac.Equal([]byte(eventTag(f.key, events[i])), []byte(record.text("event_tag"))) {
-				held = nil
-				entry("different", "part", "event")
-				continue
-			}
-		}
-		t, fault := runPass(declaration, graph, table, held.json().json(), events[i], open, true, f)
-		switch {
-		case fault != nil:
-			held = nil
-			entry("different", "part", "pass", "code", fault.reason)
-			continue
-		case t.stopped > 0:
-			held = nil
-			entry("different", "part", "call-stopped", "position", countText(t.stopped))
-			continue
-		}
-		if different := difference(t.record, record, v, graph, table); different != nil {
-			entry("different", different...)
-		} else {
-			entry("equal")
-		}
-		// F-5: the host wrote sent for each pending effect before the next pass.
-		held = t.state
-		for at := range held.effects {
-			if held.effects[at].state == "pending" {
-				held.effects[at].state = "sent"
-			}
-		}
+		next, result, more := replayPass(byDigest, held, events[i], v, record, r.form(i+1))
+		held = next
+		entry(result, more...)
 	}
 	result := obj("status", "ok")
 	if r.operation.second {
@@ -411,4 +347,82 @@ func replay(files, events, records [][]byte, queued []value, r span) Result {
 		result = result.with("sourced", str(countText(r.sourced)))
 	}
 	return Result{Status: "ok", json: result.with("passes", passes)}
+}
+
+// replayPass does one pass of a replay from the state held (Y-3 to Y-6, Y-12). It gives the state after the pass, or nil
+// (Y-8), the result, and the other members of the entry of Y-7.
+func replayPass(files map[string][]byte, held *state, event []byte, queued, record value, f form) (*state, string, []any) {
+	declaration, graph, table, ok := pinnedFiles(files, record)
+	if !ok {
+		return nil, "inputs-unavailable", nil
+	}
+	// Y-12: a different tag stops the replay of the pass before the operation of the pass.
+	if f.second && !sameTag(f.key, event, record) {
+		return nil, "different", []any{"part", "event"}
+	}
+	open := func() (caller, int, bool) {
+		entries := record.list("calls")
+		return listCaller{entries: entries, replay: true}, len(entries), true
+	}
+	t, fault := runPass(declaration, graph, table, held.json().json(), event, open, true, f)
+	switch {
+	case fault != nil:
+		return nil, "different", []any{"part", "pass", "code", fault.reason}
+	case t.stopped > 0:
+		return nil, "different", []any{"part", "call-stopped", "position", countText(t.stopped)}
+	}
+	t.state.markSent()
+	if different := difference(t.record, record, queued, graph, table); different != nil {
+		return t.state, "different", different
+	}
+	return t.state, "equal", nil
+}
+
+// sameTag tells if the event has the tag of its record (Y-12).
+func sameTag(key, event []byte, record value) bool {
+	return hmac.Equal([]byte(eventTag(key, event)), []byte(record.text("event_tag")))
+}
+
+// markSent puts sent in each pending effect: the host wrote it before the next pass (F-5).
+func (s *state) markSent() {
+	for at := range s.effects {
+		if s.effects[at].state == "pending" {
+			s.effects[at].state = "sent"
+		}
+	}
+}
+
+// matched checks that the pass records have their form and match the events one to one (Y-2). It gives the records by
+// their sequences.
+func matched(records [][]byte, queued []value, f func(sequence int) form) (map[string]value, bool) {
+	bySequence := map[string]value{}
+	for _, data := range records {
+		v, err := readJSON(data)
+		named, _ := v.get("event")
+		sequence, _ := count(named.text("sequence"))
+		if err != nil || !recordShape(v, f(sequence)) {
+			return nil, false
+		}
+		bySequence[named.text("sequence")] = v
+	}
+	if len(records) != len(queued) || len(bySequence) != len(queued) {
+		return nil, false
+	}
+	for _, v := range queued {
+		record, ok := bySequence[v.text("sequence")]
+		named, _ := record.get("event")
+		if !ok || named.text("id") != v.text("id") || named.text("type") != v.text("type") {
+			return nil, false
+		}
+	}
+	return bySequence, true
+}
+
+// filesByDigest gives the files of a replay by their digests (Y-2).
+func filesByDigest(files [][]byte) map[string][]byte {
+	out := map[string][]byte{}
+	for _, data := range files {
+		out[digest(data)] = data
+	}
+	return out
 }

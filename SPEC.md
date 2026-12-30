@@ -1285,7 +1285,7 @@ By V-5, the later pass of such an event can have the set `all`. Then a later wit
 | `state` | The complete state of G-5. V-4 accepts it as a `state/2`, its `sequence` is the sequence of the event, and it has no set `all`. |
 | `tag` | `hmac-sha256:` and the HMAC-SHA-256 of the canonical text of the record with no top member `tag`, with the key of the withdrawal, in the form of L-5 |
 
-The canonical text of a JSON value is UTF-8 with no space between the parts and no byte before or after the value. The members of each object are in the byte order of their names, and an array keeps its order. A string has only these escapes: `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r`, and `\u00` with two lowercase hex digits for each other character before the space. Each other character is written directly, with no normalization.
+The canonical text of a JSON value is UTF-8 with no space between the parts and no byte before or after the value. The members of each object are in the byte order of their names, and an array keeps its order. A string has only these escapes: `\"`, `\\`, and `\u00` with two lowercase hex digits for each character before the space. Each other character is written directly, with no normalization.
 
 The start record MUST NOT have a member that names the field of the withdrawal, and it MUST NOT have a value of an affected item or a digest of one. The state can have the path in `removed`, because the revision of the field must not come back (A-21).
 
