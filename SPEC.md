@@ -87,7 +87,10 @@ In this specification, these terms have one meaning:
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
 | `invalid-calls` | In the JSON form of `pass`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
-| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. | | Y-2 |
+| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. | | Y-2, Y-11 |
+| `invalid-key` | The key of `pass-2` does not have 32 bytes. | | P-12 |
+| `legacy-record` | A pass record in the range of `replay-2` has the marker `record/1`. | | Y-11 |
+| `empty-replay` | The range of `replay-2` has no pass. | | Y-11 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -455,6 +458,12 @@ Later sections add members to this table.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
+**P-12.** The operation `pass-2` takes the inputs of `pass` (P-4) and the input `key`, the key of the pass. It MUST do the checks of P-5 first. Then it MUST check that `key` has exactly 32 bytes. If it does not, the operation MUST refuse with `invalid-key` and the input `key`. After these checks, `pass-2` MUST do the pass by the rules of `pass`, with the differences that a clause gives for `pass-2`. The key is an input of the tag of L-5 only. The input of an application call, the state, an effect record and the pass record MUST NOT have it.
+
+**P-13.** The host MUST do each new pass with `pass-2`. For each new pass, it MUST make the key from 32 bytes of a cryptographic random source. The core MUST NOT make a key. The transaction of P-9 MUST also write the key with the sequence of the pass. The store of the user MUST keep the keys apart from the events and the pass records: a read of the events or of the pass records MUST NOT give a key. If a key is lost, the host MUST NOT make a new key for a committed pass. A lost key stops no later pass.
+
+**P-14.** The store MUST keep the exact bytes of each event that the host puts in the queue, with its `time` and its `sequence`. The host MUST give these bytes to the pass and to the replay.
+
 Example: the first event of a user. The state before the pass:
 
 ```json
@@ -721,7 +730,7 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 
 ## 13. Pass record
 
-**L-1.** Each pass has one record. The record of a submission is its receipt (A-14). A pass record MUST be a JSON object with the marker `ottam`, the string `record/1`, and the members of this table. It MUST NOT have another member.
+**L-1.** Each pass has one record. The record of a submission is its receipt (A-14). A pass record MUST be a JSON object with the marker `ottam` and the members of this table. The marker of a record of `pass` is the string `record/1`. L-4 gives the marker and the one more member of a record of `pass-2`. A pass record MUST NOT have another member.
 
 | Member | Value | Present |
 |---|---|---|
@@ -745,7 +754,11 @@ Example: with the list limit 1, the list after the limit has only `renew-loan`, 
 
 **L-2.** The record names its event by the members of `event`. The member `event` MUST NOT have a second copy of the data of the event. The store keeps each event with its data, also the recorded result of an effect in a result event (F-6). The record of a result event names that result by the ID of its effect in `result`. The inputs of the calls in `calls` are a different matter: L-3 permits them, and the replay compares them (Y-3).
 
-**L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A keyed digest over a value of a user is for a later form. The member `effects` does not have the request of an effect, because a request can have a value of a user. Thus the replay does not compare the requests of the effects in the first form.
+**L-3.** The members `reads` and `facts` MUST NOT have a value of a fact. They name each fact by its field and its revision. The value is in the event that gave it. The member `calls` can have values of a user, because the calls are inputs of the pass. A pass record MUST NOT have a digest with no key over a value of a user, because a reader can calculate the digest of each value of a small set. L-5 gives the one keyed digest of a pass record. The member `effects` does not have the request of an effect, because a request can have a value of a user. Thus the replay does not compare the requests of the effects in the first form.
+
+**L-4.** The record of `pass-2` MUST have the marker `record/2`, the members of L-1 by the same conditions, and the member `event_tag` (L-5).
+
+**L-5.** `event_tag` MUST be the string `hmac-sha256:` and the HMAC-SHA-256 value (RFC 2104) of the exact bytes of the event (P-14), with the key of the pass, as 64 lowercase hex digits. The core MUST NOT change the bytes of the event before the calculation. Thus a change of white space is a change of the event. With no key, a reader of the record cannot find a value of the event from the tag.
 
 ## 14. Replay
 
@@ -795,6 +808,32 @@ The withdrawal of a fact is for a later form. Thus no replay of the first form g
 
 **Y-9.** A replay of a pass with a model call is for a later form.
 
+**Y-10.** The result `equal` proves only this: from the events and from the recorded outputs of the calls, the core makes each part that Y-4 compares again, and each part is equal. It does not prove that an event, the state in the store or the request of an effect is equal to the original. For example, the value of a model proposal, the `time` of an event or the `source` of an event can change, and the replay gives `equal`, when no part of Y-4 has it. For a pass in the range of `replay-2`, `equal` also proves that the event has the bytes of the event of the pass, for a reader who trusts the key. No result proves that a store is original when a person replaced the events, the records and the keys together.
+
+**Y-11.** The operation `replay-2` takes the inputs `files`, `events` and `records` of Y-2 and two more inputs:
+
+- `after`, a count (N-5): the sequence of the last pass before the range. The range is each later pass to the end of `events`.
+- `keys`: the key of each pass of the range (P-13), in the order of the sequence.
+
+The operation MUST do these checks in this order. The first check that fails gives the refusal.
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The envelope and the order of the events are correct (Y-2). | `events` | `invalid-replay-input` |
+| 2 | `after` is a count that is not larger than the number of the events. | `after` | `invalid-replay-input` |
+| 3 | Each pass record is a JSON object that N-1 permits, with a member `event` in the form of L-1. | `records` | `invalid-replay-input` |
+| 4 | No pass record with a sequence larger than `after` has the marker `record/1`. | `records` | `legacy-record` |
+| 5 | Each pass record with a sequence larger than `after` has the shape of L-4, with `event_tag` in the form of L-5. Each other pass record has the shape of L-1 with the marker `record/1`. | `records` | `invalid-replay-input` |
+| 6 | The events and the pass records match one to one (Y-2). | `records` | `invalid-replay-input` |
+| 7 | The range has one pass or more. | `events` | `empty-replay` |
+| 8 | `keys` has one key for each pass of the range, and each key has 32 bytes. | `keys` | `invalid-replay-input` |
+
+The host gives as `after` the sequence before the first key of the store. If the store has no key, the host uses `replay`. Thus a store with passes of `pass` and later passes of `pass-2` has a replay of each pass.
+
+**Y-12.** `replay-2` MUST start from the state of Y-3 and MUST replay each pass from the sequence `1`. For a pass with a sequence that is not larger than `after`, it MUST use the rules of `replay`, with the operation `pass`. For a pass of the range, it MUST use the same rules with the operation `pass-2` and the key of the pass, and it MUST do one more comparison. This comparison comes after the search of the files (Y-3) and before `pass-2`: the tag of the supplied event with the key (L-5) is equal to `event_tag` of the record. If the two tags are not equal, the result of the pass MUST be `different` with the part `event`, the replay MUST NOT run the pass, and it has no state after that pass (Y-8). The time of the comparison of the tags MUST NOT depend on the position of the first byte that is different.
+
+**Y-13.** The result of `replay-2` MUST be `ok` with these members and no other: `status`, `after` and `passes`. `passes` has the form of Y-7 for each event, also for the events before the range. An object with the part `event` has no other member than `sequence`, `result` and `part`.
+
 Example: the library desk example has four passes:
 
 1. a submission with a card number and a branch, which makes the effect `e1-1` of the kind `rank`;
@@ -815,3 +854,5 @@ A replay of each pass gives `equal`. A test then changes the score of `renew-loa
 Example: a second test changes the score only in the list of the recorded result, and it makes the same change in the two lists of the stored record of pass 2. The receipt has the original score, so it does not agree with the list (R-9). The new pass 2 discards the result, and the state gets no member `router`. The replay of pass 2 gives `different` with the part `ranked-list`. The replay of the passes 3 and 4 gives `different` with the part `record` and the member `router`, because each stored record has `router` and the new record does not.
 
 Example: the files do not have the table whose digest the declaration of pass 2 names. The replay of pass 2 and of each later pass gives `inputs-unavailable` (Y-8).
+
+Example: the member of the library desk writes a chat message, and a model proposes the branch `South`. The proposal is open, so the receipt has the result `proposed` and no value. A test changes `South` to `West` in a copy of the event. The operation `replay` gives `equal`, because no part of Y-4 has the value (Y-10). The operation `replay-2` finds a different tag, and it gives `different` with the part `event`. The result does not have the value of the proposal.

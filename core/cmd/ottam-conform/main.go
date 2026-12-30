@@ -1,8 +1,8 @@
 // Command ottam-conform runs one operation of the core for the conformance runner.
 //
 // It reads one JSON object from the standard input: the member operation, and one member for each
-// input of the operation, as a base64 string of the exact bytes. An input of replay is an array of
-// these strings. It writes the result of the operation as one JSON object to the standard output.
+// input of the operation, as a base64 string of the exact bytes. An input of replay
+// that is a list is an array of these strings. It writes the result of the operation as one JSON object to the standard output.
 // conformance/README.md gives this form.
 package main
 
@@ -31,7 +31,8 @@ func main() {
 type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
-	Files, Events, Records                                              *[][]byte
+	Key, After                                                          *[]byte
+	Files, Events, Records, Keys                                        *[][]byte
 }
 
 func run(in io.Reader, out io.Writer) error {
@@ -62,7 +63,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
 	exact := func(wanted ...*[]byte) bool {
@@ -80,7 +81,7 @@ func operate(c call) (core.Result, error) {
 				return false
 			}
 		}
-		return c.Files == nil && c.Events == nil && c.Records == nil
+		return c.Files == nil && c.Events == nil && c.Records == nil && c.Keys == nil
 	}
 	fault := fmt.Errorf("the call does not have the inputs of the operation %q", c.Operation)
 	switch c.Operation {
@@ -111,9 +112,15 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.PassJSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls), nil
-	case "replay":
+	case "pass-2":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event, c.Calls, c.Key) {
+			return core.Result{}, fault
+		}
+		return core.Pass2JSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls, *c.Key), nil
+	case "replay", "replay-2":
+		second := c.Operation == "replay-2"
 		for _, input := range single {
-			if input != nil {
+			if (input != nil) != (second && input == c.After) {
 				return core.Result{}, fault
 			}
 		}
@@ -121,6 +128,12 @@ func operate(c call) (core.Result, error) {
 			if input == nil {
 				return core.Result{}, fault
 			}
+		}
+		if second != (c.After != nil) || second != (c.Keys != nil) {
+			return core.Result{}, fault
+		}
+		if second {
+			return core.Replay2(*c.Files, *c.Events, *c.Records, *c.After, *c.Keys), nil
 		}
 		return core.Replay(*c.Files, *c.Events, *c.Records), nil
 	}

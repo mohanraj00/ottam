@@ -103,6 +103,15 @@ func callsShape(data []byte) ([]value, bool) {
 	return v.items, true
 }
 
+// form is the operation of a pass: pass with the zero value, or pass-2 with its key (P-12).
+type form struct {
+	second bool
+	key    []byte
+}
+
+// keyBytes is the length of the key of a pass (P-12).
+const keyBytes = 32
+
 // pass is the work of one pass. Each change goes to its own copy of the state.
 type pass struct {
 	d      *declaration
@@ -112,6 +121,8 @@ type pass struct {
 	e      *event
 	source caller
 	replay bool
+	form   form
+	queued []byte // The exact bytes of the event (P-14).
 
 	calls   []value // The entries of the member calls of the record (L-1).
 	halted  bool    // A fault of the calls ended the pass (P-8, Y-3).
@@ -614,10 +625,11 @@ func (p *pass) record(reads value, routerBefore string) value {
 	for _, t := range p.s.tasks {
 		tasks.items = append(tasks.items, obj("id", t.id, "task", t.task, "status", t.status))
 	}
-	r := obj("ottam", "record/1",
-		"event", obj("id", p.e.id, "type", p.e.typ, "sequence", countText(p.e.sequence)),
-		"declaration", obj("version", p.d.version, "digest", p.d.digest),
-		"reads", reads)
+	r := obj("ottam", "record/1", "event", obj("id", p.e.id, "type", p.e.typ, "sequence", countText(p.e.sequence)))
+	if p.form.second {
+		r = r.with("ottam", str("record/2")).with("event_tag", str(eventTag(p.form.key, p.queued)))
+	}
+	r = r.with("declaration", obj("version", p.d.version, "digest", p.d.digest)).with("reads", reads)
 	if routerBefore != "" {
 		r = r.with("router", str(routerBefore))
 	}
@@ -656,8 +668,8 @@ type transition struct {
 }
 
 // runPass does the checks of P-5 and then the pass. open gives the caller after check 4. In the JSON
-// form of pass, it does check 5.
-func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool) (*transition, *refusal) {
+// form of pass, it does check 5. f selects pass or pass-2.
+func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool, f form) (*transition, *refusal) {
 	d, fault := checkFiles(declaration, graph, table)
 	if fault != nil {
 		return nil, fault
@@ -677,7 +689,11 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	if !ok {
 		return nil, refuse("invalid-calls", "calls")
 	}
-	p := &pass{d: d, graph: graph, table: table, s: s, e: e, source: source, replay: replay, open: slices.Clone(s.proposals)}
+	if f.second && len(f.key) != keyBytes {
+		return nil, refuse("invalid-key", "key")
+	}
+	p := &pass{d: d, graph: graph, table: table, s: s, e: e, source: source, replay: replay, form: f, queued: queued,
+		open: slices.Clone(s.proposals)}
 	reads, routerBefore := s.revisions(), ""
 	if s.router != nil {
 		routerBefore = s.router.effect
@@ -717,14 +733,30 @@ func passResult(t *transition, fault *refusal) Result {
 // before the pass and the event with its full envelope.
 func Pass(declaration, graph, table, state, event []byte, application Application) Result {
 	open := func() (caller, int, bool) { return applicationCaller{application}, -1, true }
-	return passResult(runPass(declaration, graph, table, state, event, open, false))
+	return passResult(runPass(declaration, graph, table, state, event, open, false, form{}))
+}
+
+// Pass2 does the operation pass-2 (P-12). It is Pass with the key of the pass, 32 bytes, and it gives a
+// record with the tag of the event (L-4, L-5).
+func Pass2(declaration, graph, table, state, event []byte, application Application, key []byte) Result {
+	open := func() (caller, int, bool) { return applicationCaller{application}, -1, true }
+	return passResult(runPass(declaration, graph, table, state, event, open, false, form{second: true, key: key}))
 }
 
 // PassJSON does the operation pass in its JSON form: the input calls gives the output of each call (P-8).
 func PassJSON(declaration, graph, table, state, event, calls []byte) Result {
+	return passJSON(declaration, graph, table, state, event, calls, form{})
+}
+
+// Pass2JSON does the operation pass-2 in its JSON form (P-8, P-12).
+func Pass2JSON(declaration, graph, table, state, event, calls, key []byte) Result {
+	return passJSON(declaration, graph, table, state, event, calls, form{second: true, key: key})
+}
+
+func passJSON(declaration, graph, table, state, event, calls []byte, f form) Result {
 	open := func() (caller, int, bool) {
 		entries, ok := callsShape(calls)
 		return listCaller{entries: entries}, len(entries), ok
 	}
-	return passResult(runPass(declaration, graph, table, state, event, open, false))
+	return passResult(runPass(declaration, graph, table, state, event, open, false, f))
 }

@@ -1,0 +1,16 @@
+{
+  "id": "replay-2-earlier-pass-changed",
+  "clauses": ["Y-10", "Y-12"],
+  "title": "The case of replay-2-earlier-passes, with the value West in the event of pass 1. Pass 1 has no tag, so it gives equal (Y-10). The replay of pass 2 confirms West, so its first call has a different input, and it stops at the position 1.",
+  "operation": "replay-2",
+  "files": [{"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"}, {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"}],
+  "events": [{"text": "{\"id\":\"chat-1\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:05:00Z\",\"sequence\":\"1\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"member.branch\",\"value\":\"West\",\"source\":\"model\"}],\"confirms\":[]}}"}, {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-11T09:06:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[],\"confirms\":[{\"event\":\"chat-1\",\"proposal\":\"p1\"}]}}"}],
+  "records": [{"json": {"ottam": "record/1", "event": {"id": "chat-1", "type": "member-form", "sequence": "1"}, "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "admission": [{"event": "chat-1", "proposal": "p1", "field": "member.branch", "result": "proposed"}]}}, {"json": {"ottam": "record/2", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:ecd72d60a12015f852a891d7bd307e5e84bec2086cc945599d27b1cc7a1a3382", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [{"call": "decide", "input": {"field": "member.branch", "value": "South", "source": "model", "event": "form-2", "facts": []}, "output": {"decision": "admit"}}], "effects": [{"id": "e2-1", "kind": "rank"}], "tasks": [], "facts": [{"field": "member.branch", "revision": "1"}], "needs": [], "codes": [], "admission": [{"event": "chat-1", "proposal": "p1", "field": "member.branch", "result": "admitted", "revision": "1"}]}}],
+  "after": {"text": "1"},
+  "keys": [{"base64": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="}],
+  "expected": {
+    "status": "ok",
+    "after": "1",
+    "passes": [{"sequence": "1", "result": "equal"}, {"sequence": "2", "result": "different", "part": "call-stopped", "position": "1"}]
+  }
+}
