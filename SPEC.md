@@ -33,6 +33,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `W` | Writer of a store |
 | `V` | Sources of a value |
 | `G` | Withdrawal of a value |
+| `O` | Local observation of the host |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -1353,3 +1354,41 @@ The result `start` proves only that the start record has its tag. The inputs of 
 The application MUST NOT say that each copy of the value is erased. It MUST NOT send `unknown_sources` before the person saw what goes and accepted it.
 
 Example: a member of the library desk gives the branch `North` and the fine `4` in one form. The two fields have different fact types, and no outcome uses the fine. Event 1 has the two values, and its pass makes the effect `e1-1` of the kind `rank`. Its set has the two fields, because R-2 adds each new revision. Event 2 withdraws the branch, and the result of `e1-1` waits as event 3. The pass record of 1 has the branch in `from`, so the store erases the sequences 1 and 2. The fact of the branch goes, and `removed` has the branch with the revision `2`. The fine stays with the revision `1`. The effect `e1-1` goes, the operation makes the effect `e2-1`, and event 3 becomes a result with no value. Event 4 is the result of `e2-1`, and event 5 changes the fine to `5`. The replay gives `erased` for 1, `start` for 2, and `equal` for 3, 4 and 5.
+
+## 20. Local observation of the host
+
+**O-1.** A host MAY keep local diagnostics at the place of its store. The observer MUST use a clock with a monotonic measure of elapsed time. It MUST NOT use the time of an event as the start or end of this measure. A report has the version `1`, an ordered list of entries, and a count `discarded` of entries that the observer lost or removed since its start. Each entry has exactly three integer members: `stage`, `result` and `elapsed_ns`. There MUST NOT be a value, text, an ID, a hash, an absolute time, an error message or a destination in an entry. No part of the report is an input of the core, a receipt, a record of an effect or a proof of delivery. The observer of this section has no send operation.
+
+| Stage | Code | Part that the host measures |
+|---|---:|---|
+| Queue | 1 | Intake and the write of an event |
+| Admission | 2 | The admission gate, or one decision of the application at that gate if the host measures only that call |
+| Commit | 3 | The transaction of the store for a pass or withdrawal |
+| Rank | 4 | The call of vazhi |
+| Calculation | 5 | The call of a local calculation |
+| Effect | 6 | The attempt to do an effect, including its result or lack of a result |
+| Replay | 7 | The replay of the records |
+| Render | 8 | The call that applies a declared UI binding |
+| Recovery | 9 | The search and recovery of an outstanding effect |
+
+**O-2.** For each measured attempt the observer MUST first have the result `outstanding`. At the end of the attempt it MUST replace this result with exactly one terminal result, with the elapsed time since the start of the attempt. A second end of the same attempt MUST change nothing. It MUST use only the codes in this table. A successful write of `sent` alone gives no successful delivery result (F-4, F-9, T-7).
+
+| Result | Code | Meaning |
+|---|---:|---|
+| Outstanding | 1 | The observer has no terminal result yet |
+| OK | 2 | The named operation gave its successful result |
+| Refused | 3 | The gate or operation refused its input |
+| Timeout | 4 | The wait ended at its time limit |
+| Aborted | 5 | The operation stopped or was cancelled before completion |
+| Failed | 6 | The operation gave a known failure |
+| Unknown | 7 | The outcome of the operation is uncertain |
+| Recovered | 8 | Recovery of a prior attempt completed |
+| Duplicate | 9 | The queue already had this event (E-5) |
+
+The result of recovery of an effect can be `unknown`, also when the recovery operation succeeds. A replay with a difference or with unavailable inputs does not give an OK comparison. An observer MUST NOT change a refusal to OK, or use the result of a new attempt to complete an earlier outstanding attempt.
+
+**O-3.** The observer MUST have a finite entry limit and a finite retention interval, set before use. Before each valid read or write of the report, it MUST remove each entry whose age since the start is at least that interval, also if it is outstanding. When the limit is reached it MUST remove the oldest entry before it adds the next one. The count of discarded entries MUST include these losses and saturate at its largest value. An end of an attempt whose entry is gone MUST change no entry. The report MUST show only entries within the interval. The report gives the age so far for an outstanding attempt. A report with discarded entries is incomplete. The observer is local to one process, and its entries and count end with that process. After a stop, the store and F-9, and not an earlier observation, give the host the evidence for recovery. If the observer has no report from the earlier process, the host cannot report its latency or its terminal result from that report.
+
+**O-4.** The observer MUST be optional. The host MUST continue the same operation when the observer is disabled, is closed, has no space for an entry or loses an attempt. The observer MUST NOT call application code, make a write to the user store, do an effect, change the time of an event, or change a pass, its receipt or its replay. A closed observer MUST discard its report and MUST take no new entries. The host MUST make no extra effect call in order to make an observation. The use of the report for aggregate counts is a separate contract of stage 3 (#90).
+
+Note: A host must document which of the stages and which part of each stage it measures. A local fixture can measure the host interface and the application calls without a browser or a model route. The first host records a local delivery request (T-7). Its result gives no evidence of actual delivery to a receiver.
