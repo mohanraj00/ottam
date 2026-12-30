@@ -2,6 +2,11 @@
 
 Each release has an entry. The newest entry is first.
 
+## Unreleased
+
+- New operation `host.Copy`. It copies one user from a store to an empty store, compares each record and replays each pass from the target (section 16). A target with an incomplete copy has a mark, and no host starts with it (#64).
+- New optional interface `host.CopyStore` for a store that can take part in a copy. `Memory` has it, and `storetest.RunCopy` has its contract tests. The interface `Store` does not change (#64).
+
 ## v0.2.0
 
 Release v0.2.0 is the second release. The formats and the API are not stable before 1.0. The [release notes](docs/releases/v0.2.0.md) give the content, the compatibility with v0.1.0 and the limits of the release.
