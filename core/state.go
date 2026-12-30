@@ -292,7 +292,7 @@ func readState(data []byte, second bool) (*state, bool) {
 		keys = nil
 		for _, item := range removed.items {
 			revision, _ := count(item.text("revision"))
-			if revision < 1 || s.hasFact(item.text("field")) {
+			if revision < 2 || s.hasFact(item.text("field")) {
 				return nil, false
 			}
 			s.removed = append(s.removed, input{field: item.text("field"), revision: revision})
