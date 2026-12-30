@@ -17,9 +17,16 @@ type Application interface {
 	Script(task string, input []byte) []byte
 }
 
+// GroupDecider is an Application that also decides on a group of changes (A-18). The core refuses each
+// group for an application that does not have it.
+type GroupDecider interface {
+	DecideGroup(input []byte) []byte
+}
+
 // The kinds of a call. The record names a call of the kind script by the ID of its task (L-1).
 const (
 	callDecide    = "decide"
+	callGroup     = "decide-group"
 	callAuthorize = "authorize"
 	callScript    = "script"
 )
@@ -46,6 +53,11 @@ func (c applicationCaller) next(_ int, kind, name string, input value) (output, 
 		return output{}, true
 	case kind == callDecide:
 		return output{bytes: c.application.Decide(input.json())}, true
+	case kind == callGroup:
+		if a, ok := c.application.(GroupDecider); ok {
+			return output{bytes: a.DecideGroup(input.json())}, true
+		}
+		return output{}, true
 	case kind == callAuthorize:
 		return output{bytes: c.application.Authorize(input.json())}, true
 	}
@@ -134,7 +146,8 @@ type pass struct {
 	revised     bool
 	codes       []string
 	admission   []value
-	offers      []mark // The results of the admission that change a mark (M-7).
+	failures    []value // The entries of checks that failed (L-6).
+	offers      []mark  // The results of the admission that change a mark (M-7).
 	action      *value
 	suggestion  *value
 	ranked      *value
@@ -250,23 +263,9 @@ func (p *pass) settle(entry value, code, applicationCode string, admitted fact) 
 		p.admission = append(p.admission, entry)
 		return
 	}
-	admitted.revision = 1
-	at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == admitted.field })
-	switch {
-	case at < 0:
-		// A-11: the facts stay in the byte order of the paths. A later call of this pass reads them.
-		at, _ = slices.BinarySearchFunc(p.s.facts, admitted.field, func(f fact, field string) int { return compare(f.field, field) })
-		p.s.facts = slices.Insert(p.s.facts, at, admitted)
-		p.revised = true
-	case p.s.facts[at].value == admitted.value:
-		// A-12: an equal value makes no new revision and does not change the fact.
-		admitted.revision = p.s.facts[at].revision
-	default:
-		admitted.revision = p.s.facts[at].revision + 1
-		p.s.facts[at] = admitted
-		p.revised = true
-	}
-	p.admission = append(p.admission, entry.with("result", str("admitted")).with("revision", str(countText(admitted.revision))))
+	revision, changed := p.s.set(admitted)
+	p.revised = p.revised || changed
+	p.admission = append(p.admission, entry.with("result", str("admitted")).with("revision", str(countText(revision))))
 }
 
 // admit is the admission gate for a submission (A-4): each proposal, then each confirmation.
@@ -663,7 +662,13 @@ func (p *pass) run() {
 	switch p.e.kind {
 	case "submission":
 		// A-15: the admission comes first. U-7: the rank effect comes before the effects of the scripts.
-		if p.admit(); p.halted {
+		admitted := true
+		if isGroup(p.e.data) {
+			admitted = p.admitGroup()
+		} else {
+			p.admit()
+		}
+		if p.halted || !admitted {
 			return
 		}
 		if p.revised {
@@ -731,6 +736,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	if p.d.second {
 		r = r.with("calculations", calcList(p.s.calcs, false))
 	}
+	if p.failures != nil {
+		r = r.with("check_failures", arr(p.failures...))
+	}
 	return r
 }
 
@@ -753,7 +761,7 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	if !ok {
 		return nil, refuse("invalid-state", "state")
 	}
-	e, ok := readEvent(d, queued)
+	e, ok := readEvent(d, queued, f.second)
 	if !ok {
 		return nil, refuse("invalid-event", "event")
 	}

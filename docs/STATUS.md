@@ -25,6 +25,8 @@
 
 [core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `replay` and `replay-2`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
+After the release `v0.2.0`, `main` has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
+
 The module has two commands:
 
 - `ottam-conform` reads one call of the conformance runner and writes the result.

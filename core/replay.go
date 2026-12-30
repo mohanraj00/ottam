@@ -26,7 +26,7 @@ var (
 	recordSome   = []string{"router", "admission", "action", "suggestion", "result", "ranked", "vazhi_reason", "router_after"}
 	// The members that the part record of Y-4 compares, in the order of the table of L-1.
 	recordOthers = []string{"event", "declaration", "reads", "router", "calls", "admission", "action", "suggestion", "result",
-		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations"}
+		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations", "check_failures"}
 )
 
 // eachObject tells if the member is an array of objects with exactly these members, each a string.
@@ -75,7 +75,10 @@ func recordShape(v value, second bool) bool {
 	}
 	always, some, marker := recordAlways, recordSome, "record/1"
 	if second {
-		some = slices.Concat(recordSome, []string{"calculations"})
+		some = slices.Concat(recordSome, []string{"calculations", "check_failures"})
+		if _, has := v.get("check_failures"); has && !eachObject(v, "check_failures", "field", "code") {
+			return false
+		}
 		if list, has := v.get("calculations"); has && !calcListShape(list, false) {
 			return false
 		}

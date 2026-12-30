@@ -73,6 +73,16 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 
 If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `FailCommit` and `FailWriteSent`.
 
+## Change facts together
+
+A submission can have a group of changes (E-7 and A-17 to A-20 of the specification). The gate admits all changes of the group or none. Use a group when one change is correct only with a different change, for example a membership type and the number of its persons.
+
+- Give each change the revision that the person saw, in `expected_revision`. If the fact has a newer revision at the pass, the gate refuses the group with `stale-edit`. Give the fields that the person only read in `checks`.
+- Give the decision in `Config.DecideGroup`. Its input has the facts before the group and the facts after it.
+- A change with `remove` takes a fact out of the state. This is not an erase: the events and the records keep the earlier value. Do not tell the person that the value is erased.
+- If the gate refuses the group, keep the text of the person in the form, show the present facts, and let the person decide. Do not send the edit again with a newer revision without the person.
+- The other form of a submission, with `proposals` and `confirms`, has no expected revision. An edit in that form can replace a newer value.
+
 ## Copy a user to a different store
 
 `Copy` copies each record of one user from a source store to a new empty store. It compares each record byte for byte, and it replays each pass from the target. The two stores must have the interface `CopyStore`, and `Memory` has it. `storetest.RunCopy` has the contract tests for a store that you write.

@@ -1,0 +1,20 @@
+{
+  "id": "pass-2-group-second-edit",
+  "clauses": ["A-17"],
+  "title": "The next event after pass-2-group-admitted is an edit from a second page. It started from the revision 3 of the type, and the state has the revision 4. The edit gets stale-edit, also with the equal value single.",
+  "operation": "pass-2",
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "declaration": {"file": "fixtures/desk-family.declaration.json", "sha256": "3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07"},
+  "state": {"json": {"ottam": "state/1", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}, {"field": "membership.kind", "value": "single", "revision": "4", "source": "user", "event": "form-6"}, {"field": "membership.persons", "value": "1", "revision": "2", "source": "user", "event": "form-6"}], "proposals": [], "tasks": []}},
+  "event": {"text": "{\"id\":\"form-7\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"7\",\"data\":{\"group\":[{\"id\":\"p1\",\"field\":\"membership.kind\",\"source\":\"user\",\"expected_revision\":\"3\",\"value\":\"single\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/1", "sequence": "7", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}, {"field": "membership.kind", "value": "single", "revision": "4", "source": "user", "event": "form-6"}, {"field": "membership.persons", "value": "1", "revision": "2", "source": "user", "event": "form-6"}], "proposals": [], "tasks": []},
+    "effects": [],
+    "record": {"ottam": "record/2", "event": {"id": "form-7", "type": "member-form", "sequence": "7"}, "event_tag": "hmac-sha256:dd27d9915e6a95f076f050b51d533e4fd66955fba21c38277d07a4b9e5d37f1a", "declaration": {"version": "1", "digest": "sha256:3c6d53efa7f152b74d3c9c979960bdddce9205c3476db1dfa74910a9a30dad07"}, "reads": [{"field": "member.branch", "revision": "2"}, {"field": "membership.kind", "revision": "4"}, {"field": "membership.persons", "revision": "2"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "member.branch", "revision": "2"}, {"field": "membership.kind", "revision": "4"}, {"field": "membership.persons", "revision": "2"}], "needs": [], "codes": [], "admission": [{"event": "form-7", "proposal": "p1", "field": "membership.kind", "result": "refused", "code": "stale-edit"}]}
+  },
+  "pair": "pass-2-group-admitted"
+}
