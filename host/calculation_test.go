@@ -123,6 +123,9 @@ func TestCalculation(t *testing.T) {
 	// An error of the application gives a code. The store never has its text.
 	changed.Run = func([]byte) (string, error) { return "9.00", errors.New("a private text") }
 	c.Calculations = map[string]Calculation{"delivery-price": changed}
+	if err := h.Release(); err != nil {
+		t.Fatal(err)
+	}
 	h = start(t, c)
 	send(order("form-5", "zone", "6"), "failed calculation-failed", 0)
 	event, _, _ := store.Queued(len(passes) + 3)

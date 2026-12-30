@@ -228,6 +228,11 @@ func TestManyEffects(t *testing.T) {
 			t.Fatalf("the numbers of the writes of sent are %v", store.sent[1])
 		}
 	}
+	for _, r := range store.commits[0].Put {
+		if id := fmt.Sprintf("e%d-%d", r.Sequence, r.Number); r.Kind == KindEffect && read(t, r.Bytes, "id") != id {
+			t.Fatalf("the record of the effect %s has the ID %v", id, read(t, r.Bytes, "id"))
+		}
+	}
 	if !bytes.Equal(store.state, store.commits[0].part(KindState)) {
 		t.Fatal("a write of sent changed the state record")
 	}
@@ -240,5 +245,42 @@ func TestManyEffects(t *testing.T) {
 	}
 	if replay, err := h.Replay(); err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(store.commits) {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
+	}
+}
+
+// F-13: if the numbers and the state record of a store do not agree, the host does no pass and no call.
+func TestStoreWithWrongState(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	last := Ref{KindState, 2, 1}
+	for name, change := range map[string]func(*Memory){
+		"too many effects that are sent": func(m *Memory) { m.progress.Sent, m.progress.Effects = 1, 1 },
+		"a lost state":                   func(m *Memory) { delete(m.records[KindState], last) },
+		"a state of a different commit": func(m *Memory) {
+			m.write(Record{Ref{KindState, 1, 1}, m.records[KindState][last]})
+			delete(m.records[KindState], last)
+		},
+	} {
+		store := &Memory{}
+		h := start(t, desk(t, store, &now))
+		submit(t, h, form, "queued")
+		if err := h.Run(); err != nil {
+			t.Fatal(err)
+		}
+		change(store)
+		submit(t, h, action, "queued")
+		h.rank = func(_, _, _ []byte) []byte {
+			t.Errorf("%s: the host did a rank call", name)
+			return nil
+		}
+		if state, err := h.State(); err == nil {
+			t.Errorf("%s: the host gave the state %s", name, state)
+		}
+		before := contents(t, store)
+		if done, err := h.Step(); done || err == nil {
+			t.Errorf("%s: the step gave %v, %v", name, done, err)
+		}
+		if !reflect.DeepEqual(before, contents(t, store)) {
+			t.Errorf("%s: the host changed the store", name)
+		}
 	}
 }
