@@ -139,7 +139,7 @@ func TestReplayAfterChangedDeclaration(t *testing.T) {
 		t.Helper()
 		h := start(t, c)
 		submit(t, h, event, "queued")
-		if err := h.Run(); err != nil {
+		if err := errors.Join(h.Run(), h.Release()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -210,7 +210,7 @@ func TestStartWithCalculations(t *testing.T) {
 // F-9: the process stops at each write. The calculation occurs again after a lost result, with the same
 // request, and the last price belongs to the last zone.
 func TestCalculationStopAtEachWrite(t *testing.T) {
-	for stop := range 2 * 14 {
+	for stop := range 2 * 16 {
 		calls, store := 0, &disk{Memory: &Memory{}}
 		c := shop(t, store, &calls)
 		run := func() error {

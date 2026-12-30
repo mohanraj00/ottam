@@ -108,7 +108,7 @@ func run(out io.Writer) error {
 			return err
 		}
 	}
-	passes, err := store.Passes()
+	passes, err := host.Passes(store)
 	if err != nil {
 		return err
 	}

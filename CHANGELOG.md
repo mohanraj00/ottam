@@ -4,8 +4,14 @@ Each release has an entry. The newest entry is first.
 
 ## Unreleased
 
+- Change of the interface `host.Store`: each store of an application needs new code. [host/README.md](host/README.md#move-a-store-of-v020) has the steps for the data (#73, #78).
+  - A store keeps records with a kind, a sequence, a number and bytes (P-17). A later release can add a kind with no change of a store. `Read` and `Get` replace `State`, `Queued`, `Passes` and `Keys`.
+  - `Commit` erases records and writes records in one transaction (P-18). No operation of ottam erases a fact of a user yet (#14).
+  - The store keeps the number of the effects that are `sent` beside the state (P-15). A write of `sent` does not write the state again (F-12 to F-14).
+- One writer for each store (section 17). `Store.Acquire` gives the role, and each write of the loop checks it. A second host gets `ErrWriterBusy`, and a host that lost the role gets `ErrWriterLost` and stops its loop. `Host.Release` returns the role. `Submit` needs no role (#73).
+- New function `host.Passes`. It gives the committed passes of a store. The methods `Memory.Effects` and `Memory.Deliveries` are removed: use `Read`.
 - New operation `host.Copy`. It copies one user from a store to an empty store, compares each record and replays each pass from the target (section 16). A target with an incomplete copy has a mark, and no host starts with it (#64).
-- New optional interface `host.CopyStore` for a store that can take part in a copy. `Memory` has it, and `storetest.RunCopy` has its contract tests. The interface `Store` does not change (#64).
+- New optional interface `host.CopyStore` for a store that can take part in a copy. `Memory` has it, and `storetest.RunCopy` has its contract tests (#64).
 - A submission can have a group of changes (E-7). The gate admits all changes or none, and the application decides one time on the complete group (A-17 to A-20). Each change has the revision that the person saw, and a different revision gives the code `stale-edit`. Only `pass-2` accepts a group (#66).
 - A change of a group can remove a fact (A-21). The state then has the new member `removed` with the next revision of the field, and `v0.2.0` refuses such a state. A removal is not an erasure: the events and the records keep the earlier value (#66).
 - New member `Config.DecideGroup` of the host and new interface `core.GroupDecider`. If the application gives no such function, the gate refuses each group (#66).

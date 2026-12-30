@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/mohanraj00/ottam/host"
@@ -18,9 +19,17 @@ type Options struct {
 	// New gives a new store with no event and no pass, for one user.
 	New func(t testing.TB) host.Store
 
-	// Reopen closes the store and opens the same data again, as after a stop of the process. A store that
-	// keeps its data only in memory leaves it nil.
+	// Reopen closes the store and opens the same data again, as after a stop of the process. The role of the
+	// earlier writer must be free after it. A store that keeps its data only in memory leaves it nil.
 	Reopen func(t testing.TB, s host.Store) host.Store
+
+	// Second opens the data of s one more time, as a second process does while the first one operates. A
+	// store that only one process can open leaves it nil.
+	Second func(t testing.TB, s host.Store) host.Store
+
+	// Revoke ends the role of the present writer with no Release, as the store does after a stop or a loss of
+	// the holder, for example at an end time.
+	Revoke func(t testing.TB, s host.Store)
 
 	// NewTwo gives two new stores for two different users in one database. A store for one user leaves it nil.
 	NewTwo func(t testing.TB) (host.Store, host.Store)
@@ -31,12 +40,6 @@ type Options struct {
 
 	// FailWriteSent does the same for the next WriteSent.
 	FailWriteSent func(t testing.TB, s host.Store)
-
-	// Deliveries gives each delivery request that the store has, in the order of the writes.
-	Deliveries func(t testing.TB, s host.Store) [][]byte
-
-	// Effects gives each effect record of the committed transitions, in the order of the commits.
-	Effects func(t testing.TB, s host.Store) [][]byte
 }
 
 // check is one contract test.
@@ -58,23 +61,38 @@ func need(name string, present func(o Options) bool) func(Options) string {
 	}
 }
 
+var (
+	needRevoke = need("Revoke", func(o Options) bool { return o.Revoke != nil })
+	needReopen = need("Reopen", func(o Options) bool { return o.Reopen != nil })
+)
+
 var checks = []check{
 	{"EmptyStore", nothing, emptyStore},
 	{"EnqueueSequence", nothing, enqueueSequence},
 	{"EnqueueSameID", nothing, enqueueSameID},
 	{"EnqueueFailedMake", nothing, enqueueFailedMake},
 	{"ExactBytes", nothing, exactBytes},
+	{"ReadKinds", nothing, readKinds},
 	{"CopyOfInput", nothing, copyOfInput},
 	{"CopyOfOutput", nothing, copyOfOutput},
 	{"CommitOrder", nothing, commitOrder},
 	{"CommitWrongSequence", nothing, commitWrongSequence},
-	{"CommitKeys", nothing, commitKeys},
+	{"CommitUnsent", nothing, commitUnsent},
+	{"CommitReferences", nothing, commitReferences},
 	{"CommitFault", need("FailCommit", func(o Options) bool { return o.FailCommit != nil }), commitFault},
-	{"CommitEffects", need("Effects", func(o Options) bool { return o.Effects != nil }), commitEffects},
-	{"WriteSentState", nothing, writeSentState},
-	{"WriteSentDelivery", need("Deliveries", func(o Options) bool { return o.Deliveries != nil }), writeSentDelivery},
+	{"Erase", nothing, erase},
+	{"EraseNumbers", nothing, eraseNumbers},
+	{"EraseReopen", needReopen, eraseReopen},
+	{"WriteSent", nothing, writeSent},
+	{"WriteSentOrder", nothing, writeSentOrder},
 	{"WriteSentFault", need("FailWriteSent", func(o Options) bool { return o.FailWriteSent != nil }), writeSentFault},
-	{"Reopen", need("Reopen", func(o Options) bool { return o.Reopen != nil }), reopen},
+	{"OneWriter", nothing, oneWriter},
+	{"ReleasedWriter", nothing, releasedWriter},
+	{"RevokedWriter", needRevoke, revokedWriter},
+	{"EnqueueWithNoRole", nothing, enqueueWithNoRole},
+	{"Reopen", needReopen, reopen},
+	{"ReopenWriter", needReopen, reopenWriter},
+	{"TwoProcesses", need("Second", func(o Options) bool { return o.Second != nil }), twoProcesses},
 	{"TwoUsers", need("NewTwo", func(o Options) bool { return o.NewTwo != nil }), twoUsers},
 }
 
@@ -100,8 +118,8 @@ func eventBytes(user string, sequence int) []byte {
 	return fmt.Appendf(nil, "{ \"sequence\":\"%d\",  \"id\":\"%s-%d\", \"data\":{\"z\":\"\\u0000 <&> \u00e9\\u00e9\", \"a\":\"1.10\"} }\n", sequence, user, sequence)
 }
 
-func stateBytes(user string, sequence int, mark string) []byte {
-	return fmt.Appendf(nil, "{\"sequence\": \"%d\",\"ottam\":\"state/1\", \"user\":\"%s\", \"mark\":\"%s \\u0000<&>\u00e9\"}", sequence, user, mark)
+func stateBytes(user string, sequence int) []byte {
+	return fmt.Appendf(nil, "{\"sequence\": \"%d\",\"ottam\":\"state/1\", \"user\":\"%s \\u0000<&>\u00e9\"}", sequence, user)
 }
 
 func recordBytes(user string, sequence int) []byte {
@@ -122,15 +140,52 @@ func keyBytes(user string, sequence int) []byte {
 	return key
 }
 
-func transition(user string, sequence int) host.Transition {
-	return host.Transition{Sequence: sequence, Key: keyBytes(user, sequence), State: stateBytes(user, sequence, "committed"), Record: recordBytes(user, sequence),
-		Effects: [][]byte{effectBytes(user, sequence, 1), effectBytes(user, sequence, 2)}}
+// kindNote is a kind that ottam does not use. A store keeps it as each other kind (P-17).
+const kindNote host.Kind = "note"
+
+// kinds has each kind of these tests. Its order is not the order of the names.
+var kinds = []host.Kind{host.KindPass, host.KindEvent, kindNote, host.KindState, host.KindEffect, host.KindDelivery, host.KindKey}
+
+func ref(kind host.Kind, sequence, number int) host.Ref {
+	return host.Ref{Kind: kind, Sequence: sequence, Number: number}
 }
 
-func enqueue(t testing.TB, s host.Store, user string, sequence int) {
+func noteBytes(user string, sequence, number int) []byte {
+	return fmt.Appendf(nil, "%s \x00\xff note %d of %d", user, number, sequence)
+}
+
+// effects is the number of the effects of each transition.
+const effects = 2
+
+// transition gives a transition with 2 effects, a key that is not text, and two records of an unknown kind.
+// The numbers of these two are 10 and 2, so their order as numbers is not their order as text.
+func transition(user string, sequence int) host.Transition {
+	t := host.Transition{Sequence: sequence, Effects: effects}
+	if sequence > 1 {
+		t.Erase = []host.Ref{ref(host.KindState, sequence-1, 1)}
+	}
+	put := func(kind host.Kind, number int, data []byte) {
+		t.Put = append(t.Put, host.Record{Ref: ref(kind, sequence, number), Bytes: data})
+	}
+	put(kindNote, 10, noteBytes(user, sequence, 10))
+	put(host.KindState, 1, stateBytes(user, sequence))
+	put(host.KindPass, 1, recordBytes(user, sequence))
+	put(host.KindKey, 1, keyBytes(user, sequence))
+	put(host.KindEffect, 1, effectBytes(user, sequence, 1))
+	put(host.KindEffect, 2, effectBytes(user, sequence, 2))
+	put(kindNote, 2, noteBytes(user, sequence, 2))
+	return t
+}
+
+// queue is the part of host.Store and host.Writer that takes an event.
+type queue interface {
+	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+}
+
+func enqueue(t testing.TB, q queue, user string, sequence int) {
 	t.Helper()
 	given := 0
-	queued, err := s.Enqueue(fmt.Sprintf("%s-%d", user, sequence), func(next int) ([]byte, error) {
+	queued, err := q.Enqueue(fmt.Sprintf("%s-%d", user, sequence), func(next int) ([]byte, error) {
 		given = next
 		return eventBytes(user, sequence), nil
 	})
@@ -142,77 +197,168 @@ func enqueue(t testing.TB, s host.Store, user string, sequence int) {
 	}
 }
 
-func commit(t testing.TB, s host.Store, tr host.Transition) {
+// again puts an event with an ID that the store knows.
+func again(t testing.TB, q queue, id string) {
 	t.Helper()
-	if err := s.Commit(tr); err != nil {
+	queued, err := q.Enqueue(id, func(int) ([]byte, error) { return []byte("a second event"), nil })
+	if queued || err != nil {
+		t.Fatalf("Enqueue of a second event with one ID gave %v, %v, want false and no error", queued, err)
+	}
+}
+
+func acquire(t testing.TB, s host.Store) host.Writer {
+	t.Helper()
+	w, err := s.Acquire()
+	if err != nil || w == nil {
+		t.Fatalf("Acquire of a free role gave %v, %v", w, err)
+	}
+	return w
+}
+
+func release(t testing.TB, w host.Writer) {
+	t.Helper()
+	if err := w.Release(); err != nil {
+		t.Fatalf("Release gave %v", err)
+	}
+}
+
+func commit(t testing.TB, w host.Writer, tr host.Transition) {
+	t.Helper()
+	if err := w.Commit(tr); err != nil {
 		t.Fatalf("Commit of the transition %d gave %v", tr.Sequence, err)
 	}
 }
 
-// want compares the complete visible content of a store: the state, the events of the queue, the passes
-// and the key of each pass.
+func sent(t testing.TB, w host.Writer, sequence, number int, delivery []byte) {
+	t.Helper()
+	if err := w.WriteSent(sequence, number, delivery); err != nil {
+		t.Fatalf("WriteSent of the effect %d of the commit %d gave %v", number, sequence, err)
+	}
+}
+
+// pass does a commit and writes sent for each of its effects.
+func pass(t testing.TB, w host.Writer, user string, sequence int) {
+	t.Helper()
+	commit(t, w, transition(user, sequence))
+	for number := 1; number <= effects; number++ {
+		sent(t, w, sequence, number, nil)
+	}
+}
+
+// want is the complete content of a store: the events of the queue, the passes of transition, the number of
+// the effects of the last pass that are sent, and the differences from these.
 type want struct {
-	user   string
-	state  []byte // nil is a store with no committed pass.
-	events int
-	passes int
+	user                 string
+	events, passes, sent int
+	delivered            []host.Record       // Each delivery request, in the order of the references.
+	changed              map[host.Ref][]byte // The new bytes of a record, or nil for an erased record.
+}
+
+func (w want) progress() host.Progress {
+	p := host.Progress{Queue: w.events, Passes: w.passes, Sent: w.sent}
+	if w.passes > 0 {
+		p.Effects = effects
+	}
+	return p
+}
+
+// records gives the records of one kind in their order.
+func (w want) records(kind host.Kind) []host.Record {
+	out := []host.Record{}
+	add := func(sequence, number int, data []byte) {
+		r := host.Record{Ref: ref(kind, sequence, number), Bytes: data}
+		if changed, ok := w.changed[r.Ref]; ok {
+			r.Bytes = changed
+		}
+		if r.Bytes != nil {
+			out = append(out, r)
+		}
+	}
+	if kind == host.KindEvent {
+		for sequence := 1; sequence <= w.events; sequence++ {
+			add(sequence, 1, eventBytes(w.user, sequence))
+		}
+	}
+	for sequence := 1; sequence <= w.passes; sequence++ {
+		switch kind {
+		case host.KindPass:
+			add(sequence, 1, recordBytes(w.user, sequence))
+		case host.KindKey:
+			add(sequence, 1, keyBytes(w.user, sequence))
+		case host.KindState:
+			if sequence == w.passes {
+				add(sequence, 1, stateBytes(w.user, sequence))
+			}
+		case host.KindEffect:
+			add(sequence, 1, effectBytes(w.user, sequence, 1))
+			add(sequence, 2, effectBytes(w.user, sequence, 2))
+		case kindNote:
+			add(sequence, 2, noteBytes(w.user, sequence, 2))
+			add(sequence, 10, noteBytes(w.user, sequence, 10))
+		}
+	}
+	if kind == host.KindDelivery {
+		out = append(out, w.delivered...)
+	}
+	return out
 }
 
 func (w want) check(t testing.TB, s host.Store) {
 	t.Helper()
-	state, err := s.State()
-	if err != nil {
-		t.Fatalf("State gave %v", err)
+	all := []host.Record{}
+	for _, kind := range kinds {
+		records := w.records(kind)
+		w.read(t, s, records, kind)
+		all = append(all, records...)
 	}
-	if (state == nil) != (w.state == nil) || !bytes.Equal(state, w.state) {
-		t.Fatalf("State gave %q, want %q", state, w.state)
-	}
-	for sequence := 0; sequence <= w.events+1; sequence++ {
-		event, ok, err := s.Queued(sequence)
-		inQueue := sequence >= 1 && sequence <= w.events
-		if err != nil || ok != inQueue {
-			t.Fatalf("Queued(%d) gave %v, %v, want %v and no error", sequence, ok, err, inQueue)
-		}
-		if inQueue && !bytes.Equal(event, eventBytes(w.user, sequence)) {
-			t.Fatalf("Queued(%d) gave %q, want %q", sequence, event, eventBytes(w.user, sequence))
+	w.read(t, s, all, kinds...)
+	w.read(t, s, nil)
+	for _, r := range all {
+		if data, ok, err := s.Get(r.Ref); err != nil || !ok || !bytes.Equal(data, r.Bytes) {
+			t.Fatalf("Get of %v gave %q, %v, %v, want %q", r.Ref, data, ok, err, r.Bytes)
 		}
 	}
-	passes, err := s.Passes()
-	if err != nil || len(passes) != w.passes {
-		t.Fatalf("Passes gave %d passes, %v, want %d and no error", len(passes), err, w.passes)
+	absent := []host.Ref{ref(host.KindEvent, 0, 1), ref(host.KindEvent, w.events+1, 1), ref(host.KindEvent, 1, 2),
+		ref(host.KindState, w.passes+1, 1), ref("other", 1, 1)}
+	if w.passes > 1 {
+		absent = append(absent, ref(host.KindState, w.passes-1, 1))
 	}
-	for i, pass := range passes {
-		if !bytes.Equal(pass.Event, eventBytes(w.user, i+1)) || !bytes.Equal(pass.Record, recordBytes(w.user, i+1)) {
-			t.Fatalf("the pass %d is %q with the record %q", i+1, pass.Event, pass.Record)
+	for r, data := range w.changed {
+		if data == nil {
+			absent = append(absent, r)
 		}
 	}
-	keys := make([]host.PassKey, 0, w.passes)
-	for sequence := 1; sequence <= w.passes; sequence++ {
-		keys = append(keys, host.PassKey{Sequence: sequence, Key: keyBytes(w.user, sequence)})
+	for _, r := range absent {
+		if data, ok, err := s.Get(r); ok || err != nil || len(data) > 0 {
+			t.Fatalf("Get of %v gave %q, %v, %v, want no record and no error", r, data, ok, err)
+		}
 	}
-	sameKeys(t, s, keys)
 }
 
-// sameKeys compares the keys of a store. The text of a fault names the sequences and no byte of a key.
-func sameKeys(t testing.TB, s host.Store, want []host.PassKey) {
+// read compares one call of Read. The text of a fault has only the synthetic data of these tests.
+func (w want) read(t testing.TB, s host.Store, want []host.Record, kinds ...host.Kind) {
 	t.Helper()
-	got, err := s.Keys()
-	if err != nil {
-		t.Fatalf("Keys gave %v", err)
+	progress, got, err := s.Read(kinds...)
+	if err != nil || progress != w.progress() {
+		t.Fatalf("Read of %v gave the progress %+v, %v, want %+v", kinds, progress, err, w.progress())
 	}
-	if len(got) != len(want) {
-		t.Fatalf("Keys gave %d keys, want %d", len(got), len(want))
+	same(t, fmt.Sprintf("the records of %v", kinds), got, want)
+}
+
+func same(t testing.TB, what string, got, want []host.Record) {
+	t.Helper()
+	equal := len(got) == len(want)
+	for i := 0; equal && i < len(got); i++ {
+		equal = got[i].Ref == want[i].Ref && bytes.Equal(got[i].Bytes, want[i].Bytes)
 	}
-	for i, k := range got {
-		if k.Sequence != want[i].Sequence || !bytes.Equal(k.Key, want[i].Key) {
-			t.Fatalf("the key %d of the store is not the key of the pass %d", i+1, want[i].Sequence)
-		}
+	if !equal {
+		t.Fatalf("%s are %q, want %q", what, got, want)
 	}
 }
 
 func emptyStore(t testing.TB, o Options) { want{user: "a"}.check(t, o.New(t)) }
 
-// P-1 and P-2: the sequences start from 1 and have no gap.
+// P-1 and P-2: the sequences start from 1 and have no gap. The order is the order of the numbers.
 func enqueueSequence(t testing.TB, o Options) {
 	s := o.New(t)
 	for sequence := 1; sequence <= 12; sequence++ {
@@ -224,19 +370,13 @@ func enqueueSequence(t testing.TB, o Options) {
 // E-5: a second event with one ID has no effect, before the pass of the first event and after it.
 func enqueueSameID(t testing.TB, o Options) {
 	s := o.New(t)
-	again := func() {
-		t.Helper()
-		queued, err := s.Enqueue("a-1", func(int) ([]byte, error) { return []byte("a second event"), nil })
-		if queued || err != nil {
-			t.Fatalf("Enqueue of a second event with one ID gave %v, %v, want false and no error", queued, err)
-		}
-	}
+	w := acquire(t, s)
 	enqueue(t, s, "a", 1)
-	again()
-	commit(t, s, transition("a", 1))
-	again()
+	again(t, s, "a-1")
+	pass(t, w, "a", 1)
+	again(t, s, "a-1")
 	enqueue(t, s, "a", 2)
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 2, passes: 1}.check(t, s)
+	want{user: "a", events: 2, passes: 1, sent: 2}.check(t, s)
 }
 
 // If make gives an error, the store has no event, and the ID and the sequence stay free.
@@ -251,12 +391,32 @@ func enqueueFailedMake(t testing.TB, o Options) {
 	want{user: "a", events: 1}.check(t, s)
 }
 
+// P-14 and P-17: the store changes no byte of a record.
 func exactBytes(t testing.TB, o Options) {
 	s := o.New(t)
 	enqueue(t, s, "a", 1)
 	want{user: "a", events: 1}.check(t, s)
-	commit(t, s, transition("a", 1))
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
+	commit(t, acquire(t, s), transition("a", 1))
+	want{user: "a", events: 1, passes: 1}.check(t, s)
+}
+
+// P-13 and P-17: a read gives only the kinds of the call. Thus a read of the events and of the pass records
+// gives no key.
+func readKinds(t testing.TB, o Options) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	commit(t, acquire(t, s), transition("a", 1))
+	for _, call := range [][]host.Kind{{}, {host.KindEvent, host.KindPass}, {host.KindState}, {"other"}} {
+		_, records, err := s.Read(call...)
+		if err != nil {
+			t.Fatalf("Read of %v gave %v", call, err)
+		}
+		for _, r := range records {
+			if !slices.Contains(call, r.Kind) {
+				t.Fatalf("Read of %v gave a record of the kind %s", call, r.Kind)
+			}
+		}
+	}
 }
 
 // A change of a buffer by the caller after a write does not change the store.
@@ -267,223 +427,412 @@ func copyOfInput(t testing.TB, o Options) {
 		t.Fatalf("Enqueue gave %v, %v", queued, err)
 	}
 	clear(event)
-	tr := transition("a", 1)
-	commit(t, s, tr)
-	clear(tr.State)
-	clear(tr.Record)
-	clear(tr.Key)
-	for _, effect := range tr.Effects {
-		clear(effect)
+	w, tr := acquire(t, s), transition("a", 1)
+	commit(t, w, tr)
+	for _, r := range tr.Put {
+		clear(r.Bytes)
 	}
-	if o.Effects != nil {
-		same(t, "the effect records", o.Effects(t, s), transition("a", 1).Effects)
-	}
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
-	sent, delivery := stateBytes("a", 1, "sent"), deliveryBytes("a", "n1")
-	if err := s.WriteSent(sent, delivery); err != nil {
-		t.Fatalf("WriteSent gave %v", err)
-	}
-	clear(sent)
+	delivery := deliveryBytes("a", "n1")
+	sent(t, w, 1, 1, delivery)
 	clear(delivery)
-	if o.Deliveries != nil {
-		same(t, "the delivery requests", o.Deliveries(t, s), [][]byte{deliveryBytes("a", "n1")})
-	}
-	want{user: "a", state: stateBytes("a", 1, "sent"), events: 1, passes: 1}.check(t, s)
+	want{user: "a", events: 1, passes: 1, sent: 1, delivered: []host.Record{delivered("a", 1, 1, "n1")}}.check(t, s)
+}
+
+// delivered gives the record of a delivery request.
+func delivered(user string, sequence, number int, name string) host.Record {
+	return host.Record{Ref: ref(host.KindDelivery, sequence, number), Bytes: deliveryBytes(user, name)}
 }
 
 // A change of a result by the caller does not change the store.
 func copyOfOutput(t testing.TB, o Options) {
 	s := o.New(t)
 	enqueue(t, s, "a", 1)
-	commit(t, s, transition("a", 1))
-	state, _ := s.State()
-	clear(state)
-	event, _, _ := s.Queued(1)
+	commit(t, acquire(t, s), transition("a", 1))
+	_, records, _ := s.Read(kinds...)
+	for _, r := range records {
+		clear(r.Bytes)
+	}
+	event, _, _ := s.Get(ref(host.KindEvent, 1, 1))
 	clear(event)
-	passes, _ := s.Passes()
-	for _, pass := range passes {
-		clear(pass.Event)
-		clear(pass.Record)
-	}
-	keys, _ := s.Keys()
-	for _, k := range keys {
-		clear(k.Key)
-	}
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
+	want{user: "a", events: 1, passes: 1}.check(t, s)
 }
 
-// The passes have the order of the sequence as a number. With 12 passes, the order of a text is different.
+// The records have the order of the sequence as a number. With 12 passes, the order of a text is different.
 func commitOrder(t testing.TB, o Options) {
 	s := o.New(t)
+	w := acquire(t, s)
 	for sequence := 1; sequence <= 12; sequence++ {
 		enqueue(t, s, "a", sequence)
 	}
 	for sequence := 1; sequence <= 12; sequence++ {
-		commit(t, s, transition("a", sequence))
-		want{user: "a", state: stateBytes("a", sequence, "committed"), events: 12, passes: sequence}.check(t, s)
+		pass(t, w, "a", sequence)
+		want{user: "a", events: 12, passes: sequence, sent: 2}.check(t, s)
 	}
 }
 
-// Commit takes only the sequence of the last committed pass plus 1, and only with an event. Each other
-// commit gives an error and changes nothing.
+// refused does a commit that the store must refuse.
+func refused(t testing.TB, w host.Writer, tr host.Transition, reason string) {
+	t.Helper()
+	if err := w.Commit(tr); err == nil {
+		t.Fatalf("Commit of the sequence %d gave no error: %s", tr.Sequence, reason)
+	}
+}
+
+// P-16: Commit takes only the sequence of the last commit plus 1, and only with an event. Each other commit
+// gives an error and changes nothing.
 func commitWrongSequence(t testing.TB, o Options) {
 	s := o.New(t)
-	refused := func(sequence int, reason string) {
-		t.Helper()
+	w := acquire(t, s)
+	// at gives a transition with this sequence that erases no state, so only the sequence is not correct.
+	at := func(sequence int) host.Transition {
 		tr := transition("b", sequence)
-		if err := s.Commit(tr); err == nil {
-			t.Fatalf("Commit of the sequence %d gave no error: %s", sequence, reason)
-		}
+		tr.Erase = nil
+		return tr
 	}
-	refused(1, "the queue has no event")
+	refused(t, w, at(1), "the queue has no event")
 	want{user: "a"}.check(t, s)
 	enqueue(t, s, "a", 1)
 	enqueue(t, s, "a", 2)
 	enqueue(t, s, "a", 3)
-	refused(0, "no event has the sequence 0")
-	refused(2, "the event 1 has no pass")
-	commit(t, s, transition("a", 1))
-	commit(t, s, transition("a", 2))
-	refused(1, "the sequence is old")
-	refused(2, "the pass has a commit")
-	want{user: "a", state: stateBytes("a", 2, "committed"), events: 3, passes: 2}.check(t, s)
-	commit(t, s, transition("a", 3))
-	refused(4, "the queue has no event 4")
-	want{user: "a", state: stateBytes("a", 3, "committed"), events: 3, passes: 3}.check(t, s)
+	refused(t, w, at(0), "no event has the sequence 0")
+	refused(t, w, at(2), "the event 1 has no pass")
+	pass(t, w, "a", 1)
+	pass(t, w, "a", 2)
+	refused(t, w, at(1), "the sequence is old")
+	refused(t, w, at(2), "the pass has a commit")
+	want{user: "a", events: 3, passes: 2, sent: 2}.check(t, s)
+	pass(t, w, "a", 3)
+	refused(t, w, at(4), "the queue has no event 4")
+	want{user: "a", events: 3, passes: 3, sent: 2}.check(t, s)
 }
 
-// P-13: a pass of the release v0.1.0 has no key, and Keys does not name it. Each later pass has its key.
-func commitKeys(t testing.TB, o Options) {
+// P-16: Commit gives an error while an effect of the last commit is not sent.
+func commitUnsent(t testing.TB, o Options) {
 	s := o.New(t)
-	for sequence := 1; sequence <= 4; sequence++ {
-		enqueue(t, s, "a", sequence)
-		tr := transition("a", sequence)
-		if sequence <= 2 {
-			tr.Key = nil
-		}
-		commit(t, s, tr)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 1)
+	enqueue(t, s, "a", 2)
+	commit(t, w, transition("a", 1))
+	for number := 0; number < effects; number++ {
+		refused(t, w, transition("a", 2), "an effect is not sent")
+		want{user: "a", events: 2, passes: 1, sent: number}.check(t, s)
+		sent(t, w, 1, number+1, nil)
 	}
-	sameKeys(t, s, []host.PassKey{{Sequence: 3, Key: keyBytes("a", 3)}, {Sequence: 4, Key: keyBytes("a", 4)}})
+	pass(t, w, "a", 2)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, s)
 }
 
-// P-9: after a fault during a commit, the store has the complete earlier state, and the host can do the
+// P-18: a commit writes no reference that the store has, and it erases no reference that the store does not
+// have. After such a commit, no part of the transition is in the store.
+func commitReferences(t testing.TB, o Options) {
+	s := o.New(t)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 1)
+	enqueue(t, s, "a", 2)
+	pass(t, w, "a", 1)
+	tr := transition("a", 2)
+	tr.Put = append(tr.Put, host.Record{Ref: ref(kindNote, 1, 2), Bytes: []byte("a second note")})
+	refused(t, w, tr, "the store has a record with a reference of the transition")
+	tr = transition("a", 2)
+	tr.Put = append(tr.Put, tr.Put[0])
+	refused(t, w, tr, "the transition writes one reference two times")
+	tr = transition("a", 2)
+	tr.Erase = append(tr.Erase, ref(kindNote, 1, 3))
+	refused(t, w, tr, "the store does not have a reference that the transition erases")
+	want{user: "a", events: 2, passes: 1, sent: 2}.check(t, s)
+	pass(t, w, "a", 2)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, s)
+}
+
+// P-9: after a fault during a commit, the store has the complete earlier content, and the host can do the
 // commit again.
 func commitFault(t testing.TB, o Options) {
 	s := o.New(t)
+	w := acquire(t, s)
 	enqueue(t, s, "a", 1)
 	enqueue(t, s, "a", 2)
-	commit(t, s, transition("a", 1))
+	pass(t, w, "a", 1)
 	o.FailCommit(t, s)
-	if err := s.Commit(transition("a", 2)); err == nil {
-		t.Fatal("Commit with a fault gave no error")
-	}
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 2, passes: 1}.check(t, s)
-	if o.Effects != nil {
-		same(t, "the effect records after the fault", o.Effects(t, s), transition("a", 1).Effects)
-	}
-	commit(t, s, transition("a", 2))
-	want{user: "a", state: stateBytes("a", 2, "committed"), events: 2, passes: 2}.check(t, s)
+	tr := transition("a", 2)
+	tr.Erase = append(tr.Erase, ref(host.KindEvent, 1, 1))
+	refused(t, w, tr, "the test made a fault")
+	want{user: "a", events: 2, passes: 1, sent: 2}.check(t, s)
+	pass(t, w, "a", 2)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, s)
 }
 
-func same(t testing.TB, what string, got, want [][]byte) {
+// erased does 3 passes and then a commit that erases records of each kind, also an event that has no pass
+// yet. It writes a new record in place of one of them.
+func erased(t testing.TB, s host.Store) want {
 	t.Helper()
-	equal := len(got) == len(want)
-	for i := 0; equal && i < len(got); i++ {
-		equal = bytes.Equal(got[i], want[i])
+	w := acquire(t, s)
+	for sequence := 1; sequence <= 5; sequence++ {
+		enqueue(t, s, "a", sequence)
 	}
-	if !equal {
-		t.Fatalf("%s are %q, want %q", what, got, want)
+	pass(t, w, "a", 1)
+	commit(t, w, transition("a", 2))
+	sent(t, w, 2, 1, deliveryBytes("a", "n1"))
+	sent(t, w, 2, 2, deliveryBytes("a", "n2"))
+	pass(t, w, "a", 3)
+	tr, changed := transition("a", 4), map[host.Ref][]byte{}
+	for _, r := range []host.Ref{ref(host.KindEvent, 2, 1), ref(host.KindEvent, 5, 1), ref(host.KindPass, 2, 1), ref(host.KindKey, 2, 1),
+		ref(host.KindEffect, 2, 1), ref(kindNote, 1, 10)} {
+		tr.Erase, changed[r] = append(tr.Erase, r), nil
 	}
+	tr.Erase = append(tr.Erase, ref(host.KindDelivery, 2, 1))
+	mark := []byte("this event is erased")
+	tr.Put, changed[ref(host.KindEvent, 2, 1)] = append(tr.Put, host.Record{Ref: ref(host.KindEvent, 2, 1), Bytes: mark}), mark
+	commit(t, w, tr)
+	sent(t, w, 4, 1, nil)
+	sent(t, w, 4, 2, nil)
+	release(t, w)
+	return want{user: "a", events: 5, passes: 4, sent: 2, delivered: []host.Record{delivered("a", 2, 2, "n2")}, changed: changed}
 }
 
-// A commit keeps each effect record as the pass wrote it, in the order of the pass.
-func commitEffects(t testing.TB, o Options) {
+// P-18: no read gives an erased record, and each other record stays.
+func erase(t testing.TB, o Options) {
 	s := o.New(t)
+	erased(t, s).check(t, s)
+}
+
+// P-18: an erase changes no number and frees no ID.
+func eraseNumbers(t testing.TB, o Options) {
+	s := o.New(t)
+	w := erased(t, s)
+	again(t, s, "a-2")
+	again(t, s, "a-5")
+	enqueue(t, s, "a", 6)
+	pass(t, acquire(t, s), "a", 5) // The event 5 is erased, and its sequence still has a pass.
+	w.events, w.passes = 6, 5
+	w.check(t, s)
+}
+
+// An erased record does not come back after a stop.
+func eraseReopen(t testing.TB, o Options) {
+	s := o.New(t)
+	w := erased(t, s)
+	s = o.Reopen(t, s)
+	w.check(t, s)
+	again(t, s, "a-5")
+	enqueue(t, s, "a", 6)
+	w.events = 6
+	w.check(t, s)
+}
+
+// F-12, P-15 and T-7: WriteSent adds 1 to the number and records a delivery request that is not nil. It
+// changes no other record, and a commit starts from 0 again.
+func writeSent(t testing.TB, o Options) {
+	s := o.New(t)
+	w := acquire(t, s)
 	enqueue(t, s, "a", 1)
 	enqueue(t, s, "a", 2)
-	first, second := transition("a", 1), transition("a", 2)
-	commit(t, s, first)
-	if err := s.WriteSent(stateBytes("a", 1, "sent"), nil); err != nil {
-		t.Fatalf("WriteSent gave %v", err)
-	}
-	commit(t, s, second)
-	same(t, "the effect records", o.Effects(t, s), append(transition("a", 1).Effects, transition("a", 2).Effects...))
+	commit(t, w, transition("a", 1))
+	sent(t, w, 1, 1, nil)
+	want{user: "a", events: 2, passes: 1, sent: 1}.check(t, s)
+	sent(t, w, 1, 2, deliveryBytes("a", "n1"))
+	one := []host.Record{delivered("a", 1, 2, "n1")}
+	want{user: "a", events: 2, passes: 1, sent: 2, delivered: one}.check(t, s)
+	commit(t, w, transition("a", 2))
+	want{user: "a", events: 2, passes: 2, delivered: one}.check(t, s)
+	sent(t, w, 2, 1, deliveryBytes("a", "n2"))
+	want{user: "a", events: 2, passes: 2, sent: 1, delivered: append(one, delivered("a", 2, 1, "n2"))}.check(t, s)
 }
 
-// F-4: WriteSent replaces the state and changes no event and no pass.
-func writeSentState(t testing.TB, o Options) {
+// F-12: WriteSent takes only the next effect of the last commit.
+func writeSentOrder(t testing.TB, o Options) {
 	s := o.New(t)
-	enqueue(t, s, "a", 1)
-	enqueue(t, s, "a", 2)
-	commit(t, s, transition("a", 1))
-	for _, delivery := range [][]byte{nil, deliveryBytes("a", "n1")} {
-		if err := s.WriteSent(stateBytes("a", 1, "sent"), delivery); err != nil {
-			t.Fatalf("WriteSent gave %v", err)
-		}
-		want{user: "a", state: stateBytes("a", 1, "sent"), events: 2, passes: 1}.check(t, s)
-	}
-	commit(t, s, transition("a", 2))
-	want{user: "a", state: stateBytes("a", 2, "committed"), events: 2, passes: 2}.check(t, s)
-}
-
-// T-7: WriteSent records a delivery request that is not nil, with its exact bytes, one time.
-func writeSentDelivery(t testing.TB, o Options) {
-	s := o.New(t)
-	enqueue(t, s, "a", 1)
-	commit(t, s, transition("a", 1))
-	same(t, "the delivery requests of a store with no delivery", o.Deliveries(t, s), nil)
-	for _, delivery := range [][]byte{deliveryBytes("a", "n1"), nil, deliveryBytes("a", "n2")} {
-		if err := s.WriteSent(stateBytes("a", 1, "sent"), delivery); err != nil {
-			t.Fatalf("WriteSent gave %v", err)
+	w := acquire(t, s)
+	wrong := func(sequence, number int) {
+		t.Helper()
+		if err := w.WriteSent(sequence, number, deliveryBytes("a", "wrong")); err == nil {
+			t.Fatalf("WriteSent of the effect %d of the commit %d gave no error", number, sequence)
 		}
 	}
-	same(t, "the delivery requests", o.Deliveries(t, s), [][]byte{deliveryBytes("a", "n1"), deliveryBytes("a", "n2")})
-}
-
-// WriteSent writes the state and the delivery request in one transaction.
-func writeSentFault(t testing.TB, o Options) {
-	s := o.New(t)
-	enqueue(t, s, "a", 1)
-	commit(t, s, transition("a", 1))
-	o.FailWriteSent(t, s)
-	if err := s.WriteSent(stateBytes("a", 1, "sent"), deliveryBytes("a", "n1")); err == nil {
-		t.Fatal("WriteSent with a fault gave no error")
-	}
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 1, passes: 1}.check(t, s)
-	if o.Deliveries != nil {
-		same(t, "the delivery requests after the fault", o.Deliveries(t, s), nil)
-	}
-}
-
-// A store that keeps its data gives the same bytes after it opens again, and it continues from there.
-func reopen(t testing.TB, o Options) {
-	s := o.Reopen(t, o.New(t))
+	wrong(0, 1)
 	want{user: "a"}.check(t, s)
 	enqueue(t, s, "a", 1)
 	enqueue(t, s, "a", 2)
-	commit(t, s, transition("a", 1))
-	if err := s.WriteSent(stateBytes("a", 1, "sent"), deliveryBytes("a", "n1")); err != nil {
-		t.Fatalf("WriteSent gave %v", err)
-	}
-	s = o.Reopen(t, s)
-	want{user: "a", state: stateBytes("a", 1, "sent"), events: 2, passes: 1}.check(t, s)
-	if o.Deliveries != nil {
-		same(t, "the delivery requests after the second start", o.Deliveries(t, s), [][]byte{deliveryBytes("a", "n1")})
-	}
-	if o.Effects != nil {
-		same(t, "the effect records after the second start", o.Effects(t, s), transition("a", 1).Effects)
-	}
-	if queued, err := s.Enqueue("a-1", func(int) ([]byte, error) { return eventBytes("a", 1), nil }); queued || err != nil {
-		t.Fatalf("Enqueue of an event that the store has gave %v, %v after the second start", queued, err)
-	}
-	enqueue(t, s, "a", 3)
-	commit(t, s, transition("a", 2))
-	want{user: "a", state: stateBytes("a", 2, "committed"), events: 3, passes: 2}.check(t, s)
+	pass(t, w, "a", 1)
+	commit(t, w, transition("a", 2))
+	wrong(2, 0)
+	wrong(2, 2)
+	wrong(1, 1)
+	wrong(3, 1)
+	want{user: "a", events: 2, passes: 2}.check(t, s)
+	sent(t, w, 2, 1, nil)
+	wrong(2, 1)
+	sent(t, w, 2, 2, nil)
+	wrong(2, 3)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, s)
 }
 
-// Two users in one database stay apart: the sequences, the IDs, the states, the passes and the deliveries.
+// F-12: WriteSent writes the number and the delivery request in one transaction.
+func writeSentFault(t testing.TB, o Options) {
+	s := o.New(t)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 1)
+	commit(t, w, transition("a", 1))
+	o.FailWriteSent(t, s)
+	if err := w.WriteSent(1, 1, deliveryBytes("a", "n1")); err == nil {
+		t.Fatal("WriteSent with a fault gave no error")
+	}
+	want{user: "a", events: 1, passes: 1}.check(t, s)
+	sent(t, w, 1, 1, deliveryBytes("a", "n1"))
+	want{user: "a", events: 1, passes: 1, sent: 1, delivered: []host.Record{delivered("a", 1, 1, "n1")}}.check(t, s)
+}
+
+// busy makes a request for the role while a host has it.
+func busy(t testing.TB, s host.Store) {
+	t.Helper()
+	if _, err := s.Acquire(); !errors.Is(err, host.ErrWriterBusy) {
+		t.Fatalf("Acquire gave %v while a host has the role, want ErrWriterBusy", err)
+	}
+}
+
+// W-1: the store has one writer, and a request for the role does not end the role of the holder.
+func oneWriter(t testing.TB, o Options) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	w := acquire(t, s)
+	busy(t, s)
+	busy(t, s)
+	pass(t, w, "a", 1)
+	release(t, w)
+	release(t, acquire(t, s))
+	want{user: "a", events: 1, passes: 1, sent: 2}.check(t, s)
+}
+
+// noRole tells that each method of a writer with no role gives ErrWriterLost, also when a different check
+// would fail. next is a sequence whose commit the store would take from a writer.
+func noRole(t testing.TB, w host.Writer, next int) {
+	t.Helper()
+	_, enqueued := w.Enqueue("late", func(int) ([]byte, error) { return []byte("a late event"), nil })
+	_, known := w.Enqueue("a-1", func(int) ([]byte, error) { return []byte("a late event"), nil })
+	for name, err := range map[string]error{
+		"Enqueue": enqueued, "Enqueue of a known ID": known,
+		"Commit": w.Commit(transition("a", next)), "Commit of a wrong sequence": w.Commit(transition("a", next+7)),
+		"WriteSent": w.WriteSent(next-1, 1, deliveryBytes("a", "late")), "WriteSent of a wrong number": w.WriteSent(next-1, 9, nil),
+		"Release": w.Release(),
+	} {
+		if !errors.Is(err, host.ErrWriterLost) {
+			t.Fatalf("%s with no role gave %v, want ErrWriterLost", name, err)
+		}
+	}
+}
+
+// lateWrites ends the role of a writer at two points: one where a commit is possible, and one where a write
+// of sent is possible. At each point, the earlier writer changes nothing, before and after a new grant.
+func lateWrites(t testing.TB, o Options, end func(s host.Store, w host.Writer)) {
+	for _, ready := range []bool{true, false} {
+		s := o.New(t)
+		enqueue(t, s, "a", 1)
+		enqueue(t, s, "a", 2)
+		old := acquire(t, s)
+		state := want{user: "a", events: 2, passes: 1}
+		commit(t, old, transition("a", 1))
+		if ready {
+			sent(t, old, 1, 1, nil)
+			sent(t, old, 1, 2, nil)
+			state.sent = 2
+		}
+		end(s, old)
+		noRole(t, old, 2)
+		state.check(t, s)
+		present := acquire(t, s)
+		noRole(t, old, 2)
+		state.check(t, s)
+		busy(t, s) // The return of an old role does not end the new role.
+		if !ready {
+			sent(t, present, 1, 1, nil)
+			sent(t, present, 1, 2, nil)
+		}
+		pass(t, present, "a", 2)
+		want{user: "a", events: 2, passes: 2, sent: 2}.check(t, s)
+	}
+}
+
+// W-3: a writer has no role after Release.
+func releasedWriter(t testing.TB, o Options) {
+	lateWrites(t, o, func(_ host.Store, w host.Writer) { release(t, w) })
+}
+
+// W-3: a writer has no role after the store ended it.
+func revokedWriter(t testing.TB, o Options) {
+	lateWrites(t, o, func(s host.Store, _ host.Writer) { o.Revoke(t, s) })
+}
+
+// W-5: an event of the application needs no role. The two ways of an event have one queue, one sequence and
+// one check of the ID.
+func enqueueWithNoRole(t testing.TB, o Options) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 2)
+	enqueue(t, w, "a", 3)
+	again(t, w, "a-2")
+	again(t, s, "a-3")
+	enqueue(t, s, "a", 4)
+	release(t, w)
+	enqueue(t, s, "a", 5)
+	want{user: "a", events: 5}.check(t, s)
+}
+
+// A store that keeps its data gives the same content after it opens again, and it continues from there.
+func reopen(t testing.TB, o Options) {
+	s := o.Reopen(t, o.New(t))
+	want{user: "a"}.check(t, s)
+	w := acquire(t, s)
+	enqueue(t, s, "a", 1)
+	enqueue(t, s, "a", 2)
+	commit(t, w, transition("a", 1))
+	sent(t, w, 1, 1, deliveryBytes("a", "n1"))
+	release(t, w)
+	s = o.Reopen(t, s)
+	one := []host.Record{delivered("a", 1, 1, "n1")}
+	want{user: "a", events: 2, passes: 1, sent: 1, delivered: one}.check(t, s)
+	again(t, s, "a-1")
+	enqueue(t, s, "a", 3)
+	w = acquire(t, s)
+	sent(t, w, 1, 2, nil)
+	pass(t, w, "a", 2)
+	want{user: "a", events: 3, passes: 2, sent: 2, delivered: one}.check(t, s)
+}
+
+// W-1: the role ends when its holder stops.
+func reopenWriter(t testing.TB, o Options) {
+	s := o.New(t)
+	enqueue(t, s, "a", 1)
+	commit(t, acquire(t, s), transition("a", 1))
+	s = o.Reopen(t, s)
+	w := acquire(t, s)
+	sent(t, w, 1, 1, nil)
+	want{user: "a", events: 1, passes: 1, sent: 1}.check(t, s)
+}
+
+// W-1, W-3 and W-5 for two processes with one store.
+func twoProcesses(t testing.TB, o Options) {
+	a := o.New(t)
+	b := o.Second(t, a)
+	old := acquire(t, a)
+	busy(t, b)
+	enqueue(t, b, "a", 1)
+	again(t, a, "a-1")
+	enqueue(t, a, "a", 2)
+	pass(t, old, "a", 1)
+	want{user: "a", events: 2, passes: 1, sent: 2}.check(t, b)
+	release(t, old)
+	present := acquire(t, b)
+	busy(t, a)
+	noRole(t, old, 2)
+	busy(t, a)
+	pass(t, present, "a", 2)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, a)
+}
+
+// Two users in one database stay apart: the sequences, the IDs, the records, the numbers and the roles.
 func twoUsers(t testing.TB, o Options) {
 	a, b := o.NewTwo(t)
+	first, second := acquire(t, a), acquire(t, b)
 	enqueue(t, a, "a", 1)
 	want{user: "b"}.check(t, b)
 	// One event ID can occur for each user.
@@ -492,20 +841,14 @@ func twoUsers(t testing.TB, o Options) {
 	}
 	enqueue(t, a, "a", 2)
 	enqueue(t, b, "b", 2)
-	commit(t, a, transition("a", 1))
+	pass(t, first, "a", 1)
 	want{user: "b", events: 2}.check(t, b)
-	commit(t, b, transition("b", 1))
-	commit(t, b, transition("b", 2))
-	if err := b.WriteSent(stateBytes("b", 2, "sent"), deliveryBytes("b", "n1")); err != nil {
-		t.Fatalf("WriteSent gave %v", err)
-	}
-	want{user: "a", state: stateBytes("a", 1, "committed"), events: 2, passes: 1}.check(t, a)
-	want{user: "b", state: stateBytes("b", 2, "sent"), events: 2, passes: 2}.check(t, b)
-	if o.Deliveries != nil {
-		same(t, "the delivery requests of the first user", o.Deliveries(t, a), nil)
-		same(t, "the delivery requests of the second user", o.Deliveries(t, b), [][]byte{deliveryBytes("b", "n1")})
-	}
-	if o.Effects != nil {
-		same(t, "the effect records of the first user", o.Effects(t, a), transition("a", 1).Effects)
-	}
+	pass(t, second, "b", 1)
+	commit(t, second, transition("b", 2))
+	sent(t, second, 2, 1, deliveryBytes("b", "n1"))
+	want{user: "a", events: 2, passes: 1, sent: 2}.check(t, a)
+	want{user: "b", events: 2, passes: 2, sent: 1, delivered: []host.Record{delivered("b", 2, 1, "n1")}}.check(t, b)
+	release(t, second)
+	pass(t, first, "a", 2)
+	want{user: "a", events: 2, passes: 2, sent: 2}.check(t, a)
 }

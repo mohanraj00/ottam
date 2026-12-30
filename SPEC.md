@@ -30,6 +30,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `Y` | Replay |
 | `M` | Local calculations |
 | `B` | Copy of a user |
+| `W` | Writer of a store |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -492,6 +493,31 @@ Later sections add members to this table.
 
 **P-14.** The store MUST keep the exact bytes of each event that the host puts in the queue, with its `time` and its `sequence`. The host MUST give these bytes to the pass and to the replay.
 
+**P-15.** Beside the records of a user, the store MUST keep these numbers: the sequence of the last event of the queue, the sequence of the last commit, the number of the effects of that commit, and the number of these effects for which the host wrote `sent`. Each number is 0 in a new store. One read MUST give the numbers together with the state of the last commit. When the host writes `sent`, the store MUST NOT change a byte of the state.
+
+**P-16.** The transaction of P-9 MUST also set the numbers of P-15 for the last commit, with 0 effects that are `sent`. The store MUST refuse a commit in each of these cases, and the refusal MUST change nothing:
+
+- The queue gave no event the sequence of the transition.
+- The sequence is not the sequence of the last commit plus 1.
+- An effect of the last commit has no `sent`.
+
+**P-17.** The store MUST keep the content of a user as records. A record has a reference and bytes. The reference has a kind, a sequence and a number, and it has no data of the user. The store MUST keep the exact bytes. It MUST NOT need the meaning of the bytes or of the kind. Thus it MUST accept a kind that is not in this table. The host writes these kinds:
+
+| Kind | Sequence | Number | Bytes |
+|---|---|---|---|
+| `event` | The sequence of the event | 1 | The event (P-14) |
+| `pass` | The sequence of the event of the pass | 1 | The pass record (P-11) |
+| `key` | The sequence of the event of the pass | 1 | The key of the pass (P-13) |
+| `state` | The sequence of the last commit | 1 | The state after that commit (P-6) |
+| `effect` | The sequence of the event of the pass | The number of the effect (F-3) | The effect record as the pass wrote it (F-2) |
+| `delivery` | The sequence of the event of the pass | The number of the effect | The delivery request (T-7) |
+
+A read of records MUST name the kinds that it needs, and the store MUST NOT give a record of a different kind. Thus a read of the events or of the pass records gives no key (P-13).
+
+**P-18.** A commit has a list of the references that the store erases and a list of the records that the store writes. In the transaction of P-9, the store MUST erase first and then write. The store MUST refuse a commit that erases a reference which the store does not have. It MUST also refuse a commit that writes a reference which the store has at that point. After an erase, no operation of the store gives the bytes of that record, and the store MUST remove them from each place that it controls, for example an index, a cache or an earlier version of the record. An erase MUST NOT change a number of P-15, and it MUST NOT permit a second event with the ID of an erased event (E-5). At each commit, the host erases the `state` record of the commit before it.
+
+Note: P-18 is about the store that the host uses. A database can keep erased bytes for some time in free pages, in its transaction log, in a replica or in a backup. The author of a store must say where this occurs and for how long. In this version, no operation of ottam erases a fact of a user. The removal of A-21 is not an erase.
+
 Example: the first event of a user. The state before the pass:
 
 ```json
@@ -554,6 +580,12 @@ An effect with the state `pending` has no started call, so the host does it by t
 **F-10.** The host MUST NOT start or repeat the call of an effect whose `declaration` is not the digest of the activated declaration. If the effect is `pending`, the host writes `sent` and records no delivery request. For each such effect that has no result event in the store, the host MUST put a result event in the queue. For the kind `deliver`, the result is `{"delivery": "unknown"}`, because an earlier process possibly started the call. For each other kind, the result is `{"call": "none"}`. The pass discards the result with `declaration-changed` (F-7, check 3).
 
 **F-11.** The earlier declaration can be active again at the pass of a result of F-10. Then check 3 of F-7 does not fail, and the pass MUST NOT lose the work of the effect. The result `{"delivery": "unknown"}` follows T-8. In `pass-2`, the object `{"call": "none"}` is a result with the correct shape for each kind apart from `deliver` (F-7, check 4). After the checks of F-7 and of R-5, the effect becomes `failed` with the code `no-call` as its `reason`, and `codes` of the pass record gets that code. For the kind `rank`, the pass MUST then make one new `rank` effect by R-2 from the facts of the state. For the kind `calculate`, M-4 selects the calculation again. The new effect has the digest of the activated declaration, so the host does its call. The operation `pass` discards `{"call": "none"}` with `invalid-result`.
+
+**F-12.** A write of `sent` MUST name the sequence of the last commit and the number of the effect in its pass (F-3). That number MUST be the number of the effects that are `sent` plus 1, and it MUST NOT be more than the number of the effects of that commit (P-15). In one transaction, the store MUST add 1 to the number of the effects that are `sent` and write the record of the delivery request, if the effect has one (T-7). The store MUST refuse each other write of `sent`, and the refusal MUST change nothing.
+
+**F-13.** The host MUST make the state of a user from the `state` record and the numbers of P-15. For each effect of the last commit that is `sent` by these numbers, it puts `sent` in place of `pending`. It MUST change no other value. The pass, the search of F-9 and a read by the application MUST get this state. If the store does not have the `state` record of the last commit, or the state does not have each of these effects, the host MUST NOT do a pass.
+
+**F-14.** The host MUST make one write of `sent` for each effect. It MUST NOT write `sent` for an effect before the call of the earlier effect ended. Thus a stop of the host leaves one effect maximum whose call possibly started.
 
 Example: the library desk makes the reminder `n1` with the effect `e5-1`. The host writes `sent`, and then its process stops. After the start, the store has no event `result-e5-1`. The host does not send the reminder again. It puts `{"effect": "e5-1", "result": {"delivery": "unknown"}}` in the queue. The effect becomes `failed` with the reason `delivery-unknown`, and the script of the task `renew` gets the event. The script can ask for a new notification, or the application can show that the state of the reminder is not known.
 
@@ -1029,38 +1061,47 @@ An application can move a user from one store to a different store, for example 
 
 **B-1.** The operation `copy` copies each record of one user from a source store to an empty target store, compares the two, and replays each pass from the target. It MUST NOT change a record of the source. It MUST NOT start a loop, do a pass, call the application, do an effect or make a key. The application MUST make sure that only one store of a user has a loop at one time, and that no host runs with the target before the copy is complete. The operation does not erase the source. It does not merge two stores, and it does not change the version of a declaration.
 
-**B-2.** The records of a user are these, and the copy MUST keep their bytes and their order:
+**B-2.** The copy MUST have each record of the user (P-17) with its reference and its exact bytes, also a record of a kind that the operation does not know. It MUST have the ID of each event with the sequence of that event, also of an event with no pass and of an event with an erased record. It MUST have the numbers of P-15. An effect that is not complete stays in its state, and F-9 and F-10 apply when a host starts with the target. The role of the writer (W-1) is not a part of the copy.
 
-| Kind | Records |
-|---|---|
-| Events | Each event of the queue with its ID, also an event with no pass, in the order of the sequence |
-| Pass records | Each pass record, in the order of the sequence |
-| Effect records | Each effect record as its pass wrote it (P-9), in the order of the passes and then of their numbers |
-| Delivery requests | Each delivery request that the host recorded (T-7), in the order of the writes |
-| State | The state, or no state for a store with no committed pass |
-| Keys | The key of each pass that has one, with its sequence (P-13) |
+**B-3.** The host MUST read the content of B-2 from the source in one consistent read. At the end of the copy, the source MUST tell if a part of that content changed after that read. From this check until the target is complete, the source MUST NOT accept a change.
 
-The state has only the effects that wait and one `rank` effect maximum (F-8). Thus the copy MUST read the effect records and the delivery requests from the store, not from the state. An effect that is not complete stays in its state. F-9 and F-10 apply when a host starts with the target.
-
-**B-3.** The host MUST read the records of the source in one consistent read. At the end of the copy, the source MUST tell if one of its records changed after that read. From this check until the target is complete, the source MUST NOT accept a change.
-
-**B-4.** Before the first record, the target MUST write a mark that says that the copy is not complete, in the same transaction that finds the target empty. While the target has the mark, it MUST refuse each other operation of a store, and a host MUST NOT start with it. This also applies after a stop of the process. The last write of the copy removes the mark. An application cannot use a target with the mark again: a second copy needs a new empty store.
+**B-4.** Before the first record, the target MUST write a mark that says that the copy is not complete, in the same transaction that finds the target empty. While the target has the mark, it MUST refuse each other operation of a store, also a request for the role of the writer, and a host MUST NOT start with it. This also applies after a stop of the process. The last write of the copy removes the mark. An application cannot use a target with the mark again: a second copy needs a new empty store.
 
 **B-5.** The operation MUST do these steps in this order. The first check that fails gives the refusal, with the reason code of the table:
 
 | Order | Step and check | Reason code |
 |---|---|---|
-| 1 | The source does not have the mark of B-4. Then the target does not have it. | `copy-incomplete` |
-| 2 | The host reads the source (B-3). The source has one record or more. | `source-empty` |
-| 3 | The source has an event for each pass record, and the `sequence` of its state is the number of the pass records. A source with no state has no pass record. | `source-invalid` |
-| 4 | The target has no record of B-2. Then the target writes the mark and each record. | `target-not-empty` |
-| 5 | The host reads each record from the target. Each record has the same bytes and the same place as the record of the source. | `copy-different` |
+| 1 | The source does not have the mark of B-4. | `copy-incomplete` |
+| 1 | The source gives the role of its writer to the operation (W-1). | `store-busy` |
+| 1 | The target passes the same two checks. | The same codes |
+| 2 | The host reads the source (B-3). The source has one event or more. | `source-empty` |
+| 3 | The source has an ID and an event for each sequence of its queue, a pass record for each commit, and the state of the last commit. The `sequence` of that state is the sequence of the last commit. The queue has an event for each commit, and the number of the effects that are `sent` is not more than the number of the effects. | `source-invalid` |
+| 4 | The target has no part of B-2. Then the target writes the mark and the content. | `target-not-empty` |
+| 5 | The host reads the content from the target. Each part of B-2 is the same as in the source. | `copy-different` |
 | 6 | The host replays each pass with the events, the records and the keys that it read from the target (Y-11). The replay does not refuse. | `replay-refused` |
 | 7 | Each pass has the result `equal`. | `replay-not-equal` |
-| 8 | No record of the source changed after step 2 (B-3). Then the target removes the mark. | `source-changed` |
+| 8 | No part of the source changed after step 2 (B-3). Then the target removes the mark. | `source-changed` |
 
-A copy of a store to itself gets the refusal of step 4, because the store has a record. A refusal of the steps 1 to 4 MUST NOT change the target. After a refusal of a later step, the target keeps the mark. An error of a store is an error of the operation and not a refusal. The replay needs the files of each declaration of the store (Y-2). If a file is not there, a pass gives `inputs-unavailable`, and step 7 refuses.
+The operation keeps the two roles until it ends, and then it returns them. If a role ended before that, the operation gives an error, and the application MUST NOT use the target. A copy of a store to itself gets `store-busy`, because the operation has the role of that store. A refusal of the steps 1 to 4 MUST NOT change the target. After a refusal of a later step, the target keeps the mark. An error of a store is an error of the operation and not a refusal. The replay needs the files of each declaration of the store (Y-2). If a file is not there, a pass gives `inputs-unavailable`, and step 7 refuses.
 
-**B-6.** The result of a complete copy MUST have only the number of the records of each kind and the digest of the bytes of the state (N-6). A source with no state gives no digest. The result, a refusal and an error of this operation MUST NOT have the content of a record or a key. The digest is the same for the same state. Thus a person who can guess a small state can test the guess, and an application SHOULD write only the numbers to a log.
+**B-6.** The result of a complete copy MUST have only the number of the records of each kind. The result, a refusal and an error of this operation MUST NOT have the content of a record, an ID of an event, a key or a digest of the content. A person who has a digest of a small state can test a guess of that state.
 
-Example: a library desk moves a member to a new database. The source has 4 events, 3 passes, 2 effect records, 2 delivery requests, a state and 3 keys. The host reads the same records from the target, each of the 3 passes gives `equal`, and the target becomes complete. The application then starts the host with the target and erases the source.
+Example: a library desk moves a member to a new database. The source has 4 events, 3 pass records, 3 keys, 2 effect records, 1 delivery request and a state. The host reads the same records from the target, each of the 3 passes gives `equal`, and the target becomes complete. The application then starts the host with the target and erases the source.
+
+## 17. Writer of a store
+
+Two hosts can open one store at the same time, for example during an update of a server. This section permits only one of them to write for the loop. The store gives the role of the writer to that host. The core has no part in it.
+
+**W-1.** A store of a user MUST have one writer maximum at each moment. This also applies to hosts in different processes that use the same store. While the role has a holder, the store MUST refuse a request for the role, and the request MUST NOT end the role of the holder. The store decides when a role ends, for example with a lock of the operating system, or with an end time and the clock of the store. If the holder stops, its role MUST end. The host gives the store no sign of life. Thus a store that uses an end time MUST extend it while the process of the holder operates.
+
+**W-2.** The host MUST have the role before it does a pass, writes `sent`, or puts a timer event or a result event in the queue. The host can return the role. After it gets the role, also for a second time, it MUST do the search of F-9 before its first pass.
+
+**W-3.** The store MUST check the role in the transaction of each commit, each write of `sent`, each event of the host and each return of the role. This check MUST come before each other check, apart from the mark of B-4. If the host does not have the role, the store MUST refuse with `writer-lost`, and the refusal MUST change nothing. A role that ended MUST NOT become valid again, also when no different host has it.
+
+**W-4.** After a refusal with `writer-lost`, the host MUST NOT start an effect, do a pass or put a result in the queue. It MUST NOT request the role again. A host that starts after that can request it.
+
+**W-5.** An event of the application that passes E-3 needs no role. The store MUST accept it while a host has the role and while no host has it. The events of the application and of the host MUST use the same queue, the same sequence and the same check of the ID (E-5).
+
+**W-6.** The role stops each write of an earlier writer. It does not stop a call that the earlier writer started. Thus, after a change of the writer, a `rank` call or a `calculate` call can occur two times with the same request. A `deliver` effect can get the result `unknown`, although the earlier writer knows the result. A form with a delivery channel needs a check at the receiver of the delivery.
+
+Example: a server of the library desk starts a new process before the old process stops. The old host has the role, and it wrote `sent` for the effect `e3-1`. The old process loses its connection, and the store ends the role. The new host gets the role, finds that `e3-1` has no result event, and puts the result `unknown` in the queue. The old host then sends its result event. The store refuses it with `writer-lost`, and the old host stops its loop. An event that a member sends to the old process still goes into the queue.

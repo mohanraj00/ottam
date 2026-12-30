@@ -1,6 +1,8 @@
 package storetest
 
 import (
+	"errors"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -16,11 +18,15 @@ type copyFault struct {
 	ended bool // EndCopy occurred.
 }
 
-func (c *copyFault) Records() (host.Records, error) {
-	r, err := c.Memory.Records()
+func (c *copyFault) Contents() (host.Contents, error) {
+	r, err := c.Memory.Contents()
+	// lose removes the records of one kind from the result.
+	lose := func(kind host.Kind) {
+		r.Records = slices.DeleteFunc(r.Records, func(x host.Record) bool { return x.Kind == kind })
+	}
 	switch c.fault {
-	case "loses the effects":
-		r.Effects = nil
+	case "loses an unknown kind":
+		lose(kindNote)
 	case "one version":
 		r.Version = "1"
 	case "counts the version from the open":
@@ -28,14 +34,14 @@ func (c *copyFault) Records() (host.Records, error) {
 		r.Version = strconv.Itoa(n - c.base)
 	case "loses the effects at the end":
 		if c.ended {
-			r.Effects = nil
+			lose(host.KindEffect)
 		}
 	case "reads in two parts":
-		// The state comes from a second read, after a commit between the two reads.
+		// The progress comes from a second read, after a commit between the two reads.
 		for range 50 {
-			later, _ := c.Memory.Records()
-			if later.Version != r.Version {
-				r.State = later.State
+			later, _ := c.Memory.Contents()
+			if later.Progress.Passes != r.Progress.Passes {
+				r.Progress = later.Progress
 				break
 			}
 			time.Sleep(time.Millisecond)
@@ -57,11 +63,20 @@ func (c *copyFault) IfVersion(version string, do func() error) (bool, error) {
 	return c.Memory.IfVersion(version, do)
 }
 
-func (c *copyFault) Commit(t host.Transition) error {
-	if c.fault == "reads in two parts" {
-		time.Sleep(time.Millisecond) // Each read of the test then has a commit after it.
+// slowWriter gives each read of the test a commit after it.
+type slowWriter struct{ host.Writer }
+
+func (w slowWriter) Commit(t host.Transition) error {
+	time.Sleep(time.Millisecond)
+	return w.Writer.Commit(t)
+}
+
+func (c *copyFault) Acquire() (host.Writer, error) {
+	w, err := c.Memory.Acquire()
+	if c.fault == "reads in two parts" && err == nil {
+		w = slowWriter{w}
 	}
-	return c.Memory.Commit(t)
+	return w, err
 }
 
 func (c *copyFault) EndCopy() error {
@@ -69,25 +84,24 @@ func (c *copyFault) EndCopy() error {
 	return c.Memory.EndCopy()
 }
 
-func (c *copyFault) BeginCopy(r host.Records) (bool, error) {
+func (c *copyFault) BeginCopy(r host.Contents) (bool, error) {
 	if c.fault == "takes a full store" {
-		if now, _ := c.Memory.Records(); len(now.Events) > 0 {
-			*c.Memory = host.Memory{}
+		if now, _ := c.Memory.Contents(); now.Progress.Queue > 0 {
+			c.Memory = &host.Memory{}
 		}
 	}
 	if c.fault == "loses the IDs" {
-		for i := range r.Events {
-			r.Events[i].ID = ""
-		}
+		r.IDs = make([]string, len(r.IDs))
 	}
 	return c.Memory.BeginCopy(r)
 }
 
-func (c *copyFault) State() ([]byte, error) {
-	if copying, _ := c.Memory.Copying(); copying && c.fault == "reads the state during a copy" {
-		return nil, nil
+func (c *copyFault) Get(r host.Ref) ([]byte, bool, error) {
+	data, ok, err := c.Memory.Get(r)
+	if errors.Is(err, host.ErrCopyIncomplete) && c.fault == "reads a record during a copy" {
+		return nil, false, nil
 	}
-	return c.Memory.State()
+	return data, ok, err
 }
 
 func copyOptions(fault string) CopyOptions {
@@ -97,9 +111,10 @@ func copyOptions(fault string) CopyOptions {
 			if fault == "loses the mark at a stop" {
 				_ = s.EndCopy()
 			}
-			if r, _ := s.(*copyFault).Memory.Records(); fault == "counts the version from the open" {
+			if r, _ := s.(*copyFault).Memory.Contents(); fault == "counts the version from the open" {
 				s.(*copyFault).base, _ = strconv.Atoi(r.Version)
 			}
+			s.(*copyFault).Revoke()
 			return s
 		},
 	}
@@ -113,9 +128,9 @@ func TestMemoryCopy(t *testing.T) {
 func TestPlantedCopyFaults(t *testing.T) {
 	RunCopy(t, copyOptions(""))
 	faults := map[string]string{
-		"CopyRecords":       "loses the effects",
+		"CopyContents":      "loses an unknown kind",
 		"CopyNotEmpty":      "takes a full store",
-		"CopyMark":          "reads the state during a copy",
+		"CopyMark":          "reads a record during a copy",
 		"CopyVersion":       "one version",
 		"CopyExclusive":     "no lock while do runs",
 		"CopyConsistent":    "reads in two parts",
