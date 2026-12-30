@@ -5,10 +5,12 @@ import "slices"
 // The sources of a value (SPEC.md, section 18).
 
 // set is the sources of an item: a set of field paths, or all (V-3). bits has one bit for each position in
-// the names of the state, with the largest bit of the first byte for the position 0. A pass does not change
-// a set. The zero value is the empty set.
+// the names of the state, with the largest bit of the first byte for the position 8*skip. Thus the set of one field
+// has one byte, also when an event names thousands of fields. A pass does not change a set. The zero value is the
+// empty set.
 type set struct {
 	all  bool
+	skip int
 	bits string
 }
 
@@ -28,9 +30,7 @@ func (n *names) field(path string) set {
 		at = len(n.paths)
 		n.at[path], n.paths = at, append(n.paths, path)
 	}
-	bits := make([]byte, at/8+1)
-	bits[at/8] = 128 >> (at % 8)
-	return set{bits: string(bits)}
+	return set{skip: at / 8, bits: string([]byte{128 >> (at % 8)})}
 }
 
 // union gives the union of the sets.
@@ -40,18 +40,21 @@ func union(sets ...set) set {
 		if s.all {
 			return s
 		}
-		size = max(size, len(s.bits))
+		size = max(size, s.skip+len(s.bits))
 	}
 	bits := make([]byte, size)
 	for _, s := range sets {
 		for i := range len(s.bits) {
-			bits[i] |= s.bits[i]
+			bits[s.skip+i] |= s.bits[i]
 		}
 	}
 	return set{bits: string(bits)}
 }
 
-func (s set) has(at int) bool { return at/8 < len(s.bits) && s.bits[at/8]&(128>>(at%8)) != 0 }
+func (s set) has(at int) bool {
+	i := at/8 - s.skip
+	return i >= 0 && i < len(s.bits) && s.bits[i]&(128>>(at%8)) != 0
+}
 
 // of gives the field paths of a set in byte order. A set all has no path here.
 func (n *names) of(s set) []string {
@@ -296,18 +299,21 @@ func (p *pass) eventSources() set {
 	var from set
 	switch p.e.kind {
 	case "submission":
+		// One union at the end: the number of the fields in a submission has no limit apart from its bytes.
+		var sets []set
 		for _, name := range []string{"proposals", "group"} {
 			for _, item := range p.e.data.list(name) {
-				from = union(from, p.s.names.field(item.text("field")))
+				sets = append(sets, p.s.names.field(item.text("field")))
 			}
+		}
+		open := map[[2]string]set{}
+		for _, o := range p.open {
+			open[[2]string{o.event, o.id}] = o.from
 		}
 		for _, item := range p.e.data.list("confirms") {
-			for _, o := range p.open {
-				if o.event == item.text("event") && o.id == item.text("proposal") {
-					from = union(from, o.from)
-				}
-			}
+			sets = append(sets, open[[2]string{item.text("event"), item.text("proposal")}])
 		}
+		from = union(sets...)
 	case "suggestion":
 		if held := p.s.router; held != nil && held.effect == p.e.data.text("rank") {
 			return held.from
