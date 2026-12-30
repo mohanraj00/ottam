@@ -2,6 +2,7 @@ package host
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -31,6 +32,9 @@ func fixture(t testing.TB, name string) []byte {
 	return data
 }
 
+// ctx is a context with no end. The tests of P-19 are in context_test.go.
+var ctx = context.Background()
+
 const (
 	form   = `{"id": "form-1", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.card_number", "value": "LIB0042", "source": "user"}, {"id": "p2", "field": "member.branch", "value": "North", "source": "user"}], "confirms": []}}`
 	action = `{"id": "act-1", "source": "desk-app", "type": "desk-action", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}`
@@ -55,7 +59,7 @@ func desk(t *testing.T, store Store, now *time.Time) Config {
 
 func start(t *testing.T, c Config) *Host {
 	t.Helper()
-	h, err := Start(c)
+	h, err := Start(ctx, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,14 +68,14 @@ func start(t *testing.T, c Config) *Host {
 
 func submit(t *testing.T, h *Host, event, want string) {
 	t.Helper()
-	if status, err := h.Submit([]byte(event)); err != nil || status.Status != want {
+	if status, err := h.Submit(ctx, []byte(event)); err != nil || status.Status != want {
 		t.Fatalf("the status of the event is %q, %v, want %q", status.Status, err, want)
 	}
 }
 
 func step(t *testing.T, h *Host) {
 	t.Helper()
-	if ok, err := h.Step(); err != nil || !ok {
+	if ok, err := h.Step(ctx); err != nil || !ok {
 		t.Fatalf("the step gave %v, %v", ok, err)
 	}
 }
@@ -91,10 +95,10 @@ func read(t *testing.T, object []byte, path ...string) any {
 
 func storeState(t *testing.T, store *Memory) []byte {
 	t.Helper()
-	if progress, _, err := store.Read(); err != nil || progress.Passes == 0 {
+	if progress, _, err := store.Read(ctx); err != nil || progress.Passes == 0 {
 		return nil
 	}
-	state, err := (&Host{c: Config{Store: store}}).state()
+	state, err := (&Host{c: Config{Store: store}}).state(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,10 +156,10 @@ func TestSubmissionAndAction(t *testing.T) {
 	if tasks := read(t, storeState(t, store), "tasks").([]any); len(tasks) != 1 || tasks[0].(map[string]any)["status"] != "active" {
 		t.Fatalf("the task instances are %v", tasks)
 	}
-	if ok, err := h.Step(); ok || err != nil {
+	if ok, err := h.Step(ctx); ok || err != nil {
 		t.Fatalf("a step with an empty queue gave %v, %v", ok, err)
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	want := `{"status":"ok","after":"0","sourced":"0","passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"},{"sequence":"3","result":"equal"}]}`
 	if err != nil || string(replay.JSON()) != want {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
@@ -174,7 +178,7 @@ func TestFailedCommit(t *testing.T) {
 		lost = tr
 		return fault
 	}
-	if ok, err := h.Step(); ok || !errors.Is(err, fault) {
+	if ok, err := h.Step(ctx); ok || !errors.Is(err, fault) {
 		t.Fatalf("the step gave %v, %v", ok, err)
 	}
 	if lost.Sequence != 1 || lost.Effects != 1 || len(lost.part(KindEffect)) == 0 || len(lost.part(KindPass)) == 0 {
@@ -209,8 +213,8 @@ type editable struct {
 	change func([]Record) []Record
 }
 
-func (e *editable) Read(kinds ...Kind) (Progress, []Record, error) {
-	progress, records, err := e.Memory.Read(kinds...)
+func (e *editable) Read(ctx context.Context, kinds ...Kind) (Progress, []Record, error) {
+	progress, records, err := e.Memory.Read(ctx, kinds...)
 	if e.change != nil && slices.Contains(kinds, KindPass) {
 		records = e.change(records)
 	}
@@ -233,12 +237,12 @@ func TestReplayWithKeys(t *testing.T) {
 	const chat = `{"id": "chat-1", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "confirms": []}}`
 	submit(t, h, chat, "queued")
 	submit(t, h, form, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	replay := func(name, want string) {
 		t.Helper()
-		if r, err := h.Replay(); err != nil || string(r.JSON()) != want {
+		if r, err := h.Replay(ctx); err != nil || string(r.JSON()) != want {
 			t.Errorf("%s: the replay gave %s, %v, want %s", name, r.JSON(), err, want)
 		}
 	}
@@ -255,7 +259,7 @@ func TestReplayWithKeys(t *testing.T) {
 		replay(name, `{"status":"refused","reason":"invalid-replay-input","input":"keys"}`)
 	}
 	submit(t, h, action, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatalf("the loop stopped after a lost key: %v", err)
 	}
 	store.change = nil
@@ -282,13 +286,13 @@ func earlierPass(t *testing.T, h *Host, c Config, event string, second bool) {
 	if second {
 		r = core.Pass2(c.Declaration, c.Graph, c.Table, []byte(firstState), queued, application{&c}, key)
 	}
-	writer, err := c.Store.Acquire()
+	writer, err := c.Store.Acquire(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	first := transition(1, r, key)
 	first.Put = slices.DeleteFunc(first.Put, func(r Record) bool { return r.Kind == KindKey && !second })
-	if err := errors.Join(writer.Commit(first), writer.Release()); err != nil {
+	if err := errors.Join(writer.Commit(ctx, first), writer.Release(ctx)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -308,14 +312,14 @@ func TestEarlierStore(t *testing.T) {
 		c := desk(t, store, &now)
 		h := start(t, c)
 		earlierPass(t, h, c, form, earlier.second)
-		if replay, err := h.Replay(); err != nil || string(replay.JSON()) != earlier.before {
+		if replay, err := h.Replay(ctx); err != nil || string(replay.JSON()) != earlier.before {
 			t.Fatalf("%s: the replay of the earlier store gave %s, %v", name, replay.JSON(), err)
 		}
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 		want := earlier.after + `"passes":[{"sequence":"1","result":"equal"},{"sequence":"2","result":"equal"}]}`
-		if replay, err := h.Replay(); err != nil || string(replay.JSON()) != want {
+		if replay, err := h.Replay(ctx); err != nil || string(replay.JSON()) != want {
 			t.Fatalf("%s: the replay after the first new pass gave %s, %v", name, replay.JSON(), err)
 		}
 		if state := storeState(t, store); !bytes.Contains(state, []byte(`"facts":["all","all"]`)) {
@@ -336,13 +340,13 @@ func TestStartRefused(t *testing.T) {
 		c := desk(t, &Memory{}, &now)
 		change(&c)
 		var refusal *Refusal
-		if _, err := Start(c); !errors.As(err, &refusal) || refusal.Operation != "start" || refusal.Result.Reason != name {
+		if _, err := Start(ctx, c); !errors.As(err, &refusal) || refusal.Operation != "start" || refusal.Result.Reason != name {
 			t.Errorf("%s: the start gave %v", name, err)
 		}
 	}
 	c := desk(t, &Memory{}, &now)
 	c.Clock = nil
-	if _, err := Start(c); err == nil {
+	if _, err := Start(ctx, c); err == nil {
 		t.Error("the host started with no clock")
 	}
 }
@@ -358,21 +362,21 @@ func TestStartCopiesTheConfiguration(t *testing.T) {
 	}
 	clear(c.Scripts)
 	submit(t, h, form, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	submit(t, h, action, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
-	state, err := h.State()
+	state, err := h.State(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(state), `"task":"renew","status":"active"`) {
 		t.Fatalf("the action did not start the task: %s", state)
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || replay.Status != "ok" {
 		t.Fatalf("the replay has the status %q, %v", replay.Status, err)
 	}
@@ -389,17 +393,17 @@ type faultyWriter struct {
 	f *faulty
 }
 
-func (f *faulty) Acquire() (Writer, error) {
-	writer, err := f.Memory.Acquire()
+func (f *faulty) Acquire(ctx context.Context) (Writer, error) {
+	writer, err := f.Memory.Acquire(ctx)
 	return faultyWriter{writer, f}, err
 }
 
-func (w faultyWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (w faultyWriter) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	if id == w.f.fault {
 		w.f.fault = ""
 		return false, errors.New("the store did not take the event")
 	}
-	return w.Writer.Enqueue(id, make)
+	return w.Writer.Enqueue(ctx, id, make)
 }
 
 // If the store does not take a result event, the host keeps the result. The next Step puts it in the
@@ -410,10 +414,10 @@ func TestResultAfterFailedEnqueue(t *testing.T) {
 	h := start(t, desk(t, store, &now))
 	submit(t, h, form, "queued")
 	// The store has the pass of the submission, so the step gives true with the error of the effect.
-	if done, err := h.Step(); !done || err == nil {
+	if done, err := h.Step(ctx); !done || err == nil {
 		t.Fatalf("the step with the failed enqueue gave %v, %v", done, err)
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	passes, err := store.Passes()
@@ -423,7 +427,7 @@ func TestResultAfterFailedEnqueue(t *testing.T) {
 	if record := string(passes[1].Record); !strings.Contains(record, `"result":"e1-1"`) || !strings.Contains(record, `"ranked"`) {
 		t.Fatalf("the second pass did not apply the rank result: %s", record)
 	}
-	state, err := h.State()
+	state, err := h.State(ctx)
 	if err != nil || strings.Contains(string(state), `"state":"sent"`) {
 		t.Fatalf("the state has an effect with no result: %s, %v", state, err)
 	}
@@ -436,14 +440,14 @@ type ordered struct {
 	fault error
 }
 
-func (o *ordered) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (o *ordered) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	*o.calls = append(*o.calls, "enqueue "+id)
-	return o.Memory.Enqueue(id, make)
+	return o.Memory.Enqueue(ctx, id, make)
 }
 
-func (o *ordered) Acquire() (Writer, error) {
+func (o *ordered) Acquire(ctx context.Context) (Writer, error) {
 	*o.calls = append(*o.calls, "acquire")
-	writer, err := o.Memory.Acquire()
+	writer, err := o.Memory.Acquire(ctx)
 	return orderedWriter{writer, o}, err
 }
 
@@ -452,22 +456,22 @@ type orderedWriter struct {
 	o *ordered
 }
 
-func (w orderedWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (w orderedWriter) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	*w.o.calls = append(*w.o.calls, "enqueue "+id)
-	return w.Writer.Enqueue(id, make)
+	return w.Writer.Enqueue(ctx, id, make)
 }
 
-func (w orderedWriter) Commit(t Transition) error {
+func (w orderedWriter) Commit(ctx context.Context, t Transition) error {
 	*w.o.calls = append(*w.o.calls, "commit")
-	return w.Writer.Commit(t)
+	return w.Writer.Commit(ctx, t)
 }
 
-func (w orderedWriter) WriteSent(sequence, number int, delivery []byte) error {
+func (w orderedWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
 	*w.o.calls = append(*w.o.calls, "sent")
 	if w.o.fault != nil {
 		return w.o.fault
 	}
-	return w.Writer.WriteSent(sequence, number, delivery)
+	return w.Writer.WriteSent(ctx, sequence, number, delivery)
 }
 
 // F-4: the host writes sent before it starts the rank call. If the write fails, no call occurs, and the
@@ -482,14 +486,14 @@ func TestSentBeforeRank(t *testing.T) {
 		return localRank(graph, table, request)
 	}
 	submit(t, h, form, "queued")
-	if done, err := h.Step(); !done || !errors.Is(err, store.fault) {
+	if done, err := h.Step(ctx); !done || !errors.Is(err, store.fault) {
 		t.Fatalf("the step gave %v, %v", done, err)
 	}
 	if got, want := strings.Join(calls, ", "), "enqueue form-1, acquire, commit, sent"; got != want {
 		t.Fatalf("with a failed write of sent, the calls are %q, want %q", got, want)
 	}
 	calls, store.fault = nil, nil
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := strings.Join(calls, ", "), "sent, rank, enqueue result-e1-1, commit"; got != want {
@@ -501,7 +505,7 @@ func TestSubmitStatus(t *testing.T) {
 	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	store := &Memory{}
 	h := start(t, desk(t, store, &now))
-	status, err := h.Submit([]byte(strings.Replace(form, "member-form", "fine-paid", 1)))
+	status, err := h.Submit(ctx, []byte(strings.Replace(form, "member-form", "fine-paid", 1)))
 	if err != nil || status.Status != "refused" || status.Refusal.Reason != "unknown-event-type" {
 		t.Fatalf("the status is %+v, %v", status, err)
 	}
@@ -535,17 +539,17 @@ func TestTimerAndDelivery(t *testing.T) {
 	// The action has the sequence 2, and the result of the rank effect e1-1 has the sequence 3.
 	submit(t, h, form, "queued")
 	submit(t, h, action, "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if timers := read(t, storeState(t, store), "timers").([]any); len(timers) != 1 || timers[0].(map[string]any)["set"] != "2" {
 		t.Fatalf("the timers are %v", timers)
 	}
-	if due, err := h.Tick(); due != 0 || err != nil {
+	if due, err := h.Tick(ctx); due != 0 || err != nil {
 		t.Fatalf("a timer was due before its time: %d, %v", due, err)
 	}
 	now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	passes, _ := store.Passes()
@@ -561,7 +565,7 @@ func TestTimerAndDelivery(t *testing.T) {
 		read(t, state, "tasks").([]any)[0].(map[string]any)["status"] != "completed" {
 		t.Fatalf("the state after the delivery is %s", state)
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 5 {
 		t.Fatalf("the replay gave %s, %v", replay.JSON(), err)
 	}
@@ -570,7 +574,7 @@ func TestTimerAndDelivery(t *testing.T) {
 // broken is a store that gives a state with no shape of P-6.
 type broken struct{ *Memory }
 
-func (broken) Read(...Kind) (Progress, []Record, error) {
+func (broken) Read(context.Context, ...Kind) (Progress, []Record, error) {
 	return Progress{}, []Record{{Ref{KindState, 0, 1}, []byte(`{"ottam":"state/1","sequence":"0","timers":[],"notifications":[],"effects":[],"facts":[],"proposals":[]}`)}}, nil
 }
 
@@ -581,16 +585,16 @@ func TestPassRefusalStopsTheLoop(t *testing.T) {
 	h := start(t, desk(t, broken{store}, &now))
 	submit(t, h, form, "queued")
 	var refusal *Refusal
-	if ok, err := h.Step(); ok || !errors.As(err, &refusal) || refusal.Operation != "pass" || refusal.Result.Reason != "invalid-state" {
+	if ok, err := h.Step(ctx); ok || !errors.As(err, &refusal) || refusal.Operation != "pass" || refusal.Result.Reason != "invalid-state" {
 		t.Fatalf("the step gave %v, %v", ok, err)
 	}
 	if refusal.Error() != "ottam: pass refused: invalid-state (input state)" {
 		t.Errorf("the error text is %q", refusal.Error())
 	}
-	if _, err := h.Step(); !errors.As(err, &refusal) {
+	if _, err := h.Step(ctx); !errors.As(err, &refusal) {
 		t.Errorf("the second step gave %v", err)
 	}
-	if _, err := h.Submit([]byte(action)); !errors.As(err, &refusal) {
+	if _, err := h.Submit(ctx, []byte(action)); !errors.As(err, &refusal) {
 		t.Errorf("the host took an event after the stop: %v", err)
 	}
 	if passes, _ := store.Passes(); len(passes) != 0 {

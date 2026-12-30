@@ -61,7 +61,7 @@ func order(id string, values ...string) string {
 
 func shownPrice(t testing.TB, h *Host) string {
 	t.Helper()
-	state, err := h.State()
+	state, err := h.State(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestCalculation(t *testing.T) {
 	send := func(event, want string, wantCalls int) {
 		t.Helper()
 		submit(t, h, event, "queued")
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if got := shownPrice(t, h); got != want || calls != wantCalls {
@@ -103,12 +103,12 @@ func TestCalculation(t *testing.T) {
 	send(order("form-2", "zone", "4"), "current 6.00", 1)
 	send(order("form-3", "zone", "44"), "current 6.00, refused: parcel.zone (out-of-range)", 1)
 	send(order("form-4", "zone", "5"), "current 7.00", 2)
-	if different, err := h.CheckCalculations(); err != nil || len(different) != 0 {
+	if different, err := h.CheckCalculations(ctx); err != nil || len(different) != 0 {
 		t.Fatalf("the check gave %v, %v", different, err)
 	}
 	calls = 0
 	passes, _ := store.Passes()
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(passes) || calls != 0 {
 		t.Fatalf("the replay gave %s, %v with %d calls", replay.JSON(), err, calls)
 	}
@@ -117,13 +117,13 @@ func TestCalculation(t *testing.T) {
 	changed := run
 	changed.Run = func([]byte) (string, error) { return "8.00", nil }
 	c.Calculations = map[string]Calculation{"delivery-price": changed}
-	if different, err := start(t, c).CheckCalculations(); err != nil || fmt.Sprint(different) != "[delivery-price]" {
+	if different, err := start(t, c).CheckCalculations(ctx); err != nil || fmt.Sprint(different) != "[delivery-price]" {
 		t.Fatalf("the check of a different program gave %v, %v", different, err)
 	}
 	// An error of the application gives a code. The store never has its text.
 	changed.Run = func([]byte) (string, error) { return "9.00", errors.New("a private text") }
 	c.Calculations = map[string]Calculation{"delivery-price": changed}
-	if err := h.Release(); err != nil {
+	if err := h.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
 	h = start(t, c)
@@ -142,7 +142,7 @@ func TestReplayAfterChangedDeclaration(t *testing.T) {
 		t.Helper()
 		h := start(t, c)
 		submit(t, h, event, "queued")
-		if err := errors.Join(h.Run(), h.Release()); err != nil {
+		if err := errors.Join(h.Run(ctx), h.Release(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -162,7 +162,7 @@ func TestReplayAfterChangedDeclaration(t *testing.T) {
 	} {
 		c := second
 		c.Earlier = want.earlier
-		replay, err := start(t, c).Replay()
+		replay, err := start(t, c).Replay(ctx)
 		if got := strings.Count(string(replay.JSON()), `"result":"`+want.result+`"`); err != nil || got != len(passes) {
 			t.Errorf("%s: the replay gave %s, %v", name, replay.JSON(), err)
 		}
@@ -185,10 +185,10 @@ func TestCheckCalculationBytes(t *testing.T) {
 	c.Calculations = map[string]Calculation{"delivery-price": calculation}
 	h := start(t, c)
 	submit(t, h, order("form-1", "note", `a\nb <\u00e9>`), "queued")
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if different, err := h.CheckCalculations(); err != nil || len(different) != 0 || len(requests) != 2 || requests[0] != requests[1] {
+	if different, err := h.CheckCalculations(ctx); err != nil || len(different) != 0 || len(requests) != 2 || requests[0] != requests[1] {
 		t.Errorf("the check gave %v, %v, and the requests are %q", different, err, requests)
 	}
 }
@@ -204,7 +204,7 @@ func TestStartWithCalculations(t *testing.T) {
 		c := shop(t, &Memory{}, &calls)
 		change(&c)
 		var refusal *Refusal
-		if _, err := Start(c); !errors.As(err, &refusal) || refusal.Result.Reason != reason {
+		if _, err := Start(ctx, c); !errors.As(err, &refusal) || refusal.Result.Reason != reason {
 			t.Errorf("%s: the start gave %v", reason, err)
 		}
 	}
@@ -219,11 +219,11 @@ func TestCalculationStopAtEachWrite(t *testing.T) {
 		run := func() error {
 			h := start(t, c)
 			for _, event := range []string{order("form-1", "weight", "2", "zone", "4"), order("form-2", "zone", "5")} {
-				if _, err := h.Submit([]byte(event)); err != nil {
+				if _, err := h.Submit(ctx, []byte(event)); err != nil {
 					return err
 				}
 			}
-			return h.Run()
+			return h.Run(ctx)
 		}
 		store.boot(stop/2+1, stop%2 == 1)
 		if err := run(); err != nil && !errors.Is(err, errStop) {
@@ -235,7 +235,7 @@ func TestCalculationStopAtEachWrite(t *testing.T) {
 		}
 		h := start(t, c)
 		passes, _ := store.Passes()
-		replay, err := h.Replay()
+		replay, err := h.Replay(ctx)
 		if got := shownPrice(t, h); got != "current 7.00" || len(passes) != 6 || err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 6 {
 			t.Fatalf("stop %d: the price is %q after %d passes, and the replay gave %s, %v", stop, got, len(passes), replay.JSON(), err)
 		}
@@ -246,23 +246,23 @@ func TestCalculationStopAtEachWrite(t *testing.T) {
 func Example_calculation() {
 	calls := 0
 	t := &testing.T{}
-	h, err := Start(shop(t, &Memory{}, &calls))
+	h, err := Start(ctx, shop(t, &Memory{}, &calls))
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	for _, event := range []string{order("form-1", "weight", "2", "zone", "4"), order("form-2", "zone", "44"), order("form-3", "zone", "5")} {
-		if _, err := h.Submit([]byte(event)); err != nil {
+		if _, err := h.Submit(ctx, []byte(event)); err != nil {
 			fmt.Println(err)
 			return
 		}
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			fmt.Println(err)
 			return
 		}
 		fmt.Println(shownPrice(t, h))
 	}
-	replay, err := h.Replay()
+	replay, err := h.Replay(ctx)
 	fmt.Println(strings.Count(string(replay.JSON()), `"result":"equal"`), "passes equal,", calls, "calls,", err)
 	// Output:
 	// current 6.00

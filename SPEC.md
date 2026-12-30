@@ -531,6 +531,13 @@ Example: the first event of a user. The state before the pass:
 
 The event has the sequence `1`. The `sequence` of the state after the pass is `1`. An event with the sequence `2` for this state is refused with `out-of-order`.
 
+**P-19.** A caller can end its wait for the store, for example with a time limit. This end belongs to one call. It is not data of the loop, and the core does not get it. These rules apply to each operation of the store:
+
+1. If the wait ended before the call, the store MUST give an error, and the call changes nothing.
+2. If the wait ends during the call, the store has the full transaction or nothing of it. The error does not tell which one. The host MUST read the store again before it does the next pass, effect or withdrawal. The application sends an event or a withdrawal again with the same ID, and `duplicate` tells that the store has it (E-5).
+3. The end of a wait is not a loss of the role. The store MUST NOT give `writer-lost` for this reason, and a role MUST NOT end with the wait of the request that gave it. If a request for the role gives an error, the store MUST end a role that it possibly gave.
+4. The end of a wait does not stop a call that the host started (F-4). The host MUST keep the result of that call and put it in the queue before the next pass, while it has the role (G-8).
+
 ## 9. Effects
 
 **F-1.** An effect is a call that the host does after it commits a transition. The first form has the kinds `rank` and `deliver`. The kind `calculate` is only for `pass-2` with a declaration of the second form:

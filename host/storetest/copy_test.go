@@ -1,6 +1,7 @@
 package storetest
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -18,8 +19,17 @@ type copyFault struct {
 	ended bool // EndCopy occurred.
 }
 
-func (c *copyFault) Contents() (host.Contents, error) {
-	r, err := c.Memory.Contents()
+// context gives a context with no end for the fault of one method.
+func (c *copyFault) context(ctx context.Context, method string) context.Context {
+	if c.fault == "no check of the context in "+method {
+		return context.WithoutCancel(ctx)
+	}
+	return ctx
+}
+
+func (c *copyFault) Contents(ctx context.Context) (host.Contents, error) {
+	ctx = c.context(ctx, "Contents")
+	r, err := c.Memory.Contents(ctx)
 	// lose removes the records of one kind from the result.
 	lose := func(kind host.Kind) {
 		r.Records = slices.DeleteFunc(r.Records, func(x host.Record) bool { return x.Kind == kind })
@@ -39,7 +49,7 @@ func (c *copyFault) Contents() (host.Contents, error) {
 	case "reads in two parts":
 		// The progress comes from a second read, after a commit between the two reads.
 		for range 50 {
-			later, _ := c.Memory.Contents()
+			later, _ := c.Memory.Contents(ctx)
 			if later.Progress.Passes != r.Progress.Passes {
 				r.Progress = later.Progress
 				break
@@ -50,54 +60,57 @@ func (c *copyFault) Contents() (host.Contents, error) {
 	return r, err
 }
 
-func (c *copyFault) IfVersion(version string, do func() error) (bool, error) {
+func (c *copyFault) IfVersion(ctx context.Context, version string, do func() error) (bool, error) {
+	ctx = c.context(ctx, "IfVersion")
 	if c.fault == "one version" {
 		return true, do()
 	}
 	if c.fault == "no lock while do runs" {
-		if same, err := c.Memory.IfVersion(version, func() error { return nil }); !same || err != nil {
+		if same, err := c.Memory.IfVersion(ctx, version, func() error { return nil }); !same || err != nil {
 			return same, err
 		}
 		return true, do()
 	}
-	return c.Memory.IfVersion(version, do)
+	return c.Memory.IfVersion(ctx, version, do)
 }
 
 // slowWriter gives each read of the test a commit after it.
 type slowWriter struct{ host.Writer }
 
-func (w slowWriter) Commit(t host.Transition) error {
+func (w slowWriter) Commit(ctx context.Context, t host.Transition) error {
 	time.Sleep(time.Millisecond)
-	return w.Writer.Commit(t)
+	return w.Writer.Commit(ctx, t)
 }
 
-func (c *copyFault) Acquire() (host.Writer, error) {
-	w, err := c.Memory.Acquire()
+func (c *copyFault) Acquire(ctx context.Context) (host.Writer, error) {
+	w, err := c.Memory.Acquire(ctx)
 	if c.fault == "reads in two parts" && err == nil {
 		w = slowWriter{w}
 	}
 	return w, err
 }
 
-func (c *copyFault) EndCopy() error {
+func (c *copyFault) EndCopy(ctx context.Context) error {
+	ctx = c.context(ctx, "EndCopy")
 	c.ended = true
-	return c.Memory.EndCopy()
+	return c.Memory.EndCopy(ctx)
 }
 
-func (c *copyFault) BeginCopy(r host.Contents) (bool, error) {
+func (c *copyFault) BeginCopy(ctx context.Context, r host.Contents) (bool, error) {
+	ctx = c.context(ctx, "BeginCopy")
 	if c.fault == "takes a full store" {
-		if now, _ := c.Memory.Contents(); now.Progress.Queue > 0 {
+		if now, _ := c.Memory.Contents(ctx); now.Progress.Queue > 0 {
 			c.Memory = &host.Memory{}
 		}
 	}
 	if c.fault == "loses the IDs" {
 		r.IDs = make([]string, len(r.IDs))
 	}
-	return c.Memory.BeginCopy(r)
+	return c.Memory.BeginCopy(ctx, r)
 }
 
-func (c *copyFault) Get(r host.Ref) ([]byte, bool, error) {
-	data, ok, err := c.Memory.Get(r)
+func (c *copyFault) Get(ctx context.Context, r host.Ref) ([]byte, bool, error) {
+	data, ok, err := c.Memory.Get(ctx, r)
 	if errors.Is(err, host.ErrCopyIncomplete) && c.fault == "reads a record during a copy" {
 		return nil, false, nil
 	}
@@ -109,9 +122,9 @@ func copyOptions(fault string) CopyOptions {
 		New: func(testing.TB) host.CopyStore { return &copyFault{Memory: &host.Memory{}, fault: fault} },
 		Reopen: func(t testing.TB, s host.CopyStore) host.CopyStore {
 			if fault == "loses the mark at a stop" {
-				_ = s.EndCopy()
+				_ = s.EndCopy(ctx)
 			}
-			if r, _ := s.(*copyFault).Memory.Contents(); fault == "counts the version from the open" {
+			if r, _ := s.(*copyFault).Memory.Contents(ctx); fault == "counts the version from the open" {
 				s.(*copyFault).base, _ = strconv.Atoi(r.Version)
 			}
 			s.(*copyFault).Revoke()
@@ -135,6 +148,7 @@ func TestPlantedCopyFaults(t *testing.T) {
 		"CopyExclusive":     "no lock while do runs",
 		"CopyConsistent":    "reads in two parts",
 		"CopyContinues":     "loses the IDs",
+		"CopyEndedContext":  "no check of the context in Contents",
 		"CopyReopen":        "loses the mark at a stop",
 		"CopyVersionReopen": "counts the version from the open",
 	}
@@ -144,6 +158,14 @@ func TestPlantedCopyFaults(t *testing.T) {
 	lost := check{name: "CopyMark", run: func(t testing.TB, _ Options) { copyMark(t, copyOptions("loses the effects at the end")) }}
 	if !fails(t, lost, Options{}) {
 		t.Error("CopyMark: a store that loses records in EndCopy passes the test")
+	}
+	for _, method := range []string{"BeginCopy", "EndCopy", "IfVersion"} {
+		run := check{name: "CopyEndedContext", run: func(t testing.TB, _ Options) {
+			copyEndedContext(t, copyOptions("no check of the context in "+method))
+		}}
+		if !fails(t, run, Options{}) {
+			t.Errorf("CopyEndedContext: a store with no check of the context in %s passes the test", method)
+		}
 	}
 	for _, c := range copyChecks {
 		run := check{name: c.name, run: func(t testing.TB, _ Options) { c.run(t, copyOptions(faults[c.name])) }}

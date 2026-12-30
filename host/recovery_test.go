@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,16 +49,16 @@ func (d *disk) write(do func() error) error {
 	return errStop
 }
 
-func (d *disk) Enqueue(id string, make func(int) ([]byte, error)) (queued bool, err error) {
+func (d *disk) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (queued bool, err error) {
 	err = d.write(func() (e error) {
-		queued, e = d.Memory.Enqueue(id, make)
+		queued, e = d.Memory.Enqueue(ctx, id, make)
 		return e
 	})
 	return queued, err
 }
-func (d *disk) Acquire() (writer Writer, err error) {
+func (d *disk) Acquire(ctx context.Context) (writer Writer, err error) {
 	err = d.write(func() (e error) {
-		writer, e = d.Memory.Acquire()
+		writer, e = d.Memory.Acquire(ctx)
 		return e
 	})
 	if err != nil {
@@ -71,20 +72,22 @@ type diskWriter struct {
 	d *disk
 }
 
-func (w *diskWriter) Enqueue(id string, make func(int) ([]byte, error)) (queued bool, err error) {
+func (w *diskWriter) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (queued bool, err error) {
 	err = w.d.write(func() (e error) {
-		queued, e = w.Writer.Enqueue(id, make)
+		queued, e = w.Writer.Enqueue(ctx, id, make)
 		return e
 	})
 	return queued, err
 }
-func (w *diskWriter) Commit(t Transition) error {
-	return w.d.write(func() error { return w.Writer.Commit(t) })
+func (w *diskWriter) Commit(ctx context.Context, t Transition) error {
+	return w.d.write(func() error { return w.Writer.Commit(ctx, t) })
 }
-func (w *diskWriter) WriteSent(sequence, number int, delivery []byte) error {
-	return w.d.write(func() error { return w.Writer.WriteSent(sequence, number, delivery) })
+func (w *diskWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
+	return w.d.write(func() error { return w.Writer.WriteSent(ctx, sequence, number, delivery) })
 }
-func (w *diskWriter) Release() error { return w.d.write(w.Writer.Release) }
+func (w *diskWriter) Release(ctx context.Context) error {
+	return w.d.write(func() error { return w.Writer.Release(ctx) })
+}
 
 // reminder is the library desk with a script that asks for one notification and ends with its result. told
 // gets the result that the script read. The host can repeat a pass, so the test reads only the last value.
@@ -114,14 +117,14 @@ func reminder(t *testing.T, store Store, now *time.Time, told *string) Config {
 func life(t *testing.T, c Config) error {
 	h := start(t, c)
 	for _, event := range []string{form, action} {
-		if _, err := h.Submit([]byte(event)); err != nil {
+		if _, err := h.Submit(ctx, []byte(event)); err != nil {
 			return err
 		}
 	}
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		return err
 	}
-	return h.Release()
+	return h.Release(ctx)
 }
 
 // F-9: the process stops at each write, before the write and after it, and stops again at each write of the
@@ -167,7 +170,7 @@ func TestStopAtEachWrite(t *testing.T) {
 				t.Fatalf("%s: the store has %d passes, want 4", name, len(passes))
 			}
 			writesBefore := store.writes
-			replay, err := start(t, c).Replay()
+			replay, err := start(t, c).Replay(ctx)
 			if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 4 || store.writes != writesBefore {
 				t.Fatalf("%s: the replay gave %s, %v", name, replay.JSON(), err)
 			}
@@ -187,11 +190,11 @@ func TestWriteSentErrorAfterTheWrite(t *testing.T) {
 	submit(t, h, action, "queued")
 	step(t, h)
 	store.arm(2, true) // The commit of the action, then the write of sent for its delivery.
-	if done, err := h.Step(); !done || !errors.Is(err, errStop) {
+	if done, err := h.Step(ctx); !done || !errors.Is(err, errStop) {
 		t.Fatalf("the step gave %v, %v", done, err)
 	}
 	store.arm(0, false)
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if told != "unknown" || len(store.Deliveries()) != 1 {
@@ -215,7 +218,7 @@ func TestRecoveryAfterChangedDeclaration(t *testing.T) {
 		submit(t, h, action, "queued")
 		step(t, h)
 		store.arm(stop.write, stop.after)
-		if _, err := h.Step(); !errors.Is(err, errStop) {
+		if _, err := h.Step(ctx); !errors.Is(err, errStop) {
 			t.Fatalf("%s: the step gave %v", name, err)
 		}
 		c.Declaration = fixture(t, "desk-limit-1.declaration.json")
@@ -226,7 +229,7 @@ func TestRecoveryAfterChangedDeclaration(t *testing.T) {
 			t.Errorf("%s: the host did a rank call for an effect of a different declaration", name)
 			return nil
 		}
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		state := storeState(t, store.Memory)
@@ -256,15 +259,15 @@ func TestReturnToEarlierDeclaration(t *testing.T) {
 		h := start(t, first)
 		submit(t, h, event, "queued")
 		store.boot(2, true)
-		if _, err := h.Step(); !errors.Is(err, errStop) {
+		if _, err := h.Step(ctx); !errors.Is(err, errStop) {
 			t.Fatalf("the first declaration gave %v", err)
 		}
 		store.boot(4, false)
-		if _, err := start(t, second).Step(); !errors.Is(err, errStop) {
+		if _, err := start(t, second).Step(ctx); !errors.Is(err, errStop) {
 			t.Fatalf("the second declaration gave %v", err)
 		}
 		store.boot(0, false)
-		if err := start(t, first).Run(); err != nil {
+		if err := start(t, first).Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -277,7 +280,7 @@ func TestReturnToEarlierDeclaration(t *testing.T) {
 	if told != "unknown" || len(store.Deliveries()) != 0 {
 		t.Errorf("the script got %q, and the store has %d delivery requests", told, len(store.Deliveries()))
 	}
-	replay, err := start(t, first).Replay()
+	replay, err := start(t, first).Replay(ctx)
 	if passes, _ := store.Passes(); err != nil || len(passes) != 5 || strings.Count(string(replay.JSON()), `"result":"equal"`) != 5 {
 		t.Errorf("the replay gave %s, %v", replay.JSON(), err)
 	}
@@ -294,10 +297,10 @@ func TestPanicInCall(t *testing.T) {
 	h.rank = func(_, _, _ []byte) []byte { panic("a synthetic fault") }
 	func() {
 		defer func() { _ = recover() }()
-		_, _ = h.Step()
+		_, _ = h.Step(ctx)
 	}()
 	h.rank = good
-	if err := h.Run(); err != nil {
+	if err := h.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if effect := read(t, storeState(t, store), "router", "effect"); effect != "e1-1" {
@@ -326,7 +329,7 @@ func TestStateSize(t *testing.T) {
 	for n := 1; n <= 400; n++ {
 		value := []string{"North", "South"}[n%2]
 		submit(t, h, fmt.Sprintf(`{"id": "form-%d", "source": "desk-app", "type": "member-form", "data": {"proposals": [{"id": "p1", "field": "member.branch", "value": "%s", "source": "user"}], "confirms": []}}`, n, value), "queued")
-		if err := h.Run(); err != nil {
+		if err := h.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 		sizes[n] = len(storeState(t, store))
@@ -335,7 +338,7 @@ func TestStateSize(t *testing.T) {
 	if sizes[400]-sizes[2] > 20 || strings.Count(string(storeState(t, store)), `"kind"`) != 1 {
 		t.Errorf("the state has %d bytes after 2 revisions and %d bytes after 400", sizes[2], sizes[400])
 	}
-	if replay, err := h.Replay(); err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 800 {
+	if replay, err := h.Replay(ctx); err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != 800 {
 		t.Errorf("the replay does not give equal for each pass: %v", err)
 	}
 }

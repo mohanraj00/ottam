@@ -230,6 +230,15 @@
       ],
       "fault": "The store erases only the state record and keeps the other records of the list. Then the contract test Erase fails for the store, and TestPlantedFaults shows it with the same fault."
     },
+    "P-19": {
+      "tests": [
+        {"tier": "unit", "test": "host/context_test.go::TestContextEndsAtEachCall"},
+        {"tier": "unit", "test": "host/context_test.go::TestContextDuringCall"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The host does not keep the result of a call when the write of the result event gives an error. Then the host keeps 0 results in TestContextDuringCall, and the comparison fails. A store that does not check a context fails the contract test EndedContext, a store that ends the role with the context of Acquire fails ContextOfAcquire, and a store that keeps the role of a failed Acquire fails AcquireFault."
+    },
     "F-4": {
       "tests": [
         {"tier": "unit", "test": "host/host_test.go::TestSentBeforeRank"}

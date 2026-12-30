@@ -5,6 +5,7 @@ package host
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -76,43 +77,51 @@ var ErrCopyIncomplete = errors.New("ottam: the store has an incomplete copy")
 // replay read them. It keeps its own copy: a later change of a buffer by the caller does not change the
 // store, and a change of a result does not change it.
 //
+// Each method takes a context that can end the wait of the caller (P-19). If the context ended before the call, the method
+// gives an error and changes nothing. If it ends during the call, the store has the full change or nothing of it, and the
+// error does not tell which. For such an error, errors.Is with the error of the context must be true. An ended context is
+// not a loss of the role: a method must not give ErrWriterLost for it.
+//
 // The package storetest has the contract tests. Run them for each new store.
 type Store interface {
 	// Acquire gives the role of the writer (W-1). While a host has the role, it gives ErrWriterBusy, and that
 	// host keeps the role. This also applies to a host in a different process. If the holder stops, the role
 	// must end. The host gives no sign of life: a store that uses an end time must extend it while the
 	// process of the holder operates, also during a long call.
-	Acquire() (Writer, error)
+	//
+	// The role does not end with ctx: it continues until Release, or until the store ends it. If Acquire gives an error,
+	// the store must end a role that it possibly gave (P-19).
+	Acquire(ctx context.Context) (Writer, error)
 	// Enqueue puts an event of the application at the end of the queue (P-1, P-2). It needs no role (W-5). The
 	// store gives the sequence of the event to make, and make gives the bytes of the event. The store writes
 	// them as the record of the kind event with that sequence and the number 1. If the store had an event with
 	// this ID, the store changes nothing and gives false (E-5), also after an erase of that event. If make
 	// gives an error, the store changes nothing and gives that error. Then the ID and the sequence stay free.
-	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error)
 	// Read gives the progress and each record of these kinds, in one read. The records are in the order of
 	// the kinds of the call, then of the sequences and then of the numbers. It gives no record of a different
 	// kind (P-13). With no kind, it gives only the progress.
-	Read(kinds ...Kind) (Progress, []Record, error)
+	Read(ctx context.Context, kinds ...Kind) (Progress, []Record, error)
 	// Get gives the bytes of one record. The second result is false when the store does not have it.
-	Get(ref Ref) ([]byte, bool, error)
+	Get(ctx context.Context, ref Ref) ([]byte, bool, error)
 }
 
 // Writer is the role of the writer of a store. Each method checks the role in its transaction, before each
 // other check. If the role ended, the method gives ErrWriterLost and changes nothing (W-3).
 type Writer interface {
 	// Enqueue puts an event of the host in the same queue as Store.Enqueue, with the same rules (W-5).
-	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error)
 	// Commit writes one transition (P-9). It erases the records of Erase, writes the records of Put, and sets
 	// the progress: Passes and Effects from the transition, and Sent to 0. In each case of P-16 and for each
 	// reference that P-18 refuses, Commit gives an error and changes nothing.
-	Commit(t Transition) error
+	Commit(ctx context.Context, t Transition) error
 	// WriteSent writes that the effect with this number of the last commit is sent (F-12). sequence is the
 	// sequence of the last commit. The numbers come in the order 1, 2, 3. For a different sequence or number,
 	// WriteSent gives an error and changes nothing. If delivery is not nil, the store also writes it as the
 	// record of the kind delivery with the same sequence and number (T-7). No other record changes.
-	WriteSent(sequence, number int, delivery []byte) error
+	WriteSent(ctx context.Context, sequence, number int, delivery []byte) error
 	// Release returns the role. Then a different host can get it.
-	Release() error
+	Release(ctx context.Context) error
 }
 
 // Memory is a store that keeps the records of one user in memory. The zero value is an empty store.
@@ -143,9 +152,12 @@ var errNumber = errors.New("the number is not the number of the next effect of t
 var errRef = errors.New("a reference of the transition is not correct, is there already, or is absent")
 
 // Acquire gives the role of the writer (W-1). The role ends at Release or at Revoke.
-func (m *Memory) Acquire() (Writer, error) {
+func (m *Memory) Acquire(ctx context.Context) (Writer, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if m.copying {
 		return nil, ErrCopyIncomplete
 	}
@@ -176,9 +188,12 @@ func (w *memoryWriter) check() error {
 }
 
 // Release needs no check of the mark of B-4: the role can end during a copy.
-func (w *memoryWriter) Release() error {
+func (w *memoryWriter) Release(ctx context.Context) error {
 	w.m.mu.Lock()
 	defer w.m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if w.m.writer != w {
 		return ErrWriterLost
 	}
@@ -186,18 +201,24 @@ func (w *memoryWriter) Release() error {
 	return nil
 }
 
-func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (m *Memory) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if m.copying {
 		return false, ErrCopyIncomplete
 	}
 	return m.enqueue(id, make)
 }
 
-func (w *memoryWriter) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (w *memoryWriter) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	w.m.mu.Lock()
 	defer w.m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if err := w.check(); err != nil {
 		return false, err
 	}
@@ -238,9 +259,12 @@ func (m *Memory) write(r Record) {
 	m.records[r.Kind][r.Ref] = bytes.Clone(r.Bytes)
 }
 
-func (m *Memory) Read(kinds ...Kind) (Progress, []Record, error) {
+func (m *Memory) Read(ctx context.Context, kinds ...Kind) (Progress, []Record, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return Progress{}, nil, err
+	}
 	if m.copying {
 		return Progress{}, nil, ErrCopyIncomplete
 	}
@@ -259,9 +283,12 @@ func (m *Memory) read(kinds []Kind) []Record {
 	return out
 }
 
-func (m *Memory) Get(ref Ref) ([]byte, bool, error) {
+func (m *Memory) Get(ctx context.Context, ref Ref) ([]byte, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
 	if m.copying {
 		return nil, false, ErrCopyIncomplete
 	}
@@ -269,10 +296,13 @@ func (m *Memory) Get(ref Ref) ([]byte, bool, error) {
 	return bytes.Clone(data), ok, nil
 }
 
-func (w *memoryWriter) Commit(t Transition) error {
+func (w *memoryWriter) Commit(ctx context.Context, t Transition) error {
 	m := w.m
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := w.check(); err != nil {
 		return err
 	}
@@ -320,10 +350,13 @@ func (w *memoryWriter) Commit(t Transition) error {
 	return nil
 }
 
-func (w *memoryWriter) WriteSent(sequence, number int, delivery []byte) error {
+func (w *memoryWriter) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
 	m := w.m
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := w.check(); err != nil {
 		return err
 	}
@@ -339,9 +372,12 @@ func (w *memoryWriter) WriteSent(sequence, number int, delivery []byte) error {
 }
 
 // Contents gives the complete content in one consistent read (B-3).
-func (m *Memory) Contents() (Contents, error) {
+func (m *Memory) Contents(ctx context.Context) (Contents, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return Contents{}, err
+	}
 	kinds := make([]Kind, 0, len(m.records))
 	for kind := range m.records {
 		kinds = append(kinds, kind)
@@ -351,9 +387,12 @@ func (m *Memory) Contents() (Contents, error) {
 }
 
 // IfVersion calls do only if nothing changed after the version (B-3).
-func (m *Memory) IfVersion(version string, do func() error) (bool, error) {
+func (m *Memory) IfVersion(ctx context.Context, version string, do func() error) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if version != strconv.Itoa(m.version) {
 		return false, nil
 	}
@@ -361,9 +400,12 @@ func (m *Memory) IfVersion(version string, do func() error) (bool, error) {
 }
 
 // BeginCopy writes the mark and the content into an empty store (B-4).
-func (m *Memory) BeginCopy(c Contents) (bool, error) {
+func (m *Memory) BeginCopy(ctx context.Context, c Contents) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if m.copying || m.progress != (Progress{}) {
 		return false, nil
 	}
@@ -379,9 +421,12 @@ func (m *Memory) BeginCopy(c Contents) (bool, error) {
 }
 
 // EndCopy removes the mark (B-4).
-func (m *Memory) EndCopy() error {
+func (m *Memory) EndCopy(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	m.copying = false
 	return nil
 }

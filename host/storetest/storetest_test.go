@@ -3,6 +3,7 @@ package storetest
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,11 +49,14 @@ type rows struct {
 	records  []host.Record // In the order of the writes.
 	progress host.Progress
 	role     *role
-	fail     string // The method whose next call fails: "commit" or "sent".
+	fail     string // The method whose next call fails: "acquire", "commit" or "sent".
 }
 
-// role is the role of the writer of a planted store.
-type role struct{ p *planted }
+// role is the role of the writer of a planted store. given is the context of the Acquire that gave it.
+type role struct {
+	p     *planted
+	given context.Context
+}
 
 func (p *planted) rows() *rows {
 	user := p.user
@@ -73,24 +77,51 @@ func (p *planted) holder() **role {
 	return &p.rows().role
 }
 
-func (p *planted) Acquire() (host.Writer, error) {
+// ended gives the error of a context that ended (P-19).
+func (p *planted) ended(ctx context.Context, method string) error {
+	if p.fault == "no check of the context in "+method {
+		return nil
+	}
+	if p.fault == "takes an ended context as a lost role" && ctx.Err() != nil {
+		return host.ErrWriterLost
+	}
+	return ctx.Err()
+}
+
+func (p *planted) Acquire(ctx context.Context) (host.Writer, error) {
+	if err := p.ended(ctx, "Acquire"); err != nil {
+		return nil, err
+	}
 	if *p.holder() != nil && p.fault != "gives the role two times" {
 		return nil, host.ErrWriterBusy
 	}
-	r := &role{p}
+	r := &role{p, ctx}
 	*p.holder() = r
+	if p.rows().fail == "acquire" {
+		p.rows().fail = ""
+		if p.fault != "keeps the role of a failed Acquire" {
+			*p.holder() = nil
+		}
+		return nil, errFault
+	}
 	return r, nil
 }
 
 // check does the check of the role in one method.
 func (r *role) check(method string) error {
+	if r.p.fault == "ends the role with the context of Acquire" && r.given.Err() != nil {
+		return host.ErrWriterLost
+	}
 	if *r.p.holder() != r && r.p.fault != "no check of the role in "+method {
 		return host.ErrWriterLost
 	}
 	return nil
 }
 
-func (r *role) Release() error {
+func (r *role) Release(ctx context.Context) error {
+	if err := r.p.ended(ctx, "Release"); err != nil {
+		return err
+	}
 	if err := r.check("Release"); err != nil {
 		return err
 	}
@@ -120,14 +151,20 @@ func (p *planted) give(b []byte) []byte {
 	return bytes.Clone(b)
 }
 
-func (r *role) Enqueue(id string, make func(int) ([]byte, error)) (bool, error) {
+func (r *role) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (bool, error) {
+	if err := r.p.ended(ctx, "Enqueue"); err != nil {
+		return false, err
+	}
 	if err := r.check("Enqueue"); err != nil {
 		return false, err
 	}
 	return r.p.enqueue(id, make)
 }
 
-func (p *planted) Enqueue(id string, make func(int) ([]byte, error)) (bool, error) {
+func (p *planted) Enqueue(ctx context.Context, id string, make func(int) ([]byte, error)) (bool, error) {
+	if err := p.ended(ctx, "Enqueue"); err != nil {
+		return false, err
+	}
 	if *p.holder() == nil && p.fault == "needs a writer for each event" {
 		return false, host.ErrWriterLost
 	}
@@ -176,7 +213,10 @@ func (p *planted) of(kind host.Kind) []host.Record {
 	return out
 }
 
-func (p *planted) Read(kinds ...host.Kind) (host.Progress, []host.Record, error) {
+func (p *planted) Read(ctx context.Context, kinds ...host.Kind) (host.Progress, []host.Record, error) {
+	if err := p.ended(ctx, "Read"); err != nil {
+		return host.Progress{}, nil, err
+	}
 	out := []host.Record{}
 	if p.fault == "gives a key with each pass record" && slices.Contains(kinds, host.KindPass) && !slices.Contains(kinds, host.KindKey) {
 		kinds = append(slices.Clone(kinds), host.KindKey)
@@ -196,7 +236,10 @@ func (p *planted) at(ref host.Ref) int {
 	return slices.IndexFunc(p.rows().records, func(r host.Record) bool { return r.Ref == ref })
 }
 
-func (p *planted) Get(ref host.Ref) ([]byte, bool, error) {
+func (p *planted) Get(ctx context.Context, ref host.Ref) ([]byte, bool, error) {
+	if err := p.ended(ctx, "Get"); err != nil {
+		return nil, false, err
+	}
 	at := p.at(ref)
 	if at < 0 {
 		return nil, false, nil
@@ -204,7 +247,10 @@ func (p *planted) Get(ref host.Ref) ([]byte, bool, error) {
 	return p.give(p.rows().records[at].Bytes), true, nil
 }
 
-func (w *role) Commit(t host.Transition) error {
+func (w *role) Commit(ctx context.Context, t host.Transition) error {
+	if err := w.p.ended(ctx, "Commit"); err != nil {
+		return err
+	}
 	if err := w.check("Commit"); err != nil {
 		return err
 	}
@@ -247,7 +293,10 @@ func (w *role) Commit(t host.Transition) error {
 	return nil
 }
 
-func (w *role) WriteSent(sequence, number int, delivery []byte) error {
+func (w *role) WriteSent(ctx context.Context, sequence, number int, delivery []byte) error {
+	if err := w.p.ended(ctx, "WriteSent"); err != nil {
+		return err
+	}
 	if err := w.check("WriteSent"); err != nil {
 		return err
 	}
@@ -295,6 +344,7 @@ func options(fault string) Options {
 			return open(p.d, p.user)
 		},
 		Revoke:        func(_ testing.TB, s host.Store) { *s.(*planted).holder() = nil },
+		FailAcquire:   func(_ testing.TB, s host.Store) { s.(*planted).rows().fail = "acquire" },
 		FailCommit:    func(_ testing.TB, s host.Store) { s.(*planted).rows().fail = "commit" },
 		FailWriteSent: func(_ testing.TB, s host.Store) { s.(*planted).rows().fail = "sent" },
 	}
@@ -343,6 +393,7 @@ func TestPlantedFaults(t *testing.T) {
 		"CommitWrongSequence": {"takes each sequence"},
 		"CommitUnsent":        {"takes a commit with an unsent effect"},
 		"CommitReferences":    {"takes each reference"},
+		"AcquireFault":        {"keeps the role of a failed Acquire"},
 		"CommitFault":         {"no transaction in Commit"},
 		"Erase":               {"erases only the state"},
 		"EraseNumbers":        {"counts the events"},
@@ -350,7 +401,11 @@ func TestPlantedFaults(t *testing.T) {
 		"WriteSent":           {"loses the delivery"},
 		"WriteSentOrder":      {"takes each number"},
 		"WriteSentFault":      {"no transaction in WriteSent"},
-		"OneWriter":           {"gives the role two times", "keeps the role after Release"},
+		"EndedContext": {"no check of the context in Acquire", "no check of the context in Enqueue", "no check of the context in Read",
+			"no check of the context in Get", "no check of the context in Commit", "no check of the context in WriteSent",
+			"no check of the context in Release", "takes an ended context as a lost role"},
+		"ContextOfAcquire": {"ends the role with the context of Acquire"},
+		"OneWriter":        {"gives the role two times", "keeps the role after Release"},
 		"ReleasedWriter": {"no check of the role in Enqueue", "no check of the role in Commit",
 			"no check of the role in WriteSent", "no check of the role in Release"},
 		"RevokedWriter": {"no check of the role in Enqueue", "no check of the role in Commit",
@@ -384,7 +439,7 @@ func TestSkippedTests(t *testing.T) {
 			skipped[c.name] = member
 		}
 	}
-	want := map[string]string{"CommitFault": "FailCommit", "EraseReopen": "Reopen", "WriteSentFault": "FailWriteSent",
+	want := map[string]string{"AcquireFault": "FailAcquire", "CommitFault": "FailCommit", "EraseReopen": "Reopen", "WriteSentFault": "FailWriteSent",
 		"RevokedWriter": "Revoke", "Reopen": "Reopen", "ReopenWriter": "Reopen", "TwoProcesses": "Second", "TwoUsers": "NewTwo"}
 	if fmt.Sprint(skipped) != fmt.Sprint(want) {
 		t.Errorf("the skipped tests are %v, want %v", skipped, want)

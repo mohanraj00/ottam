@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -10,7 +11,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -94,7 +94,7 @@ type Status struct {
 
 // Host is the loop of one user in one process.
 type Host struct {
-	mu      sync.Mutex
+	turn    chan struct{} // It has room for one value: the call that uses the host.
 	c       Config
 	stopped error
 	// writer is the role of the writer of the store, or nil when the host does not have it (W-2).
@@ -144,7 +144,7 @@ func call(f Call, input []byte) []byte {
 
 // Start does the operation start of the core (H-2, H-3, H-5). If the core refuses, the loop does not
 // start, and the error is a *Refusal.
-func Start(c Config) (*Host, error) {
+func Start(ctx context.Context, c Config) (*Host, error) {
 	if c.Store == nil || c.Clock == nil {
 		return nil, errors.New("ottam: the host needs a store and a clock")
 	}
@@ -169,12 +169,12 @@ func Start(c Config) (*Host, error) {
 	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
 	}
-	if _, _, err := c.Store.Read(); errors.Is(err, ErrCopyIncomplete) {
+	if _, _, err := c.Store.Read(ctx); errors.Is(err, ErrCopyIncomplete) {
 		return nil, copyRefusal("copy-incomplete", "store") // B-4
 	} else if err != nil {
 		return nil, err
 	}
-	return &Host{c: c, rank: localRank, digest: r.Digest}, nil
+	return &Host{turn: make(chan struct{}, 1), c: c, rank: localRank, digest: r.Digest}, nil
 }
 
 // envelope gives an event with its full envelope (E-1), as one JSON object.
@@ -200,9 +200,25 @@ func encode(v any) ([]byte, error) {
 	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
 
+// lock waits until no other call uses the host, or until ctx ends (P-19). A call can wait for a long call of the
+// application that a different goroutine started.
+func (h *Host) lock(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case h.turn <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (h *Host) unlock() { <-h.turn }
+
 // take gets the role of the writer, if the host does not have it (W-2). While a different host has the role,
 // it gives ErrWriterBusy, and a later Step or Tick can try again.
-func (h *Host) take() error {
+func (h *Host) take(ctx context.Context) error {
 	switch {
 	case h.stopped != nil:
 		return h.stopped
@@ -211,7 +227,7 @@ func (h *Host) take() error {
 	case h.writer != nil:
 		return nil
 	}
-	writer, err := h.c.Store.Acquire()
+	writer, err := h.c.Store.Acquire(ctx)
 	if err != nil {
 		return err
 	}
@@ -230,14 +246,17 @@ func (h *Host) written(err error) error {
 
 // Release returns the role of the writer to the store, for example when the queue is empty and a different
 // process can do the next pass. The next Step or Tick takes the role again. If Release gives an error that
-// is not ErrWriterLost, the host keeps the role, and a second call can return it.
-func (h *Host) Release() error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+// is not ErrWriterLost, call it again with a context that did not end. If the store already took the role back, the second
+// call gives ErrWriterLost. The role is then free, and a new Host continues.
+func (h *Host) Release(ctx context.Context) error {
+	if err := h.lock(ctx); err != nil {
+		return err
+	}
+	defer h.unlock()
 	if h.writer == nil {
 		return nil
 	}
-	err := h.writer.Release()
+	err := h.writer.Release(ctx)
 	if err == nil {
 		// A different host can withdraw a value now, so this host keeps no result of a call (G-8). The search of F-9
 		// gives a result to the effect.
@@ -248,13 +267,13 @@ func (h *Host) Release() error {
 
 // queue is the part of Store and of Writer that takes an event.
 type queue interface {
-	Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error)
+	Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error)
 }
 
 // enqueue puts an event in the queue with the time of the host and the next sequence (P-2).
-func (h *Host) enqueue(to queue, id, source, kind string, data json.RawMessage) (bool, int, error) {
+func (h *Host) enqueue(ctx context.Context, to queue, id, source, kind string, data json.RawMessage) (bool, int, error) {
 	sequence := 0
-	queued, err := to.Enqueue(id, func(next int) ([]byte, error) {
+	queued, err := to.Enqueue(ctx, id, func(next int) ([]byte, error) {
 		sequence = next
 		return envelope(id, source, kind, h.c.Clock(), next, data)
 	})
@@ -262,17 +281,19 @@ func (h *Host) enqueue(to queue, id, source, kind string, data json.RawMessage) 
 }
 
 // enqueueOwn puts an event of the host in the queue. It needs the role of the writer (W-2).
-func (h *Host) enqueueOwn(id, kind string, data json.RawMessage) (bool, error) {
-	queued, _, err := h.enqueue(h.writer, id, "host", kind, data)
+func (h *Host) enqueueOwn(ctx context.Context, id, kind string, data json.RawMessage) (bool, error) {
+	queued, _, err := h.enqueue(ctx, h.writer, id, "host", kind, data)
 	return queued, h.written(err)
 }
 
 // Submit takes an event from the application, with the members id, source, type and data. The event
 // goes into the queue only if intake accepts it (E-3, E-4) and the store has no event with its ID (E-5). It
 // needs no role, so it works while a different host is the writer (W-5).
-func (h *Host) Submit(event []byte) (Status, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *Host) Submit(ctx context.Context, event []byte) (Status, error) {
+	if err := h.lock(ctx); err != nil {
+		return Status{}, err
+	}
+	defer h.unlock()
 	if h.stopped != nil {
 		return Status{}, h.stopped
 	}
@@ -286,7 +307,7 @@ func (h *Host) Submit(event []byte) (Status, error) {
 	if err := json.Unmarshal(event, &parts); err != nil {
 		return Status{}, err
 	}
-	queued, sequence, err := h.enqueue(h.c.Store, parts.ID, parts.Source, parts.Type, parts.Data)
+	queued, sequence, err := h.enqueue(ctx, h.c.Store, parts.ID, parts.Source, parts.Type, parts.Data)
 	switch {
 	case err != nil:
 		return Status{}, err
@@ -309,9 +330,11 @@ type Withdrawal struct {
 // each record and each item that the value reached. The application must check the person before this call, and it must
 // tell the person the limits of G-12. If the withdrawal erases a value of a different field only because its sources are
 // not known, the status is refused with the reason sources-unknown, and the store does not change. Withdraw needs no role.
-func (h *Host) Withdraw(w Withdrawal) (Status, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *Host) Withdraw(ctx context.Context, w Withdrawal) (Status, error) {
+	if err := h.lock(ctx); err != nil {
+		return Status{}, err
+	}
+	defer h.unlock()
 	if h.stopped != nil {
 		return Status{}, h.stopped
 	}
@@ -329,7 +352,7 @@ func (h *Host) Withdraw(w Withdrawal) (Status, error) {
 	if err != nil || !core.IsWithdrawal(event) {
 		return Status{}, errors.New("ottam: the ID, the field path or UnknownSources of a withdrawal is not correct")
 	}
-	state, err := h.state()
+	state, err := h.state(ctx)
 	if err != nil {
 		return Status{}, err
 	}
@@ -338,7 +361,7 @@ func (h *Host) Withdraw(w Withdrawal) (Status, error) {
 	} else if r.Status != "ok" {
 		return Status{}, &Refusal{Operation: "withdraw", Result: r}
 	}
-	queued, sequence, err := h.enqueue(h.c.Store, id, source, kind, data)
+	queued, sequence, err := h.enqueue(ctx, h.c.Store, id, source, kind, data)
 	switch {
 	case err != nil:
 		return Status{}, err
@@ -349,8 +372,8 @@ func (h *Host) Withdraw(w Withdrawal) (Status, error) {
 }
 
 // withdraw does the withdrawal event of the queue (G-3 to G-8). It gives the new state.
-func (h *Host) withdraw(state, event []byte, sequence int, key []byte) (Transition, []byte, error) {
-	_, records, err := h.c.Store.Read(KindEvent, KindPass, KindKey, KindEffect, KindDelivery, KindStart)
+func (h *Host) withdraw(ctx context.Context, state, event []byte, sequence int, key []byte) (Transition, []byte, error) {
+	_, records, err := h.c.Store.Read(ctx, KindEvent, KindPass, KindKey, KindEffect, KindDelivery, KindStart)
 	if err != nil {
 		return Transition{}, nil, err
 	}
@@ -400,8 +423,8 @@ func bytesOf(records []Record) [][]byte {
 }
 
 // state gives the state of the user (F-13). A store with no committed pass has the first state.
-func (h *Host) state() ([]byte, error) {
-	progress, records, err := h.c.Store.Read(KindState)
+func (h *Host) state(ctx context.Context) ([]byte, error) {
+	progress, records, err := h.c.Store.Read(ctx, KindState)
 	if err != nil {
 		return nil, err
 	}
@@ -445,10 +468,12 @@ func withSent(state []byte, sent int) ([]byte, error) {
 }
 
 // State gives the state of the user after the last committed pass (P-6), with the effects that are sent (F-13).
-func (h *Host) State() ([]byte, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.state()
+func (h *Host) State(ctx context.Context) ([]byte, error) {
+	if err := h.lock(ctx); err != nil {
+		return nil, err
+	}
+	defer h.unlock()
+	return h.state(ctx)
 }
 
 // member reads one member of a JSON object.
@@ -535,7 +560,7 @@ func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
 
 // putResult puts the result event of an effect in the queue (F-6). The queue takes one result for each
 // effect (E-5), so a second copy changes nothing. If the store gives an error, the host keeps the result.
-func (h *Host) putResult(effect string, result []byte) error {
+func (h *Host) putResult(ctx context.Context, effect string, result []byte) error {
 	data, err := encode(struct {
 		Effect string          `json:"effect"`
 		Result json.RawMessage `json:"result"`
@@ -543,7 +568,7 @@ func (h *Host) putResult(effect string, result []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := h.enqueueOwn("result-"+effect, "effect-result", data); err != nil {
+	if _, err := h.enqueueOwn(ctx, "result-"+effect, "effect-result", data); err != nil {
 		if !h.lost {
 			h.results = append(h.results, kept{id: "result-" + effect, data: data})
 		}
@@ -555,7 +580,7 @@ func (h *Host) putResult(effect string, result []byte) error {
 // recoverSent gives a result to each effect that is sent and has no result event in the store (F-9). A
 // rank call occurs again. A delivery does not occur again: its result is unknown. If the store has the
 // result event of an effect, the queue does not take the second one (E-5), and nothing changes.
-func (h *Host) recoverSent(state []byte) error {
+func (h *Host) recoverSent(ctx context.Context, state []byte) error {
 	_, _, records, err := effectRecords(state)
 	if err != nil {
 		return err
@@ -571,7 +596,7 @@ func (h *Host) recoverSent(state []byte) error {
 		if delivery != nil {
 			call = func() []byte { return []byte(`{"delivery":"unknown"}`) }
 		}
-		if err := h.putResult(r.id, call()); err != nil {
+		if err := h.putResult(ctx, r.id, call()); err != nil {
 			return err
 		}
 	}
@@ -581,16 +606,16 @@ func (h *Host) recoverSent(state []byte) error {
 // effects does each effect of the state that has no result: first the effects of F-9 after a new role or
 // after a failed write, then each pending effect (F-5). For each pending effect, the host writes sent,
 // does the call and puts the result event in the queue (F-4, F-6).
-func (h *Host) effects(state []byte) error {
+func (h *Host) effects(ctx context.Context, state []byte) error {
 	// The host knows these results, so they come before the search of F-9.
 	for len(h.results) > 0 {
-		if _, err := h.enqueueOwn(h.results[0].id, "effect-result", h.results[0].data); err != nil {
+		if _, err := h.enqueueOwn(ctx, h.results[0].id, "effect-result", h.results[0].data); err != nil {
 			return err
 		}
 		h.results = h.results[1:]
 	}
 	if h.search {
-		if err := h.recoverSent(state); err != nil {
+		if err := h.recoverSent(ctx, state); err != nil {
 			return err
 		}
 		h.search = false
@@ -611,12 +636,12 @@ func (h *Host) effects(state []byte) error {
 		// store can have the write also after an error, and the call can stop with a panic. In these cases,
 		// search stays true, so the next Step does the search of F-9 again.
 		h.search = true
-		if err := h.written(h.writer.WriteSent(r.sequence, r.number, delivery)); err != nil {
+		if err := h.written(h.writer.WriteSent(ctx, r.sequence, r.number, delivery)); err != nil {
 			return err
 		}
 		result := call()
 		h.search = false
-		if err := h.putResult(r.id, result); err != nil {
+		if err := h.putResult(ctx, r.id, result); err != nil {
 			return err
 		}
 	}
@@ -631,22 +656,24 @@ func (h *Host) effects(state []byte) error {
 // Step gives false when the queue has no event with no pass. After a failed commit, the store has no part of
 // the transition, and the next Step does the pass again from the same state (P-9). A refusal of pass stops the
 // loop of the user (P-5): each later call gives the same *Refusal.
-func (h *Host) Step() (bool, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if err := h.take(); err != nil {
+func (h *Host) Step(ctx context.Context) (bool, error) {
+	if err := h.lock(ctx); err != nil {
 		return false, err
 	}
-	state, err := h.state()
+	defer h.unlock()
+	if err := h.take(ctx); err != nil {
+		return false, err
+	}
+	state, err := h.state(ctx)
 	if err != nil {
 		return false, err
 	}
 	// The state before a pass has no pending effect (F-5). This call does the effects that an earlier
 	// Step did not complete.
-	if err := h.effects(state); err != nil {
+	if err := h.effects(ctx, state); err != nil {
 		return false, err
 	}
-	if state, err = h.state(); err != nil {
+	if state, err = h.state(ctx); err != nil {
 		return false, err
 	}
 	var last string
@@ -657,7 +684,7 @@ func (h *Host) Step() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	event, ok, err := h.c.Store.Get(Ref{KindEvent, sequence + 1, 1})
+	event, ok, err := h.c.Store.Get(ctx, Ref{KindEvent, sequence + 1, 1})
 	if err != nil || !ok {
 		return false, err
 	}
@@ -666,14 +693,14 @@ func (h *Host) Step() (bool, error) {
 	key := make([]byte, 32)
 	rand.Read(key)
 	if core.IsWithdrawal(event) {
-		t, next, err := h.withdraw(state, event, sequence+1, key)
+		t, next, err := h.withdraw(ctx, state, event, sequence+1, key)
 		if err != nil {
 			return false, err
 		}
-		if err := h.written(h.writer.Commit(t)); err != nil {
+		if err := h.written(h.writer.Commit(ctx, t)); err != nil {
 			return false, err
 		}
-		return true, h.effects(next)
+		return true, h.effects(ctx, next)
 	}
 	// G-8: a suggestion can name a list that a withdrawal erased. The pass then gets the event with no step.
 	late, replaced := core.LateSuggestion(state, event)
@@ -690,10 +717,10 @@ func (h *Host) Step() (bool, error) {
 		ref := Ref{KindEvent, sequence + 1, 1}
 		t.Erase, t.Put = append(t.Erase, ref), append(t.Put, Record{ref, event})
 	}
-	if err := h.written(h.writer.Commit(t)); err != nil {
+	if err := h.written(h.writer.Commit(ctx, t)); err != nil {
 		return false, err
 	}
-	return true, h.effects(r.State)
+	return true, h.effects(ctx, r.State)
 }
 
 // transition gives the records of a pass or of a withdrawal (P-17). The state of the commit before it goes out of the
@@ -720,13 +747,15 @@ func transition(sequence int, r core.Result, key []byte) Transition {
 // (T-3). It gives the number of the events that went into the queue. The ID of a timer event has the
 // ID and the set of its timer, so a second Tick does not queue the event again (E-5). It takes the role of the
 // writer as Step does.
-func (h *Host) Tick() (int, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if err := h.take(); err != nil {
+func (h *Host) Tick(ctx context.Context) (int, error) {
+	if err := h.lock(ctx); err != nil {
 		return 0, err
 	}
-	state, err := h.state()
+	defer h.unlock()
+	if err := h.take(ctx); err != nil {
+		return 0, err
+	}
+	state, err := h.state(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -747,7 +776,7 @@ func (h *Host) Tick() (int, error) {
 		if err != nil {
 			return count, err
 		}
-		queued, err := h.enqueueOwn("timer-"+timer.ID+"-"+timer.Set, timer.Type, data)
+		queued, err := h.enqueueOwn(ctx, "timer-"+timer.ID+"-"+timer.Set, timer.Type, data)
 		if err != nil {
 			return count, err
 		}
@@ -760,15 +789,15 @@ func (h *Host) Tick() (int, error) {
 
 // Run does Tick and Step until no timer is due and the queue has no event with no pass. It keeps the role of
 // the writer. Release returns it.
-func (h *Host) Run() error {
+func (h *Host) Run(ctx context.Context) error {
 	for {
-		due, err := h.Tick()
+		due, err := h.Tick(ctx)
 		if err != nil {
 			return err
 		}
 		stepped := false
 		for {
-			ok, err := h.Step()
+			ok, err := h.Step(ctx)
 			if err != nil {
 				return err
 			}
@@ -786,11 +815,13 @@ func (h *Host) Run() error {
 // Replay does the replay of the core that the records of the store need, with the files of the configuration: replay-4
 // after a withdrawal (G-9), replay-3 for a store with a record/3 (V-10), replay-2 for a store with a key (Y-11), and
 // replay in each other case (Y-2). It calls no application and does no effect.
-func (h *Host) Replay() (core.Result, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *Host) Replay(ctx context.Context) (core.Result, error) {
+	if err := h.lock(ctx); err != nil {
+		return core.Result{}, err
+	}
+	defer h.unlock()
 	// One read gives the kinds and the last commit, so a pass of a different host during the replay changes nothing here.
-	progress, records, err := h.c.Store.Read(KindEvent, KindPass, KindKey, KindStart)
+	progress, records, err := h.c.Store.Read(ctx, KindEvent, KindPass, KindKey, KindStart)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -805,8 +836,8 @@ type Pass struct {
 
 // Passes gives each committed pass of a store, in the order of the sequence. It needs no host. A pass that a withdrawal
 // erased is not there, and a withdrawal is not a pass (G-8).
-func Passes(store Store) ([]Pass, error) {
-	_, records, err := store.Read(KindEvent, KindPass, KindStart)
+func Passes(ctx context.Context, store Store) ([]Pass, error) {
+	_, records, err := store.Read(ctx, KindEvent, KindPass, KindStart)
 	if err != nil {
 		return nil, err
 	}
@@ -849,10 +880,12 @@ func passes(records []Record) ([]numbered, error) {
 // CheckCalculations runs each calculation with a current result again, and it compares the bytes of the two
 // values (M-9). It gives the IDs of the calculations whose value is different, in byte order. A result of
 // an earlier declaration is not current, so the check does not read it. The check changes nothing in the store.
-func (h *Host) CheckCalculations() ([]string, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	state, err := h.state()
+func (h *Host) CheckCalculations(ctx context.Context) ([]string, error) {
+	if err := h.lock(ctx); err != nil {
+		return nil, err
+	}
+	defer h.unlock()
+	state, err := h.state(ctx)
 	if err != nil {
 		return nil, err
 	}
