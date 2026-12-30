@@ -4,6 +4,7 @@ package host
 
 import (
 	"errors"
+	"strconv"
 	"sync"
 )
 
@@ -71,19 +72,27 @@ type Memory struct {
 
 	mu         sync.Mutex
 	ids        map[string]bool
+	names      []string // The ID of each event.
 	events     [][]byte
 	state      []byte
 	records    [][]byte
 	keys       []PassKey
 	effects    [][]byte
 	deliveries [][]byte
+	version    int  // The number of the changes (B-3).
+	copying    bool // The mark of an incomplete copy (B-4).
 }
+
+var errCopying = errors.New("the store has an incomplete copy")
 
 var errSequence = errors.New("the sequence of the transition is not the sequence of the last committed pass plus 1")
 
 func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return false, errCopying
+	}
 	if m.ids[id] {
 		return false, nil
 	}
@@ -95,6 +104,8 @@ func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bo
 		m.ids = map[string]bool{}
 	}
 	m.ids[id] = true
+	m.names = append(m.names, id)
+	m.version++
 	m.events = append(m.events, copyOf(event))
 	return true, nil
 }
@@ -102,12 +113,18 @@ func (m *Memory) Enqueue(id string, make func(sequence int) ([]byte, error)) (bo
 func (m *Memory) State() ([]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return nil, errCopying
+	}
 	return copyOf(m.state), nil
 }
 
 func (m *Memory) Queued(sequence int) ([]byte, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return nil, false, errCopying
+	}
 	if sequence < 1 || sequence > len(m.events) {
 		return nil, false, nil
 	}
@@ -117,6 +134,9 @@ func (m *Memory) Queued(sequence int) ([]byte, bool, error) {
 func (m *Memory) Commit(t Transition) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return errCopying
+	}
 	if t.Sequence != len(m.records)+1 || t.Sequence > len(m.events) {
 		return errSequence
 	}
@@ -131,6 +151,7 @@ func (m *Memory) Commit(t Transition) error {
 	for _, e := range t.Effects {
 		effects = append(effects, copyOf(e))
 	}
+	m.version++
 	m.state = state
 	m.records = append(m.records, record)
 	m.effects = append(m.effects, effects...)
@@ -143,6 +164,10 @@ func (m *Memory) Commit(t Transition) error {
 func (m *Memory) WriteSent(state []byte, delivery []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return errCopying
+	}
+	m.version++
 	m.state = copyOf(state)
 	if delivery != nil {
 		m.deliveries = append(m.deliveries, copyOf(delivery))
@@ -153,6 +178,9 @@ func (m *Memory) WriteSent(state []byte, delivery []byte) error {
 func (m *Memory) Passes() ([]Pass, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.copying {
+		return nil, errCopying
+	}
 	out := make([]Pass, 0, len(m.records))
 	for i, record := range m.records {
 		out = append(out, Pass{Event: copyOf(m.events[i]), Record: copyOf(record)})
@@ -163,11 +191,64 @@ func (m *Memory) Passes() ([]Pass, error) {
 func (m *Memory) Keys() ([]PassKey, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]PassKey, 0, len(m.keys))
-	for _, k := range m.keys {
-		out = append(out, PassKey{Sequence: k.Sequence, Key: copyOf(k.Key)})
+	if m.copying {
+		return nil, errCopying
 	}
-	return out, nil
+	return copyKeys(m.keys), nil
+}
+
+// Records gives each record in one consistent read (B-3).
+func (m *Memory) Records() (Records, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r := Records{Passes: copyAll(m.records), Effects: copyAll(m.effects), Deliveries: copyAll(m.deliveries),
+		State: copyOf(m.state), Keys: copyKeys(m.keys), Version: strconv.Itoa(m.version)}
+	for i, event := range m.events {
+		r.Events = append(r.Events, Event{ID: m.names[i], Bytes: copyOf(event)})
+	}
+	return r, nil
+}
+
+// IfVersion calls do only if no record changed after the version (B-3).
+func (m *Memory) IfVersion(version string, do func() error) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if version != strconv.Itoa(m.version) {
+		return false, nil
+	}
+	return true, do()
+}
+
+// BeginCopy writes the mark and each record into an empty store (B-4).
+func (m *Memory) BeginCopy(r Records) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.copying || m.state != nil || len(m.events)+len(m.records)+len(m.effects)+len(m.deliveries)+len(m.keys) > 0 {
+		return false, nil
+	}
+	m.copying, m.version, m.ids = true, m.version+1, map[string]bool{}
+	for _, event := range r.Events {
+		m.ids[event.ID] = true
+		m.names, m.events = append(m.names, event.ID), append(m.events, copyOf(event.Bytes))
+	}
+	m.records, m.effects, m.deliveries = copyAll(r.Passes), copyAll(r.Effects), copyAll(r.Deliveries)
+	m.state, m.keys = copyOf(r.State), copyKeys(r.Keys)
+	return true, nil
+}
+
+// EndCopy removes the mark (B-4).
+func (m *Memory) EndCopy() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.copying = false
+	return nil
+}
+
+// Copying tells if the store has the mark of an incomplete copy (B-4).
+func (m *Memory) Copying() (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.copying, nil
 }
 
 // Effects gives each effect record that a pass made, in the order of the commits, as the pass wrote
@@ -190,6 +271,14 @@ func copyOf(data []byte) []byte {
 		return nil
 	}
 	return append([]byte{}, data...)
+}
+
+func copyKeys(keys []PassKey) []PassKey {
+	out := make([]PassKey, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, PassKey{Sequence: k.Sequence, Key: copyOf(k.Key)})
+	}
+	return out
 }
 
 func copyAll(items [][]byte) [][]byte {

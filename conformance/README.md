@@ -152,4 +152,5 @@ A vector tests one call of an operation. These clauses give a rule that one call
 | E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
 | P-1, P-3, P-9, P-13 | The queue, the order of the passes, the transaction and the keys are duties of the host. |
 | T-7 | The host of the example records each delivery. |
+| B-1, B-2, B-3, B-4, B-5, B-6 | The copy of a user is an operation of the host with two stores. The tests of the host show it. |
 | A-16, U-9, Y-9 | These parts are for a later form. |

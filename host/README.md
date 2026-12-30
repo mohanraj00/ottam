@@ -72,3 +72,16 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 | `Effects` | `Commit` keeps each effect record, in order. |
 
 If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `FailCommit` and `FailWriteSent`.
+
+## Copy a user to a different store
+
+`Copy` copies each record of one user from a source store to a new empty store. It compares each record byte for byte, and it replays each pass from the target. The two stores must have the interface `CopyStore`, and `Memory` has it. `storetest.RunCopy` has the contract tests for a store that you write.
+
+1. Stop the host of the user, or make sure that no event arrives. If the source changes during the copy, `Copy` refuses with `source-changed`.
+2. Call `Copy` with the files of each declaration of the store.
+3. If the error is nil, start the host with the target. If not, continue with the source. For a second try, use a new empty store.
+4. Erase the source when you do not need it. `Copy` does not erase it.
+
+CAUTION: Do not run a host with each of the two stores at one time. The two stores then become different, and ottam cannot merge them.
+
+`Copy` does no effect. An effect with no result keeps its state, and the host does the rules of a stop when it starts with the target. `Copy` calls no part of the application. The result has only numbers and the digest of the state. Write only the numbers to a log, because a person can test a guess of a small state against the digest.

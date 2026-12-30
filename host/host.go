@@ -72,9 +72,10 @@ func (c Calculation) result(request []byte) []byte {
 	return result
 }
 
-// Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
+// Refusal is a refusal of a core operation that stops the host, a refusal of start (H-3) or of pass (P-5), or
+// a refusal of the copy of a user (B-5).
 type Refusal struct {
-	Operation string // "start" or "pass".
+	Operation string // "start", "pass" or "copy".
 	Result    core.Result
 }
 
@@ -161,6 +162,13 @@ func Start(c Config) (*Host, error) {
 	r := core.StartRegistered(c.Activation, c.Declaration, c.Graph, c.Table, scripts, registered)
 	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
+	}
+	if store, ok := c.Store.(CopyStore); ok {
+		if copying, err := store.Copying(); err != nil {
+			return nil, err
+		} else if copying {
+			return nil, copyRefusal("copy-incomplete", "store") // B-4
+		}
 	}
 	return &Host{c: c, rank: localRank, digest: r.Digest, search: true}, nil
 }
@@ -548,25 +556,11 @@ func (h *Host) Replay() (core.Result, error) {
 	if err != nil {
 		return core.Result{}, err
 	}
-	events, records := make([][]byte, 0, len(passes)), make([][]byte, 0, len(passes))
-	for _, pass := range passes {
-		events, records = append(events, pass.Event), append(records, pass.Record)
-	}
-	files := append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...)
-	kept, err := h.c.Store.Keys()
+	keys, err := h.c.Store.Keys()
 	if err != nil {
 		return core.Result{}, err
 	}
-	if len(kept) == 0 {
-		return core.Replay(files, events, records), nil
-	}
-	// A lost key gives a refusal: the number of the keys or the form of an earlier record is not correct.
-	keys := make([][]byte, 0, len(kept))
-	for _, k := range kept {
-		keys = append(keys, k.Key)
-	}
-	after := strconv.Itoa(kept[0].Sequence - 1)
-	return core.Replay2(files, events, records, []byte(after), keys), nil
+	return replay(append([][]byte{h.c.Declaration, h.c.Graph, h.c.Table}, h.c.Earlier...), passes, keys), nil
 }
 
 // CheckCalculations runs each calculation with a current result again, and it compares the bytes of the two
