@@ -1,6 +1,6 @@
 # Ottam constitution
 
-Version 3, 2026-12-15.
+Version 4, 2026-12-29.
 
 This document has authority over the specification.
 
@@ -120,7 +120,7 @@ These items are out of scope:
 
 The specification has authority over the implementation. The conformance vectors have authority over the claims. An expected outcome comes from the specification or from a calculation by hand, never from an implementation run. Each refusal vector has a positive pair.
 
-Each implementation of the core passes the same vectors. A replay of each pass of an example gives the result `equal`. Keep a failed case with its vector.
+Each implementation of the core passes the same vectors. A replay of each pass of an example gives the result `equal`. After a withdrawal, a replay gives for each pass the result that the specification defines, and it never gives `equal` for a comparison that it did not do. Keep a failed case with its vector.
 
 A test of a route to a provider shows only the behavior that the test can observe. It does not show what a provider keeps. Do not claim speed, model quality, privacy or business results without a test that shows them.
 
@@ -155,6 +155,10 @@ Change this constitution when the owner changes direction or evidence changes a 
 Change the governance block only with a new version of the template in `mohanraj00/.github`.
 
 ## Version log
+
+### Version 4, 2026-12-29
+
+The evidence rules define the replay after a withdrawal. Reason: a withdrawal erases the inputs of some passes, so a replay cannot compare these passes (#14).
 
 ### Version 3, 2026-12-15
 
