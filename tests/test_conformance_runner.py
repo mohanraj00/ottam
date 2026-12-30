@@ -16,7 +16,6 @@ REFUSED = {'status': 'refused', 'reason': 'invalid-json', 'input': 'declaration'
 SPEC = ('**X-6.** Codes.\n\n| Reason code | When |\n|---|---|\n| `invalid-json` | Not JSON. |\n'
         '| `unknown-part` | A part. |\n\n**X-7.** Codes.\n\n| Code | When |\n|---|---|\n'
         '| `out-of-range` | Not in the range. |\n\n**N-1.** Text.\n\n**N-2.** Text.\n\n**H-2.** Text.\n')
-README = '# Toy\n\n## Clauses with no vector\n\n| Clause | Reason |\n|---|---|\n| N-2 | A rule of a later form. |\n'
 # A toy command: it keeps the call in a file, then gives the text of its second argument as the result.
 TOY = 'import sys; open(sys.argv[1], "wb").write(sys.stdin.buffer.read()); print(sys.argv[2])'
 
@@ -27,7 +26,8 @@ class SetTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / 'vectors' / '01-toy').mkdir(parents=True)
         (self.root / 'SPEC.md').write_text(SPEC, encoding='utf-8')
-        (self.root / 'README.md').write_text(README, encoding='utf-8')
+        (self.root / 'tests').mkdir()
+        self.map({})
         self.vector('passes', OK)
         self.vector('refuses', REFUSED, pair='passes')
 
@@ -41,6 +41,10 @@ class SetTest(unittest.TestCase):
             vector[part] = [{'text': '{}'}] if part in run.LISTS else {'text': '{}'}
         vector.update(more)
         (self.root / 'vectors' / '01-toy' / (name + '.json')).write_text(json.dumps(vector), encoding='utf-8')
+
+    def map(self, entries, **more):
+        text = json.dumps({'version': 1, 'requirements': entries, **more})
+        (self.root / 'tests' / 'requirements.json').write_text(text, encoding='utf-8')
 
     def run_set(self, output):
         out = self.root / 'result.json'
@@ -148,21 +152,83 @@ class SetTest(unittest.TestCase):
         report = self.check(complete=True)
         self.assertEqual(report['reason_codes_without_refusal'], ['unknown-part'])
         self.assertEqual(report['record_codes_without_vector'], ['out-of-range'])
-        self.assertEqual(report['clauses_without_vector'], ['X-6', 'X-7', 'H-2'])
+        self.assertEqual(report['clauses_without_test'], ['X-6', 'X-7', 'N-2', 'H-2'])
         self.assertFalse(report['passed'])
 
-    def test_a_row_can_list_two_clauses(self):
-        (self.root / 'README.md').write_text(README.replace('| N-2 |', '| N-2, H-2 |'), encoding='utf-8')
-        self.assertEqual(self.check(complete=True)['clauses_without_vector'], ['X-6', 'X-7'])
+    def complete_map(self):
+        """Give a map with which the toy set is complete. Only N-1 has a vector."""
+        spec = SPEC.replace('| `unknown-part` | A part. |\n', '').replace('| `out-of-range` | Not in the range. |\n', '')
+        (self.root / 'SPEC.md').write_text(spec, encoding='utf-8')
+        (self.root / 'tests' / 'test_toy.py').write_text('def helper():\n    pass\n\n\ndef test_toy():\n    pass\n', encoding='utf-8')
+        exception = {'reason': 'No test can show it.', 'issue': '#12'}
+        tests = [{'tier': 'unit', 'test': 'tests/test_toy.py::test_toy'}, {'tier': 'vector', 'test': 'passes'}]
+        return {'X-6': exception, 'X-7': exception, 'H-2': exception,
+                'N-2': {'tests': tests, 'fault': 'A wrong text. The comparison fails.'}}
 
-    def test_a_listed_clause_with_a_vector_fails(self):
-        self.vector('passes', OK, clauses=['N-1', 'N-2'])
-        self.assertIn('passes: N-2 is in the table of clauses with no vector', self.check()['errors'])
+    def test_the_map_completes_the_set(self):
+        self.map(self.complete_map())
+        report = self.check(complete=True)
+        self.assertEqual((report['passed'], report['errors']), (True, []))
+        self.assertEqual(report['requirements'], {'total': 5, 'cited_only': 1, 'with_test_entry': 1, 'exceptions': 3})
+
+    def test_an_entry_replaces_the_citation(self):
+        entries = self.complete_map()
+        self.map(dict(entries, **{'N-1': entries['N-2']}))
+        self.assertEqual(self.check(complete=True)['requirements'],
+                         {'total': 5, 'cited_only': 0, 'with_test_entry': 2, 'exceptions': 3})
+
+    def test_a_clause_with_no_vector_and_no_entry_fails(self):
+        entries = self.complete_map()
+        del entries['N-2']
+        self.map(entries)
+        self.assertEqual(self.check(complete=True)['errors'], ['clauses_without_test: N-2'])
+
+    def test_each_fault_of_an_entry_is_found(self):
+        entries = self.complete_map()
+        test = {'tier': 'unit', 'test': 'tests/test_toy.py::test_toy'}
+
+        def with_test(**change):
+            return {'tests': [dict(test, **change)], 'fault': 'A fault.'}
+        faults = [({'reason': 'A reason.'}, 'the members must be'), ({'issue': '#1'}, 'the members must be'),
+                  ({'tests': [test]}, 'the members must be'), ({'fault': 'A fault.'}, 'the members must be'),
+                  ({'tests': [test], 'fault': 'A fault.', 'issue': '#1'}, 'the members must be'), ('#1', 'the members must be'),
+                  ({'reason': ' ', 'issue': '#1'}, 'an exception needs'), ({'reason': 'A reason.', 'issue': '12'}, 'an exception needs'),
+                  ({'reason': 'A reason.', 'issue': 12}, 'an exception needs'),
+                  ({'tests': [test], 'fault': ''}, 'the fault must be'), ({'tests': [], 'fault': 'A fault.'}, 'tests must be'),
+                  ({'tests': [{'test': 'passes'}], 'fault': 'A fault.'}, 'a test needs'), (with_test(tier='other'), 'a test needs'),
+                  (with_test(tier=[]), 'a test needs'), (with_test(test=5), 'a test needs'),
+                  (with_test(test='tests/test_toy.py::test_other'), 'does not exist'), (with_test(test='tests/none.py::test_toy'), 'does not exist'),
+                  (with_test(test='tests/test_toy.py::helper'), 'does not exist'), (with_test(test='tests/test_toy.py'), 'does not exist'),
+                  (with_test(test='../tests/test_toy.py::test_toy'), 'does not exist'), (with_test(tier='vector', test='none'), 'does not exist')]
+        for entry, message in faults:
+            with self.subTest(entry=entry):
+                self.map(dict(entries, **{'N-2': entry}))
+                errors = self.check(complete=True)['errors']
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn('N-2: ', errors[0])
+                self.assertIn(message, errors[0])
+
+    def test_an_entry_for_an_unknown_clause_fails(self):
+        entries = self.complete_map()
+        self.map(dict(entries, **{'N-9': entries['X-6']}))
+        self.assertEqual(self.check(complete=True)['errors'], ['requirements.json: N-9 is not a clause of SPEC.md'])
+
+    def test_a_map_that_is_not_valid_fails(self):
+        path = self.root / 'tests' / 'requirements.json'
+        for text in ['', '[]', '{"version":1}', '{"version":2,"requirements":{}}', '{"version":true,"requirements":{}}',
+                     '{"version":1,"requirements":[]}', '{"version":1,"requirements":{"N-1":{},"N-1":{}}}']:
+            path.write_text(text, encoding='utf-8')
+            with self.assertRaises(run.SetError, msg=text):
+                self.check()
+        path.unlink()
+        with self.assertRaises(run.SetError):
+            self.check()
 
     def test_a_wrong_file_digest_is_a_fault_of_the_set(self):
         (self.root / 'fixture.json').write_text('{}', encoding='utf-8')
         self.vector('passes', OK, graph={'file': 'fixture.json', 'sha256': '0' * 64})
         self.assertEqual(self.run_set(json.dumps(OK))[0], 2)
+        self.assertIn('passes: graph: ', '\n'.join(self.check()['errors']))
 
     def test_a_padded_input_and_a_repeat(self):
         self.assertEqual(run.input_bytes({'text': 'ab', 'pad_to': 4}), b'ab  ')

@@ -12,6 +12,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `fixtures/` | The files that two or more vectors use: the library desk declaration, its graph, its table and its activation record. |
 | `run.py` | The runner. It starts a command for each vector and compares the result. |
 | `check_set.py` | The check of the set against `SPEC.md`. It starts no implementation. |
+| [`../tests/requirements.json`](../tests/requirements.json) | The requirement map: an entry for each clause that the vectors do not show in full. |
 | `null.py` | The null implementation. It gives an empty result, and it must fail each vector. |
 
 `.gitattributes` sets `-text` on this folder. Thus a change of the line ends cannot change the digest of a file.
@@ -116,7 +117,7 @@ The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the 
 | 1 | One vector or more failed. |
 | 2 | The set or the command line has a fault. No result is valid. |
 
-`make check` runs the tests of the runner, the check of the set with `--complete` and the runner against the null implementation. The null implementation must fail each vector. Then `make check` runs the runner against the command `ottam-conform` of the core, in `core/cmd/`. The core must pass each vector.
+`make check-conformance` runs the tests of the runner, the check of the set with `--complete` and the runner against the null implementation. The null implementation must fail each vector. It also runs the tests of the core and of the host. Then it runs the runner against the command `ottam-conform` of the core, in `core/cmd/`. The core must pass each vector. `make check` includes `make check-conformance`.
 
 ## Check of the set
 
@@ -130,29 +131,32 @@ The check reads each vector and `SPEC.md`. It fails for these faults:
 - A vector with no clause ID.
 - A clause ID, a reason code of X-6 or a code of X-7 that `SPEC.md` does not define.
 - A refusal vector or a vector with a code of X-7 that has no valid positive pair.
-- With `--complete`: a reason code of X-6 with no refusal vector, a code of X-7 with no vector, or a clause with no vector that the table [Clauses with no vector](#clauses-with-no-vector) does not list.
+- An entry of the requirement map with a clause ID that `SPEC.md` does not define, with a missing member, or with a test that does not exist.
+- With `--complete`: a clause with no vector and no entry in the requirement map, a reason code of X-6 with no refusal vector, or a code of X-7 with no vector.
+
+The report gives the number of clauses, of those that only vectors cite, of those with a test entry, and of exceptions.
 
 ## Add or change a vector
 
 1. Change `SPEC.md` first, if the behavior changes.
 2. Write the vector by hand. Write each calculation in the title.
 3. For a refusal and for a code of X-7, name the positive pair.
-4. Run `make check`.
+4. If one call cannot show a clause in full, add an entry to the requirement map.
+5. Run `make check`.
 
 Do not write an expected result from the output of an implementation. If an implementation and a vector differ, find the cause in `SPEC.md`.
 
-## Clauses with no vector
+## Requirement map
 
-A vector tests one call of an operation. These clauses give a rule that one call cannot show, or a part for a later form. No vector cites them.
+A vector tests one call of an operation. One call cannot show some clauses in full, for example a duty of the host or of a store. The file [tests/requirements.json](../tests/requirements.json) has an entry for each of these clauses. The entry replaces the citations of the vectors for that clause. An entry has one of two forms:
 
-| Clause | Reason |
+| Members | Meaning |
 |---|---|
-| X-4 | The runner ignores `detail`, and a test of the runner shows it. An implementation is free to give `detail` or not. |
-| X-5 | An internal fault of an implementation has no expected result. |
-| E-4 | The host keeps a refused event out of the queue. No core operation shows it. |
-| P-1, P-3, P-9, P-13 | The queue, the order of the passes, the transaction and the keys are duties of the host. |
-| P-15, P-16, P-17, P-18, F-12, F-13, F-14 | The records and the numbers of the last commit are a part of the store. The contract tests of a store and the tests of the host show it. |
-| W-1, W-2, W-3, W-4, W-5, W-6 | The role of the writer is a part of the store. The contract tests of a store and the tests of the host show it. |
-| T-7 | The host of the example records each delivery. |
-| B-1, B-2, B-3, B-4, B-5, B-6 | The copy of a user is an operation of the host with two stores. The tests of the host show it. |
-| A-16, U-9, Y-9 | These parts are for a later form. |
+| `tests` and `fault` | `tests` names one or more tests that observe the clause. `fault` names one wrong behavior and the assertion that then fails. |
+| `reason` and `issue` | An exception: no test of this repository can observe the clause. `issue` names the issue that has the work or the decision. |
+
+A test has a `tier` and a `test`. For the tier `vector`, `test` is the ID of a vector. For the tier `unit`, `test` is `<file>::<function>`, with the path from the root of the repository. The contract tests of a store are not functions with the name `Test`. An entry for one of them names `TestMemory` and `TestPlantedFaults`, and its `fault` names the contract test.
+
+The check proves that each clause has a test or an exception, and that each test exists. It does not prove that the test observes the clause. For each new or changed entry, read `fault` and find the assertion in the test. If the assertion cannot fail for that fault, the entry is wrong.
+
+Some clauses also give a duty to the application, and no test of this repository can see it: the pure calls of P-8, the pure calculations of M-5, and the one loop for the two stores of B-1.

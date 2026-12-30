@@ -15,6 +15,7 @@ Each release has an entry. The newest entry is first.
 - A submission can have a group of changes (E-7). The gate admits all changes or none, and the application decides one time on the complete group (A-17 to A-20). Each change has the revision that the person saw, and a different revision gives the code `stale-edit`. Only `pass-2` accepts a group (#66).
 - A change of a group can remove a fact (A-21). The state then has the new member `removed` with the next revision of the field, and `v0.2.0` refuses such a state. A removal is not an erasure: the events and the records keep the earlier value (#66).
 - New member `Config.DecideGroup` of the host and new interface `core.GroupDecider`. If the application gives no such function, the gate refuses each group (#66).
+- The file `tests/requirements.json` names the test or the exception of each clause that the vectors do not show in full. `make check-conformance` checks it and runs the conformance tests (#81).
 - The set has 330 conformance vectors.
 
 ## v0.2.0

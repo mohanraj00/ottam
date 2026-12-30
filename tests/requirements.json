@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "requirements": {
+    "X-4": {
+      "tests": [
+        {"tier": "unit", "test": "tests/test_conformance_runner.py::test_one_vector_fails"}
+      ],
+      "fault": "The runner does not remove the member detail before the comparison. Then the toy vector passes is not in the list passed, and the comparison of that list fails."
+    },
+    "X-5": {
+      "tests": [
+        {"tier": "unit", "test": "core/imports_test.go::TestNoRecover"}
+      ],
+      "fault": "The core stops a panic with recover and gives a refusal. Then TestNoRecover finds the name recover and fails."
+    },
+    "C-1": {
+      "tests": [
+        {"tier": "unit", "test": "core/imports_test.go::TestImports"}
+      ],
+      "fault": "The operation check reads the clock, so a file of the core imports the package time. The list of the permitted packages does not have time, and the check of the imports fails."
+    },
+    "H-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestStartRefused"},
+        {"tier": "vector", "test": "start-activation-missing"}
+      ],
+      "fault": "The host starts with no activation record. Then the error of the start is not the refusal activation-missing, and the comparison in TestStartRefused fails."
+    },
+    "E-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"}
+      ],
+      "fault": "The host puts the event in the queue with no time. Then the pass refuses the event with invalid-event, and the step in TestSubmissionAndAction fails."
+    },
+    "E-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSubmitStatus"}
+      ],
+      "fault": "The host puts a refused event in the queue. Then the queue has an event with the sequence 2 in TestSubmitStatus, and the check of the queue fails."
+    },
+    "E-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSubmitStatus"},
+        {"tier": "unit", "test": "host/host_test.go::TestTimerAndDelivery"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store takes a second event with one ID. Then the status in TestSubmitStatus is queued and not duplicate, and the comparison fails. The contract test EnqueueSameID also fails for such a store."
+    },
+    "P-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store gives the events in the order of a text, so the event 10 comes before the event 2. Then the contract test EnqueueSequence fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "P-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The host gives the sequence 0 to the first event. Then the pass refuses the event with out-of-order, and the step in TestSubmissionAndAction fails."
+    },
+    "P-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/host_test.go::TestFailedCommit"}
+      ],
+      "fault": "The store takes a commit of the event 2 before the event 1 has a pass. Then the contract test CommitWrongSequence fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "P-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestPassRefusalStopsTheLoop"},
+        {"tier": "vector", "test": "pass-out-of-order"}
+      ],
+      "fault": "The host commits a transition after a refusal of the pass. Then the store has a pass in TestPassRefusalStopsTheLoop, and the check of the number of the passes fails."
+    },
+    "P-9": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestFailedCommit"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store keeps the state of a commit that failed. Then the check of the empty store in TestFailedCommit fails. The contract test CommitFault also fails for such a store."
+    },
+    "P-13": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestFailedCommit"},
+        {"tier": "unit", "test": "host/host_test.go::TestReplayWithKeys"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The host uses the key of the failed commit again. Then the comparison of the two keys in TestFailedCommit fails. If a read of the pass records gives a key, the contract test ReadKinds fails."
+    },
+    "P-14": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store reads the JSON of an event and writes it in a different form. Then the contract test ExactBytes fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "P-15": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"}
+      ],
+      "fault": "The store changes the state record at a write of sent. Then the comparison of the state record with the commit in TestManyEffects fails. The contract test WriteSent also fails for a store that loses the delivery request."
+    },
+    "P-16": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store takes a commit while an effect of the last commit is not sent. Then the contract test CommitUnsent fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "P-17": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/copy_test.go::TestCopy"}
+      ],
+      "fault": "The store gives a key with each pass record. Then the contract test ReadKinds fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "P-18": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"}
+      ],
+      "fault": "The store erases only the state record and keeps the other records of the list. Then the contract test Erase fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "F-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSentBeforeRank"}
+      ],
+      "fault": "The host does the rank call before the write of sent. Then the list of the calls in TestSentBeforeRank has rank although the write failed, and the comparison fails."
+    },
+    "F-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/recovery_test.go::TestEffectOrder"},
+        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"}
+      ],
+      "fault": "The host does the effects in the byte order of the IDs. Then the order in TestEffectOrder is e10-1, e9-10, e9-2, and the comparison fails."
+    },
+    "F-6": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestResultAfterFailedEnqueue"},
+        {"tier": "unit", "test": "host/host_test.go::TestTimerAndDelivery"}
+      ],
+      "fault": "The host loses a result that the store did not take. Then the store has 1 pass and not 2 in TestResultAfterFailedEnqueue, and the check of the number fails."
+    },
+    "F-9": {
+      "tests": [
+        {"tier": "unit", "test": "host/recovery_test.go::TestStopAtEachWrite"},
+        {"tier": "unit", "test": "host/recovery_test.go::TestPanicInCall"},
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculationStopAtEachWrite"}
+      ],
+      "fault": "The host does not search the effects that are sent when it gets the role. Then a delivery has no result after a stop, the state keeps its notification, and the check of the state in TestStopAtEachWrite fails."
+    },
+    "F-10": {
+      "tests": [
+        {"tier": "unit", "test": "host/recovery_test.go::TestRecoveryAfterChangedDeclaration"}
+      ],
+      "fault": "The host does the rank call of an effect of an earlier declaration. Then the replaced call in TestRecoveryAfterChangedDeclaration reports a fault."
+    },
+    "F-11": {
+      "tests": [
+        {"tier": "unit", "test": "host/recovery_test.go::TestReturnToEarlierDeclaration"},
+        {"tier": "vector", "test": "pass-2-rank-no-call"}
+      ],
+      "fault": "The pass loses the ranked list of an effect with no call. Then the member effect of the router is not e2-1 in TestReturnToEarlierDeclaration, and the comparison fails."
+    },
+    "F-12": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"}
+      ],
+      "fault": "The store takes the number 2 before the number 1. Then the contract test WriteSentOrder fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "F-13": {
+      "tests": [
+        {"tier": "unit", "test": "host/writer_test.go::TestStoreWithWrongState"},
+        {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"}
+      ],
+      "fault": "The host ignores a number of effects that the state does not have. Then it gives the state in TestStoreWithWrongState with no error, and the check fails."
+    },
+    "F-14": {
+      "tests": [
+        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"}
+      ],
+      "fault": "The host writes sent for each effect and then does the calls. Then no calculation ended at the write for the effect 3 in TestManyEffects, and the comparison of the number fails."
+    },
+    "T-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestTimerAndDelivery"},
+        {"tier": "vector", "test": "pass-timer-unknown"}
+      ],
+      "fault": "The host puts the event of a timer in the queue before its time. Then the state in TestTimerAndDelivery has no timer after the first run, and the check of the timers fails."
+    },
+    "T-7": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestTimerAndDelivery"}
+      ],
+      "fault": "The host does not give the delivery request to the store. Then the store has no request of n1 in TestTimerAndDelivery, and the check fails."
+    },
+    "A-16": {
+      "reason": "These parts are for a later form. The clause has no rule for an implementation of this version.",
+      "issue": "#14"
+    },
+    "R-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestSubmissionAndAction"},
+        {"tier": "vector", "test": "pass-rank-result"}
+      ],
+      "fault": "The host gives the bytes of the table to the rank call in place of the graph. Then vazhi refuses, the state has no ranked list, and the read of the list in TestSubmissionAndAction fails."
+    },
+    "U-9": {
+      "reason": "These parts are for a later form. The clause has no rule for an implementation of this version.",
+      "issue": "#19"
+    },
+    "Y-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/recovery_test.go::TestStopAtEachWrite"},
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculation"},
+        {"tier": "unit", "test": "core/imports_test.go::TestImports"}
+      ],
+      "fault": "The replay writes to the store or repeats an effect. Then the number of the writes is different after the replay in TestStopAtEachWrite, and the comparison fails."
+    },
+    "Y-9": {
+      "reason": "The replay of a model call is for a later form. This version has no model call.",
+      "issue": "#58"
+    },
+    "M-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculation"},
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculationStopAtEachWrite"}
+      ],
+      "fault": "The host uses the first result again for a request with other inputs. Then the price is 6.00 and not 7.00 in TestCalculation, and the comparison fails."
+    },
+    "M-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/imports_test.go::TestImports"},
+        {"tier": "vector", "test": "pass-2-calculation-result"}
+      ],
+      "fault": "The host writes a value to a log, so a file of the host imports log or prints. The list of the permitted packages does not have log, and the check in TestImports fails."
+    },
+    "M-9": {
+      "tests": [
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculation"},
+        {"tier": "unit", "test": "host/calculation_test.go::TestCheckCalculationBytes"}
+      ],
+      "fault": "The replay calls a calculation. Then the number of the calls is not 0 after the replay in TestCalculation, and the check fails."
+    },
+    "B-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestCopy"}
+      ],
+      "fault": "The copy does the effect that waits. Then the script has a result directly after the copy in TestCopy, and the check fails."
+    },
+    "B-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestCopy"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestMemoryCopy"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestPlantedCopyFaults"}
+      ],
+      "fault": "The target loses a record of a kind that it does not know. Then the copy refuses with copy-different, and the comparison of the result in TestCopy fails."
+    },
+    "B-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestCopyRefusals"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestMemoryCopy"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestPlantedCopyFaults"}
+      ],
+      "fault": "The copy does not find a new event of the source. Then the case a new event of TestCopyRefusals gives no source-changed, and the comparison fails."
+    },
+    "B-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestStopDuringCopy"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestMemoryCopy"},
+        {"tier": "unit", "test": "host/storetest/copy_test.go::TestPlantedCopyFaults"}
+      ],
+      "fault": "A host starts with a target that has the mark. Then the start in TestStopDuringCopy gives no copy-incomplete, and the comparison fails."
+    },
+    "B-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestCopyRefusals"}
+      ],
+      "fault": "The copy does not compare the bytes of the target. Then the case a byte of an event of TestCopyRefusals gives replay-not-equal and not copy-different, and the comparison fails."
+    },
+    "B-6": {
+      "tests": [
+        {"tier": "unit", "test": "host/copy_test.go::TestCopy"}
+      ],
+      "fault": "The result has a digest of the state. Then the comparison of the result with the numbers of each kind in TestCopy fails."
+    },
+    "W-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/writer_test.go::TestRelease"}
+      ],
+      "fault": "The store gives the role to a second host while the first one has it. Then the contract test OneWriter fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "W-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"},
+        {"tier": "unit", "test": "host/writer_test.go::TestRelease"}
+      ],
+      "fault": "The host does not search the effects that are sent when it gets the role. Then an effect has no result in TestTwoHosts, the number of the passes is not 5, and the check fails."
+    },
+    "W-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"}
+      ],
+      "fault": "The store does not check the role in one of the four methods of the writer. Then the contract test RevokedWriter fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "W-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"}
+      ],
+      "fault": "The host requests the role again after it lost it. Then a later step of the first host gives no ErrWriterLost in TestTwoHosts, and the comparison fails."
+    },
+    "W-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},
+        {"tier": "unit", "test": "host/storetest/storetest_test.go::TestPlantedFaults"},
+        {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"}
+      ],
+      "fault": "The store refuses an event of the application while no host has the role. Then the contract test EnqueueWithNoRole fails for the store, and TestPlantedFaults shows it with the same fault."
+    },
+    "W-6": {
+      "tests": [
+        {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"}
+      ],
+      "fault": "The second host gives the result delivered for a delivery that the first host started. Then no script gets the result unknown in TestTwoHosts, and the check of the results fails."
+    }
+  }
+}
