@@ -2,13 +2,14 @@ package host
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -61,6 +62,11 @@ type Host struct {
 	mu      sync.Mutex
 	c       Config
 	stopped error
+	// digest is the digest of the activated declaration (F-10).
+	digest string
+	// search tells that the next Step must do the search of F-9: after the start, and after a write of sent
+	// that gave an error.
+	search bool
 	// results has each result event that the store did not take (F-6). The next Step puts it in the
 	// queue before it does a different effect or a pass.
 	results []kept
@@ -113,10 +119,11 @@ func Start(c Config) (*Host, error) {
 			scripts = append(scripts, name)
 		}
 	}
-	if r := core.Start(c.Activation, c.Declaration, c.Graph, c.Table, scripts); r.Status != "ok" {
+	r := core.Start(c.Activation, c.Declaration, c.Graph, c.Table, scripts)
+	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
 	}
-	return &Host{c: c, rank: localRank}, nil
+	return &Host{c: c, rank: localRank, digest: r.Digest, search: true}, nil
 }
 
 // envelope gives an event with its full envelope (E-1), as one JSON object.
@@ -205,52 +212,145 @@ func member(object []byte, name string, into any) error {
 	return json.Unmarshal(members[name], into)
 }
 
-// number gives the number of an effect in its pass, from its ID (F-3).
-func number(id string) int {
-	n, _ := strconv.Atoi(id[strings.LastIndex(id, "-")+1:])
-	return n
+// record is one effect record of the state, with the parts that the host reads.
+type record struct {
+	at, sequence, number         int // The position in the state, and the two numbers of the ID (F-3).
+	id, kind, state, declaration string
+	request                      json.RawMessage
 }
 
-// effects does each pending effect of the state, in the order of the pass that made them (F-5). For
-// each effect, the host writes sent, does the call and puts the result event in the queue (F-4, F-6).
+// effectRecords reads the effect records of the state, in the order of the sequences and of the numbers of
+// their IDs. It also gives the members of the state and the records as the state has them.
+func effectRecords(state []byte) (map[string]json.RawMessage, []map[string]json.RawMessage, []record, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(state, &members); err != nil {
+		return nil, nil, nil, err
+	}
+	var raw []map[string]json.RawMessage
+	if err := json.Unmarshal(members["effects"], &raw); err != nil {
+		return nil, nil, nil, err
+	}
+	records := make([]record, 0, len(raw))
+	for at, item := range raw {
+		r := record{at: at, request: item["request"]}
+		for name, into := range map[string]*string{"id": &r.id, "kind": &r.kind, "state": &r.state, "declaration": &r.declaration} {
+			if err := json.Unmarshal(item[name], into); err != nil {
+				return nil, nil, nil, err
+			}
+		}
+		if _, err := fmt.Sscanf(r.id, "e%d-%d", &r.sequence, &r.number); err != nil {
+			return nil, nil, nil, errors.New("ottam: the state has an effect with an ID that is not correct")
+		}
+		records = append(records, r)
+	}
+	slices.SortFunc(records, func(a, b record) int {
+		return cmp.Or(cmp.Compare(a.sequence, b.sequence), cmp.Compare(a.number, b.number))
+	})
+	return members, raw, records, nil
+}
+
+// call gives the call of an effect and, for a delivery, the request that the host records (R-4, T-7).
+// Each check of the request occurs here, before the write of sent. Thus no fault of the request can leave
+// an effect that is sent and has no call. For an effect of a different declaration, no call occurs (F-10).
+func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
+	switch r.kind {
+	case "rank":
+		var request json.RawMessage
+		if err := member(r.request, "request", &request); err != nil {
+			return nil, nil, err
+		}
+		call = func() []byte { return h.rank(h.c.Graph, h.c.Table, request) }
+	case "deliver":
+		// T-7: the first release has no delivery channel. The write of sent also records the request.
+		delivery = r.request
+		call = func() []byte { return []byte(`{"delivery":"delivered"}`) }
+	default:
+		return nil, nil, errors.New("ottam: the state has an effect of a kind that the host does not know")
+	}
+	if r.declaration != h.digest {
+		result := `{"call":"none"}`
+		if r.kind == "deliver" {
+			result = `{"delivery":"unknown"}`
+		}
+		return func() []byte { return []byte(result) }, nil, nil
+	}
+	return call, delivery, nil
+}
+
+// putResult puts the result event of an effect in the queue (F-6). The queue takes one result for each
+// effect (E-5), so a second copy changes nothing. If the store gives an error, the host keeps the result.
+func (h *Host) putResult(effect string, result []byte) error {
+	data, err := encode(struct {
+		Effect string          `json:"effect"`
+		Result json.RawMessage `json:"result"`
+	}{effect, result})
+	if err != nil {
+		return err
+	}
+	if _, _, err := h.enqueue("result-"+effect, "host", "effect-result", data); err != nil {
+		h.results = append(h.results, kept{id: "result-" + effect, data: data})
+		return err
+	}
+	return nil
+}
+
+// recoverSent gives a result to each effect that is sent and has no result event in the store (F-9). A
+// rank call occurs again. A delivery does not occur again: its result is unknown. If the store has the
+// result event of an effect, the queue does not take the second one (E-5), and nothing changes.
+func (h *Host) recoverSent(state []byte) error {
+	_, _, records, err := effectRecords(state)
+	if err != nil {
+		return err
+	}
+	for _, r := range records {
+		if r.state != "sent" {
+			continue
+		}
+		call, delivery, err := h.call(r)
+		if err != nil {
+			return err
+		}
+		if delivery != nil {
+			call = func() []byte { return []byte(`{"delivery":"unknown"}`) }
+		}
+		if err := h.putResult(r.id, call()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// effects does each effect of the state that has no result: first the effects of F-9 after a start or
+// after a failed write, then each pending effect (F-5). For each pending effect, the host writes sent,
+// does the call and puts the result event in the queue (F-4, F-6).
 func (h *Host) effects(state []byte) error {
-	// The effect of a kept result is sent, so no later call does it again. The queue takes one result
-	// for each effect (E-5), so a second copy changes nothing.
+	// The host knows these results, so they come before the search of F-9.
 	for len(h.results) > 0 {
 		if _, _, err := h.enqueue(h.results[0].id, "host", "effect-result", h.results[0].data); err != nil {
 			return err
 		}
 		h.results = h.results[1:]
 	}
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(state, &members); err != nil {
+	if h.search {
+		if err := h.recoverSent(state); err != nil {
+			return err
+		}
+		h.search = false
+	}
+	members, raw, records, err := effectRecords(state)
+	if err != nil {
 		return err
 	}
-	var records []map[string]json.RawMessage
-	if err := json.Unmarshal(members["effects"], &records); err != nil {
-		return err
-	}
-	type pending struct {
-		at       int
-		id, kind string
-		request  json.RawMessage
-	}
-	var todo []pending
-	for at, record := range records {
-		var id, kind, status string
-		for name, into := range map[string]*string{"id": &id, "kind": &kind, "state": &status} {
-			if err := json.Unmarshal(record[name], into); err != nil {
-				return err
-			}
+	for _, r := range records {
+		if r.state != "pending" {
+			continue
 		}
-		if status == "pending" {
-			todo = append(todo, pending{at: at, id: id, kind: kind, request: record["request"]})
+		call, delivery, err := h.call(r)
+		if err != nil {
+			return err
 		}
-	}
-	slices.SortFunc(todo, func(a, b pending) int { return number(a.id) - number(b.id) })
-	for _, effect := range todo {
-		records[effect.at]["state"] = json.RawMessage(`"sent"`)
-		list, err := encode(records)
+		raw[r.at]["state"] = json.RawMessage(`"sent"`)
+		list, err := encode(raw)
 		if err != nil {
 			return err
 		}
@@ -259,38 +359,16 @@ func (h *Host) effects(state []byte) error {
 		if err != nil {
 			return err
 		}
-		// Each check of the request comes before the write of sent. Thus no fault of the request can
-		// leave an effect that is sent and has no call.
-		var delivery []byte
-		var call func() []byte
-		switch effect.kind {
-		case "rank":
-			var request json.RawMessage
-			if err := member(effect.request, "request", &request); err != nil {
-				return err
-			}
-			call = func() []byte { return h.rank(h.c.Graph, h.c.Table, request) }
-		case "deliver":
-			// T-7: the first release has no delivery channel. The write of sent also records the request.
-			delivery = effect.request
-			call = func() []byte { return []byte(`{"delivery":"delivered"}`) }
-		default:
-			return errors.New("ottam: the state has an effect of a kind that the host does not know")
-		}
-		// The host writes sent before it starts the call (F-4). If the write fails, no call occurs.
+		// The host writes sent before it starts the call (F-4). If the write fails, no call occurs. The
+		// store can have the write also after an error, and the call can stop with a panic. In these cases,
+		// search stays true, so the next Step does the search of F-9 again.
+		h.search = true
 		if err := h.c.Store.WriteSent(sent, delivery); err != nil {
 			return err
 		}
 		result := call()
-		data, err := encode(struct {
-			Effect string          `json:"effect"`
-			Result json.RawMessage `json:"result"`
-		}{effect.id, result})
-		if err != nil {
-			return err
-		}
-		if _, _, err := h.enqueue("result-"+effect.id, "host", "effect-result", data); err != nil {
-			h.results = append(h.results, kept{id: "result-" + effect.id, data: data})
+		h.search = false
+		if err := h.putResult(r.id, result); err != nil {
 			return err
 		}
 	}
@@ -298,7 +376,8 @@ func (h *Host) effects(state []byte) error {
 }
 
 // Step does the pass of the next event of the queue (P-3) and then the effects of its transition
-// (F-5). It gives false when the queue has no event with no pass. After a failed commit, the store
+// (F-5). The first Step after a start also gives a result to each effect that an earlier process left with
+// no result (F-9). It gives false when the queue has no event with no pass. After a failed commit, the store
 // has no part of the transition, and the next Step does the pass again from the same state (P-9).
 // A refusal of pass stops the loop of the user (P-5): each later call gives the same *Refusal.
 func (h *Host) Step() (bool, error) {

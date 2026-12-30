@@ -330,6 +330,30 @@ func (s *state) revisions() value {
 	return out
 }
 
+// removeCompleted removes each done and each failed effect, apart from the rank effect with the largest
+// sequence of its event (F-8).
+func (s *state) removeCompleted() {
+	last := 0
+	for _, e := range s.effects {
+		if e.kind == "rank" {
+			last = max(last, e.sequence)
+		}
+	}
+	s.effects = slices.DeleteFunc(s.effects, func(e effect) bool {
+		return (e.state == "done" || e.state == "failed") && !(e.kind == "rank" && e.sequence == last)
+	})
+}
+
+// removeLostNotifications removes each notification that no effect with an open result names (T-9). An
+// earlier pass of the operation pass can leave one.
+func (s *state) removeLostNotifications() {
+	s.notifications = slices.DeleteFunc(s.notifications, func(n notification) bool {
+		return !slices.ContainsFunc(s.effects, func(e effect) bool {
+			return e.kind == "deliver" && (e.state == "pending" || e.state == "sent") && e.request.text("notification") == n.id
+		})
+	})
+}
+
 // sort puts each list in the order of P-6.
 func (s *state) sort() {
 	slices.SortFunc(s.timers, func(a, b timer) int { return compare(a.id, b.id) })

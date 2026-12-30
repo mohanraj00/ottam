@@ -1,0 +1,20 @@
+{
+  "id": "pass-2-delivery-declaration-changed",
+  "clauses": ["F-10", "T-9", "F-8"],
+  "title": "The effect e5-1 has the digest of a different declaration, so the host did no call and put the result unknown in the queue. The check 3 of F-7 fails. The pass removes n1 and e5-1, and the script gets no call.",
+  "operation": "pass-2",
+  "declaration": {"file": "fixtures/desk.declaration.json", "sha256": "04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "5", "timers": [], "notifications": [{"id": "n1", "task": "t5-1", "body": {"text": "Your loan ends in 3 days."}}], "effects": [{"id": "e5-1", "kind": "deliver", "request": {"notification": "n1", "body": {"text": "Your loan ends in 3 days."}}, "declaration": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "state": "sent", "event": "timer-r1-3", "task": "t5-1"}], "facts": [], "proposals": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}]}},
+  "event": {"text": "{\"id\":\"result-e5-1\",\"source\":\"host\",\"type\":\"effect-result\",\"time\":\"2026-12-15T09:00:02Z\",\"sequence\":\"6\",\"data\":{\"effect\":\"e5-1\",\"result\":{\"delivery\":\"unknown\"}}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/1", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "active", "event": "timer-r1-3"}]},
+    "effects": [],
+    "record": {"ottam": "record/2", "event": {"id": "result-e5-1", "type": "effect-result", "sequence": "6"}, "event_tag": "hmac-sha256:504cdc182418d79c5375f8bace07d301390f97028d94705b3681333294409a7b", "declaration": {"version": "1", "digest": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927"}, "reads": [], "calls": [], "effects": [], "tasks": [{"id": "t5-1", "task": "renew", "status": "active"}], "facts": [], "needs": [], "codes": ["declaration-changed"], "result": "e5-1"}
+  },
+  "pair": "pass-2-delivery-result"
+}

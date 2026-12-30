@@ -8,6 +8,15 @@ The host makes a key of 32 random bytes for each new pass and gives it to `Commi
 
 A store of the release `v0.1.0` has passes with no key. Its events, records and state need no change. Add a place for the keys, and let `Keys` name only the passes that have one.
 
+## A stop of the host
+
+The first `Step` after a start gives a result to each effect that is `sent` and has no result event (F-9):
+
+- For a `rank` effect, the host does the local call again. The result has the same bytes.
+- For a `deliver` effect, the host does not repeat the delivery, because it cannot know if the delivery occurred. The script of the task gets the result `{"delivery": "unknown"}`, and the pass record has the code `delivery-unknown`.
+
+An application that wants a second try must ask for it in the script: a new notification makes a new effect with a new ID. Then a person can get the same text two times. Do this only if a second copy does no harm, or if the receiver can find a copy. For that purpose, put a value in `body` that names the reminder, for example the ID of the loan and its date, and let the receiver ignore a second one. If a second copy can do harm, show the person that the state of the notification is not known.
+
 ## Write a store
 
 A store keeps the records of one user. It has the methods of the interface `Store` in [store.go](store.go). The store `Memory` keeps the records only in memory.

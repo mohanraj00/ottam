@@ -102,6 +102,8 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `effect-not-sent` | A result event names an effect that is not `sent`. | F-7 |
 | `declaration-changed` | The effect of a result event has the digest of a different declaration. | F-7 |
 | `invalid-result` | The result of an effect does not have the shape of its kind, or the receipt of a `rank` result does not agree with its list or with the request of the effect. | F-7, T-5, R-9 |
+| `no-call` | The host did no call for the effect, because a different declaration was active. The declaration of the effect is active again. | F-11 |
+| `delivery-unknown` | The host stopped after it wrote `sent` for a `deliver` effect, and it does not know the result of the delivery. | T-8, F-9 |
 | `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 | `unknown-field` | A proposal names a field that no fact type of the declaration has. | A-5, A-9 |
@@ -494,9 +496,9 @@ A model call, a function call and a server check are kinds of a later form.
 | (none) | `pending` | The pass | The pass makes the effect. |
 | `pending` | `sent` | The host | The host starts the call. |
 | `sent` | `done` | The pass of the result | Each check of F-7 passes. |
-| `sent` | `failed` | The pass of the result | A check of F-7 fails. |
+| `sent` | `failed` | The pass of the result | A check of F-7, R-9 or R-5 fails, or the result is `unknown` (T-8). |
 
-**F-5.** After the host commits a transition, it MUST do each `pending` effect of the transition in the order of `effects` (P-7). The host MUST write `sent` for each `pending` effect of a transition before it starts the pass of the next event. Thus the state before a pass has no `pending` effect, and a replay can calculate that state (Y-3). The repeat rules of an effect after a stop of the host are for a later form. They come with the first effect that leaves the process.
+**F-5.** After the host commits a transition, it MUST do each `pending` effect of the transition in the order of `effects` (P-7). The host MUST write `sent` for each `pending` effect of a transition before it starts the pass of the next event. Thus the state before a pass has no `pending` effect, and a replay can calculate that state (Y-3). F-9 gives the rules after a stop of the host. The repeat rules after a call that gave an error are for a later form. They come with the first effect that leaves the process.
 
 **F-6.** The result of an effect returns as an event of the kind `result`. The host makes it: the ID is `result-` and the ID of the effect, the source is `host`, the type is `effect-result`, and `data` has the members `effect` and `result`. The queue accepts one result for each effect (E-5). A later copy changes nothing.
 
@@ -511,6 +513,23 @@ A model call, a function call and a server check are kinds of a later form.
 
 If each check passes, the effect becomes `done`, and the pass applies the result by the rule of its kind. For the kind `deliver`, the pass gives the event to the task of the effect record (T-5).
 
+**F-8.** At the end of each `pass-2`, after each other change of the pass, the core MUST remove each effect record with the state `done` or `failed` from the state, with one exception: it MUST keep the effect record of the kind `rank` with the largest sequence of its event (F-3), in each state. The checks of R-5 and U-6 read that record. Thus the state has the effects that wait for a result and one more effect record maximum, and this list does not grow with the revisions of a fact. F-8 removes no task instance and no proposal. The operation `pass` removes no effect record. A state from the operation `pass` can have more effect records with the state `done` or `failed`, and the next `pass-2` removes them by this rule. The store keeps each removed effect record as its pass wrote it (P-9), and it keeps the result event and the pass record. For a second result of a removed effect, the pass gives `unknown-effect`. For a second result of the kept `rank` effect, the pass gives `effect-not-sent`. The queue refuses such an event before a pass (E-5).
+
+**F-9.** Before its first pass after a start, the host MUST find each effect of the state that is `sent` and has no result event in the store. The host cannot know if the call of that effect started or completed. It MUST do this for each such effect, in the order of the sequences and then of the numbers of the IDs (F-3), as values:
+
+| Kind | Rule |
+|---|---|
+| `rank` | The host does the call again, with the same request. The call is local and pure (R-4), so the result has the same bytes. |
+| `deliver` | The host MUST NOT do the call again. It puts the result event with the result `{"delivery": "unknown"}` in the queue (T-8). |
+
+An effect with the state `pending` has no started call, so the host does it by the rule of F-5. A host can apply the table also to an effect whose result event is already in the queue: the call is pure or does not occur, and the queue does not accept the second result (E-5). If the host stops again before a result event is in the queue, the next start applies the same rule. The queue accepts one result for each effect (E-5), so a late result and the result of this clause cannot both apply. The host MUST also apply this clause before the next pass after a write to the store gave an error, because the store can have the change. If the host has the result of a call and only the write of its result event gave an error, the host MUST put that result in the queue first.
+
+**F-10.** The host MUST NOT start or repeat the call of an effect whose `declaration` is not the digest of the activated declaration. If the effect is `pending`, the host writes `sent` and records no delivery request. For each such effect that has no result event in the store, the host MUST put a result event in the queue. For the kind `deliver`, the result is `{"delivery": "unknown"}`, because an earlier process possibly started the call. For each other kind, the result is `{"call": "none"}`. The pass discards the result with `declaration-changed` (F-7, check 3).
+
+**F-11.** The earlier declaration can be active again at the pass of a result of F-10. Then check 3 of F-7 does not fail, and the pass MUST NOT lose the work of the effect. The result `{"delivery": "unknown"}` follows T-8. In `pass-2`, the object `{"call": "none"}` is a result with the correct shape for each kind apart from `deliver` (F-7, check 4). After the checks of F-7 and of R-5, the effect becomes `failed` with the code `no-call` as its `reason`, and `codes` of the pass record gets that code. For the kind `rank`, the pass MUST then make one new `rank` effect by R-2 from the facts of the state. The new effect has the digest of the activated declaration, so the host does its call. The operation `pass` discards `{"call": "none"}` with `invalid-result`.
+
+Example: the library desk makes the reminder `n1` with the effect `e5-1`. The host writes `sent`, and then its process stops. After the start, the store has no event `result-e5-1`. The host does not send the reminder again. It puts `{"effect": "e5-1", "result": {"delivery": "unknown"}}` in the queue. The effect becomes `failed` with the reason `delivery-unknown`, and the script of the task `renew` gets the event. The script can ask for a new notification, or the application can show that the state of the reminder is not known.
+
 Example: at the library desk, the pass of the event with the sequence 1 admits a fact and makes the effect `e1-1` of the kind `rank`. The host commits the transition, writes `sent`, calls vazhi and puts the event `result-e1-1` in the queue with the sequence 2. If the owner activates version `2` of the declaration before the pass of that event, the check 3 fails. The result is discarded with `declaration-changed`, and `e1-1` becomes `failed`.
 
 ## 10. Timers and notifications
@@ -523,11 +542,15 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 
 **T-4.** A notification is data in the state. A task asks for a notification with the output of its script call. A notification MUST be an object with exactly three members: `id`, an ID, `task`, the ID of the task instance that asked for it, and `body`, an object of strings for the delivery. The pass writes the notification and an effect of the kind `deliver`, whose request has the members `notification`, the ID, and `body`. The pass of the result of that effect removes the notification from the state.
 
-**T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
+**T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. T-8 gives one more value for `pass-2`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
 
 **T-6.** The script call gives an event to a task instance (K-4). Its input is an object with exactly four members: `task`, the ID of the task, `instance`, the task instance (K-1), `facts`, the facts of the state (A-11), and `event`, the event. Its output MUST be an object with exactly four members. `status` is `active`, `completed` or `terminated` (K-3). The other three are arrays that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
 
 **T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
+
+**T-8.** In `pass-2`, the result of a `deliver` effect can also be the object `{"delivery": "unknown"}`: the host stopped after it wrote `sent`, and it does not know if the delivery occurred (F-9). For this result, the effect becomes `failed` with the code `delivery-unknown` as its `reason`, and `codes` of the pass record gets that code. The pass removes the notification, and then it gives the event to the task of the effect record by K-6, as for each other result. A new delivery is a new notification that the script asks for. The operation `pass` discards this result with `invalid-result`.
+
+**T-9.** In `pass-2`, the pass of the result of a `deliver` effect MUST remove the notification from the state also when check 3 or check 4 of F-7 fails. The task gets no event then. At the start of each `pass-2`, before each other change of the pass, the core MUST also remove each notification that no `deliver` effect with the state `pending` or `sent` names. An earlier pass of the operation `pass` can leave such a notification. Thus no notification stays in the state with no effect that waits for a result, and a script can use its ID again.
 
 Example: the task `renew` reads the event of the timer `return-reminder`. Its script asks for the notification `n1` with the body `{"text": "Your loan ends in 3 days."}`. The pass writes `n1` and the effect `e5-1` of the kind `deliver`. The result `{"delivery": "delivered"}` returns as the event `result-e5-1`. The pass of that event gives it to `renew`, and the script sets the timer `return-reminder` again, with a new `due`.
 
