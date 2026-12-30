@@ -292,6 +292,25 @@
       ],
       "fault": "The result has a digest of the state. Then the comparison of the result with the numbers of each kind in TestCopy fails."
     },
+    "V-6": {
+      "tests": [
+        {"tier": "unit", "test": "core/sources_test.go::TestSourcesShowEachValue"},
+        {"tier": "vector", "test": "pass-3-action-accepted"}
+      ],
+      "fault": "The set of a script call does not have the sets of the facts. Then an item with a trace of a changed fact has no source for it in TestSourcesShowEachValue, and the comparison of the two histories fails."
+    },
+    "V-10": {
+      "tests": [
+        {"tier": "unit", "test": "host/host_test.go::TestReplayWithKeys"},
+        {"tier": "unit", "test": "host/host_test.go::TestEarlierStore"},
+        {"tier": "vector", "test": "replay-3-three-forms"}
+      ],
+      "fault": "The host finds the range from the keys and not from the records. Then the refusal of a store that lost its first key names the records and not the keys in TestReplayWithKeys, and the comparison fails."
+    },
+    "V-11": {
+      "reason": "The clause is a duty of an application that offers a withdrawal. The withdrawal is for a later form, and ottam cannot see the text of an application.",
+      "issue": "#14"
+    },
     "W-1": {
       "tests": [
         {"tier": "unit", "test": "host/storetest/storetest_test.go::TestMemory"},

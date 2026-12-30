@@ -560,7 +560,7 @@ func (h *Host) Step() (bool, error) {
 	// system has no random source.
 	key := make([]byte, 32)
 	rand.Read(key)
-	r := core.Pass2(h.c.Declaration, h.c.Graph, h.c.Table, state, event, application{&h.c}, key)
+	r := core.Pass3(h.c.Declaration, h.c.Graph, h.c.Table, state, event, application{&h.c}, key)
 	if r.Status != "ok" {
 		h.stopped = &Refusal{Operation: "pass", Result: r}
 		return false, h.stopped

@@ -354,12 +354,9 @@ func (p *pass) metSources() set {
 	return union(sets...)
 }
 
-// recordSources gives the member from of a record (V-9). p.from has the event, the calls and the act check.
+// recordSources gives the member from of a record (V-9). p.from has the event and the calls.
 func (p *pass) recordSources() value {
 	sets := []set{p.from, p.metSources()}
-	for _, e := range p.made {
-		sets = append(sets, e.from)
-	}
 	for _, t := range p.s.tasks {
 		sets = append(sets, t.from)
 	}

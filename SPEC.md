@@ -93,8 +93,8 @@ In this specification, these terms have one meaning:
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
 | `invalid-state` | The state of a user does not have the shape of P-6. | | P-5 |
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
-| `invalid-calls` | In the JSON form of `pass`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
-| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. | | Y-2, Y-11 |
+| `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
+| `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. | | Y-2, Y-11, V-10 |
 | `invalid-key` | The key of `pass-2` or `pass-3` does not have 32 bytes. | | P-12 |
 | `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
 | `empty-replay` | The range of `replay-2` or `replay-3` has no pass. | | Y-11 |
@@ -1162,8 +1162,6 @@ In each other case, the core MUST refuse the state with `invalid-state`. The ope
 
 A refused output does not change the set of its call. No call adds a set to a different call.
 
-The vazhi `act` operation (U-2) also has a set: the union of the sets of the outcomes in `met` of its request (V-7). It is empty when the pass does not make that call.
-
 **V-7.** A pass MUST give this set to each item that it makes or replaces:
 
 | Item | Set |
@@ -1174,8 +1172,7 @@ The vazhi `act` operation (U-2) also has a set: the union of the sets of the out
 | A `rank` effect of R-2 | The union of the sets of the outcomes in `met` of its request, and of the sets of each new revision and each new entry of `removed` of the pass |
 | A `rank` effect of F-11 | The union of the sets of the outcomes in `met` of its request, and of the set of the effect that it replaces |
 | `router` | The set of its `rank` effect, when R-6 writes it |
-| A task instance that an accepted action starts | The union of the set of `authorize` and the set of `act` |
-| A task instance that a listener starts | The set of the event |
+| A new task instance, before its first script call | The empty set |
 | A task instance after a script call | The union of its set before the call and the set of that call, also after a refused output |
 | A timer, a notification and its `deliver` effect | The set of the script call that asked for it |
 | A `calculate` effect | The union of the sets of the facts in its request |
@@ -1189,13 +1186,12 @@ An item that does not change keeps its set. A fact with an equal offer, an effec
 **V-9.** The record of a `pass-3` MUST have the marker `record/3`, the members of a `record/2` by the same conditions, and the member `from`. `from` MUST be the string `all` or an array of field paths in byte order with no path two times. It is the union of these sets:
 
 - the set of the event;
-- the set of each call, and the set of `act`;
-- the set of each effect that the pass made, also of one that F-8 removed;
+- the set of each call;
 - the set of each outcome in `needs`;
 - the set of each task instance in `tasks`;
 - the set `result` and the set of each mark of each entry in `calculations`.
 
-The other members add nothing: `reads`, `facts` and `check_failures` have only names and revisions of fields, and `router` and `router_after` have only the ID of an effect. For the part `record` of Y-4 and for Y-7, the order of the members after `codes` is `calculations`, `check_failures`, `from`. `event_tag` is not in this comparison (Y-12).
+The other members add nothing: `reads`, `facts` and `check_failures` have only names and revisions of fields, and `router` and `router_after` have only the ID of an effect. A withdrawal does not need the set of a new effect here, because V-7 makes it from the sets of this list. The vazhi `act` operation gets the outcomes in `needs` (S-3), so a refusal of vazhi also needs no more. For the part `record` of Y-4 and for Y-7, the order of the members after `codes` is `calculations`, `check_failures`, `from`. `event_tag` is not in this comparison (Y-12).
 
 **V-10.** The operation `replay-3` takes the inputs of `replay-2` (Y-11) and one more input, `sourced`, a count: the sequence of the last pass before the first `record/3`. The checks are the checks of Y-11, with these differences:
 

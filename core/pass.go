@@ -142,7 +142,7 @@ type pass struct {
 	stopped int     // In a replay: the position of the call that stopped the pass.
 
 	event  set // The sources of the event (V-5).
-	from   set // The union of the sets of the event, of the calls and of the act check (V-9).
+	from   set // The union of the sets of the event and of the calls (V-9).
 	caused set // The union of the sets of the new revisions of the pass (V-7).
 
 	open        []proposal // The open proposals of the state before the pass (A-9).
@@ -348,11 +348,11 @@ func (p *pass) effect(e effect) {
 	p.s.effects = append(p.s.effects, e)
 }
 
-// start starts an instance of a task (K-2, K-3) with its sources (V-7). It gives the position of the instance.
-func (p *pass) start(task string, from set) int {
+// start starts an instance of a task (K-2, K-3). It gives the position of the instance.
+func (p *pass) start(task string) int {
 	p.started++
 	id := "t" + countText(p.e.sequence) + "-" + countText(p.started)
-	p.s.tasks = append(p.s.tasks, instance{id: id, task: task, status: "active", event: p.e.id, from: from})
+	p.s.tasks = append(p.s.tasks, instance{id: id, task: task, status: "active", event: p.e.id})
 	return len(p.s.tasks) - 1
 }
 
@@ -369,7 +369,7 @@ func (p *pass) listen(except string) {
 		}
 		at := p.active(task)
 		if at < 0 {
-			at = p.start(task, p.event)
+			at = p.start(task)
 		}
 		if p.script(at); p.halted {
 			return
@@ -455,15 +455,12 @@ func (p *pass) act() (string, bool) {
 	case out.text("decision") == "deny":
 		result = refused("actor-refused").with("application_code", str(out.text("code")))
 	default:
-		// V-6: vazhi gets the outcomes that are met.
-		from := union(p.event, p.metSources())
-		p.from = union(p.from, from)
 		if routed := routerAct(p.graph, p.table, obj("state", p.vazhiState(), "step", step)); !routed.ok {
 			result = refused("vazhi-refused").with("vazhi", routed.full)
 		} else if task = p.d.stepTask[step]; p.active(task) >= 0 {
 			result, task = refused("task-active"), ""
 		} else {
-			at := p.start(task, from)
+			at := p.start(task)
 			result = obj("step", step, "result", "accepted", "instance", p.s.tasks[at].id)
 			p.action = &result
 			p.script(at)
