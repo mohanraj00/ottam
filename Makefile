@@ -11,9 +11,9 @@ check-conformance:
 	$(PYTHON) -B conformance/run.py --command "$(PYTHON) -B conformance/null.py" 2>/dev/null | $(PYTHON) -B -c \
 		'import json, sys; r = json.load(sys.stdin); print("null implementation: %d of %d vectors failed" % (len(r["failed"]), r["total"])); sys.exit(0 if r["failed"] and not r["passed"] else 1)'
 	cd core && $(GO) test ./...
-	@# The core must pass each vector: the runner must give the exit code 0. The build cache of Go keeps the command.
-	cd core && $(GO) build ./...
-	$(PYTHON) -B conformance/run.py --command "$(GO) run -C core ./cmd/ottam-conform" --out /dev/null
+	@# The core must pass each vector: the runner must give the exit code 0. One build is much faster than go run for each vector.
+	$(GO) build -C core -o ../.build/ottam-conform ./cmd/ottam-conform
+	$(PYTHON) -B conformance/run.py --command .build/ottam-conform --out /dev/null
 	cd host && $(GO) test ./...
 
 check: check-conformance

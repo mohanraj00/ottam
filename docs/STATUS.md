@@ -23,7 +23,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources and the withdrawal. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 201 clauses, only vectors cite 136, 60 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 205 clauses, only vectors cite 136, 64 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
 
 ## Core
 
@@ -63,7 +63,7 @@ The host has no delivery channel (T-7): the host records each delivery request i
 
 Each release has three tags on one commit, for example `v0.3.0`, `core/v0.3.0` and `host/v0.3.0`. The owner makes the tags. The Go tools read the version of the module in `core/` and of the module in `host/` from the tags with the folder name. The [changelog](../CHANGELOG.md) has an entry for each release.
 
-After the tags of `v0.1.0` and of `v0.2.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`. For `v0.3.0`, this check comes after the tags.
+After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this repository got `core` and `host` of that release from the public Go proxy with an empty module cache. `go mod verify` passed, and the example gave the output of `expected.txt`.
 
 ## Next
 
