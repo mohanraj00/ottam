@@ -497,6 +497,34 @@
         {"tier": "unit", "test": "host/writer_test.go::TestTwoHosts"}
       ],
       "fault": "The second host gives the result delivered for a delivery that the first host started. Then no script gets the result unknown in TestTwoHosts, and the check of the results fails."
+    },
+    "O-1": {
+      "tests": [
+        {"tier": "unit", "test": "host/observe/observe_test.go::TestReport"},
+        {"tier": "unit", "test": "host/observer_fixture_test.go::TestObserverHostFixture"}
+      ],
+      "fault": "The report gives a start time or an extra member. The exact comparison of its JSON text in TestReport fails."
+    },
+    "O-2": {
+      "tests": [
+        {"tier": "unit", "test": "host/observe/observe_test.go::TestReport"},
+        {"tier": "unit", "test": "host/observer_fixture_test.go::TestObserverHostFixture"},
+        {"tier": "unit", "test": "host/observer_fixture_test.go::TestObserverCalculation"}
+      ],
+      "fault": "The second end of an attempt overwrites the first. TestReport then gives the code refused and its exact report comparison fails."
+    },
+    "O-3": {
+      "tests": [
+        {"tier": "unit", "test": "host/observe/observe_test.go::TestBounds"}
+      ],
+      "fault": "The end of an expired attempt changes the entry whose slot it used. Then the outstanding result in TestBounds changes and its comparison fails."
+    },
+    "O-4": {
+      "tests": [
+        {"tier": "unit", "test": "host/observe/observe_test.go::TestUnavailable"},
+        {"tier": "unit", "test": "host/observer_fixture_test.go::TestObserverHostFixture"}
+      ],
+      "fault": "The observer gives a closed report to the host as a failure of a commit. Then the fixture with a closed observer cannot run to the same final state."
     }
   }
 }
