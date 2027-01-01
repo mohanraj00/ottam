@@ -9,7 +9,8 @@ The store is in memory only. The program writes nothing to a store of the browse
 | [main.go](main.go) | The program of the build. It sets the global function `ottamCall`, which only `ottam.js` uses. |
 | [ottam.js](ottam.js) | The caller. It is a classic script that sets `globalThis.ottamBrowser`. |
 | [example/page.html](example/page.html), [make_page.py](make_page.py) | The library desk as a page with each input inline. |
-| [host.test.mjs](host.test.mjs), [test_page.py](test_page.py) | The tests of the caller and of the page. |
+| [host.test.mjs](host.test.mjs), [page.test.mjs](page.test.mjs) | The tests of the caller and of the page. |
+| [browser.mjs](browser.mjs) | It runs a page in a headless browser, for the page test and for the measurement. |
 | [measure.mjs](measure.mjs) | The record of the size and of the start time. |
 
 ## Build
@@ -78,7 +79,7 @@ Each method of a host gives a promise:
 
 1. Two builds of the same source have the same bytes.
 2. The command `ottam-conform` as WebAssembly passes each conformance vector.
-3. The tests of the caller, in Node.js.
+3. The tests of the caller, in Node.js. They passed with Node.js 22.
 4. The page test, in a headless browser with no network. It does a refused submission, an admitted submission, an accepted action and a refused action. Then it checks that the page made no request and that the local storage, the session storage, the cookies and the indexed databases have no entry.
 
 The tests of the Go host can also run as WebAssembly. They take approximately two minutes, so `make check` does not do it. All of them passed on 2027-01-01.
@@ -97,9 +98,9 @@ This is the record of 2027-01-01, from `make browser-record BROWSER=/path/to/chr
 
 | Slowdown of the processor by the browser | Start, median | Start, maximum | First turn, median | First turn, maximum |
 |---|---|---|---|---|
-| None | 44 ms | 47 ms | 43 ms | 49 ms |
-| 4 times | 175 ms | 195 ms | 182 ms | 193 ms |
-| 6 times | 263 ms | 277 ms | 250 ms | 292 ms |
+| None | 46 ms | 55 ms | 46 ms | 55 ms |
+| 4 times | 195 ms | 245 ms | 164 ms | 221 ms |
+| 6 times | 275 ms | 301 ms | 238 ms | 295 ms |
 
 The start has the compilation of the build, the start of the Go program and the operation `start` for the library desk. The first turn has one submission with two facts and the result of its `rank` effect.
 

@@ -53,7 +53,8 @@ check-browser:
 	$(PYTHON) -B conformance/run.py --jobs 4 --out /dev/null \
 		--command "env -i $(shell command -v $(NODE)) $(WASM)/wasm_exec_node.js .build/ottam-conform.wasm"
 	OTTAM_WASM=.build/ottam.wasm OTTAM_WASM_EXEC=$(WASM)/wasm_exec.js $(NODE) --test --test-force-exit host/browser/host.test.mjs
-	OTTAM_WASM=.build/ottam.wasm OTTAM_WASM_EXEC=$(WASM)/wasm_exec.js $(PYTHON) -B host/browser/test_page.py
+	$(PYTHON) -B host/browser/make_page.py .build/ottam.wasm $(WASM)/wasm_exec.js .build/page.html
+	OTTAM_PAGE=.build/page.html $(NODE) --test host/browser/page.test.mjs
 
 # The record of the size and of the start time. Set BROWSER to the path of Chrome or Chromium.
 browser-record:

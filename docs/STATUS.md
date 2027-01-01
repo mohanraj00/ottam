@@ -59,7 +59,7 @@ The host has no delivery channel (T-7): the host records each delivery request i
 
 [host/browser/](../host/browser/README.md) is the host for a page or a worker of a web browser (#14). One WebAssembly build has the host, the ottam core and the vazhi core, and a JavaScript caller starts it. The store is in memory only, so a reload of the page ends the data. `make check` runs each vector with the core as WebAssembly, the tests of the caller and a page in a headless browser with no network.
 
-The build has 1.9 MB with gzip. On one server machine, the start took 44 ms in headless Chrome. The measurement on a phone is not done.
+The build has 1.9 MB with gzip. On one server machine, the start took 46 ms in headless Chrome. The measurement on a phone is not done.
 
 ## Example
 
