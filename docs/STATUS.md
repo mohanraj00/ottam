@@ -49,7 +49,7 @@ The core has the plan of a reply (Z-1 to Z-9, #55). The application sends a plan
 
 The core has the screen of a free text (I-1 to I-12, #57). `core.Screen` finds a long number, a declared form of an identifier, an `@` and a hidden character. It is not connected to a pass or to a request. The link with the disclosure gate is a part of #15. It cannot find a name or a number in words.
 
-The core has the first part of the context of a model call (CX-1 to CX-10, #58). `core.Context` and `Host.Context` give the exact bytes for a model on the device, from the accepted plan or from the ranked list. The example `examples/library-desk/context/` shows it with fixed text and no model.
+The core has the first part of the context of a model call (CX-1 to CX-11, #58). `core.Context` and `Host.Context` give the exact bytes for a model on the device, from the accepted plan or from the ranked list. The example `examples/library-desk/context/` shows it with fixed text and no model.
 
 The core has the check of the output of a model (MT-1 to MT-9, #58). `core.ModelOutput` and `Host.ModelOutput` check the slots, the question marks and the citations of a text, or a selected step, and they put the values of the facts into the text. The check finds no wrong fact. No test with a real model exists.
 
@@ -57,7 +57,7 @@ The core has the display of a reply (DS-1 to DS-9, #58). The application asks ot
 
 The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A turn is a message of the person and the released reply with its slots. A function can get 1 to 4 turns of one chat. A turn that used an earlier value of a field does not go to the model, and each withdrawal removes all turns. Ottam does not know which values the words of a message tell.
 
-These parts of #58 are not done: the other states of a field, a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
+These parts of #58 are not done: the states of a field for "I do not know" (#56), for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 
 The module has two commands:
 

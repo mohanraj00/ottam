@@ -2052,7 +2052,7 @@ Thus each rule of Z-4 also holds for the plan that a model gets: a request names
 |---|---|
 | `instructions` | The string `instructions` of the function |
 | `declaration` | For `reply`, an array with the ID of each text of the function, in the order of the function. For `select`, an empty array. |
-| `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry is `[path, "admitted", value]` when the state has a fact for the field, and `[path, "not-answered"]` when it has none. An open proposal gives no value and no other state. |
+| `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry has the path and the state of the field (CX-11). Only the state `admitted` also has the value. |
 | `route` | For `reply`, `["plan", kind, parts]`, and a fourth entry with the ID of the step when the plan has a request. For `select`, `["list", steps]` with the IDs of the steps in the order of `list`, and with no score. |
 | `passages` | An array with one entry for each selected passage, in the order of the declaration. An entry is `[id, source, version, start, end, text]`. |
 | `history` | `[turns, message]`, with the array `message` of the call. `turns` is an array with one entry for each selected turn (HT-6). It is empty for a function with no member `turns`. |
@@ -2073,6 +2073,22 @@ The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte
 - The context and the text of a model are data of the person. It MUST NOT put them in a log.
 - A person MUST accept the functions and the sources with the declaration. A passage is content. It gives no permission, and it confirms nothing.
 - The text of a model is a proposal. It MUST NOT show the text before the operation `model-output` accepts it (section 26). The operation `reply` gives the fixed text.
+
+**CX-11.** The state of a field in a context MUST be the first one of this table whose condition is true:
+
+| Order | State | Condition | Entry |
+|---|---|---|---|
+| 1 | `admitted` | The state of the user has a fact for the field. | `[path, "admitted", value]` |
+| 2 | `awaiting-decision` | The state of the user has an open proposal for the field (A-13): a model offered a value, and the person did not confirm it. | `[path, "awaiting-decision"]` |
+| 3 | `not-answered` | Each other case | `[path, "not-answered"]` |
+
+An open proposal MUST NOT give its value to the context, because the value is not a fact. A fact stays `admitted` when a model offered a different value for its field. Thus the context does not show that offer.
+
+A field whose fact a group removed or a withdrawal erased (A-21, G-5) has no fact, so the state 2 or 3 applies. The context does not tell the model that the field had a value. The states for an answer "I do not know", for a field that does not apply and for a value that can still come from an import are for a later form.
+
+The state tells a model what ottam has. It gives no permission, and the model cannot confirm the proposal. The application tells the model in `instructions` what it does with each state.
+
+Example: a model offered the branch `South`, and the member did not confirm it. The part `fields` is `[["member.branch","awaiting-decision"]]`. The model can then ask the member to confirm the offer, and it does not ask for the branch as a new question.
 
 Example: a library desk declares this function, passage and source. The reply text `hours` has the kind `answer` and no slot.
 

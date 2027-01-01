@@ -488,7 +488,7 @@ func (d *declaration) passagesPart(wanted []string, held map[string]string) (val
 	return part, nil
 }
 
-// fieldsPart gives the part fields (CX-7), in the order of the declaration.
+// fieldsPart gives the part fields (CX-7), in the order of the declaration, with the state of each field (CX-11).
 func (d *declaration) fieldsPart(wanted []string, s *state) value {
 	part := arr()
 	for _, path := range d.order {
@@ -496,6 +496,9 @@ func (d *declaration) fieldsPart(wanted []string, s *state) value {
 			continue
 		}
 		entry := []string{path, "not-answered"}
+		if slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.field == path }) {
+			entry[1] = "awaiting-decision"
+		}
 		if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == path }); at >= 0 {
 			entry = []string{path, "admitted", s.facts[at].value}
 		}
