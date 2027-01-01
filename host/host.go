@@ -765,6 +765,23 @@ func (h *Host) effects(ctx context.Context, state []byte) error {
 	return nil
 }
 
+// checkPending checks a state from the store that has a pending effect, before a call starts (F-5). A state with no pending effect
+// needs no check here, because the pass checks it.
+func (h *Host) checkPending(state []byte) error {
+	_, _, records, err := effectRecords(state)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(records, func(r record) bool { return r.state == "pending" }) {
+		return nil
+	}
+	if r := core.CheckPending(h.c.Declaration, h.c.Graph, h.c.Table, state); r.Status != "ok" {
+		h.stopped = &Refusal{Operation: "pass", Result: r}
+		return h.stopped
+	}
+	return nil
+}
+
 // Step does the pass of the next event of the queue (P-3) and then the effects of its transition
 // (F-5). It takes the role of the writer, if the host does not have it (W-2). The first Step with a new role
 // also gives a result to each effect that an earlier writer left with no result (F-9). If a different host has
@@ -787,6 +804,9 @@ func (h *Host) Step(ctx context.Context) (bool, error) {
 	}
 	// The state before a pass has no pending effect (F-5). This call does the effects that an earlier
 	// Step did not complete.
+	if err := h.checkPending(state); err != nil {
+		return false, err
+	}
 	if err := h.effects(ctx, state); err != nil {
 		return false, err
 	}
