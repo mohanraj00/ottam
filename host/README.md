@@ -1,6 +1,6 @@
 # Host
 
-This folder has the Go module of the host for one process. The host takes the events of one user, calls the core, commits each transition and does each effect. [SPEC.md](../SPEC.md) gives the rules, and the [quickstart](../docs/QUICKSTART.md) shows a complete example.
+This folder has the Go module of the host for one process. [browser/](browser/README.md) has the same host for a web browser. The host takes the events of one user, calls the core, commits each transition and does each effect. [SPEC.md](../SPEC.md) gives the rules, and the [quickstart](../docs/QUICKSTART.md) shows a complete example.
 
 ## Keys of the passes
 

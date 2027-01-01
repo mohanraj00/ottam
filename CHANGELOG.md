@@ -12,6 +12,8 @@ Each release has an entry. The newest entry is first.
   - The host checks a stored state with a `pending` effect before it starts a call (F-5). A state that is not valid, or a service effect that does not agree with the declaration, stops the loop with `invalid-state`. New function `core.CheckPending`.
 - The set has 545 conformance vectors. 72 of them show the proof of an outcome. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
+- New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
+- `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).
 
 ## v0.3.0
 

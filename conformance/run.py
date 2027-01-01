@@ -2,6 +2,7 @@
 """Run the conformance vectors against a command. README.md in this folder gives the vector format."""
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -222,14 +223,17 @@ def main(argv=None):
     parser.add_argument('--set', default=str(HERE), help='the folder of the vector set')
     parser.add_argument('--out', help='write the JSON result to this file, not to the standard output')
     parser.add_argument('--timeout', type=float, default=60, help='the time limit of one vector, in seconds')
+    parser.add_argument('--jobs', type=int, default=1, help='the number of vectors that run at the same time')
     args = parser.parse_args(argv)
     try:
         command = shlex.split(args.command)
         if not command:
             raise SetError('the command is empty')
         passed, failed = [], []
-        for vector in load_vectors(Path(args.set)):
-            fault = run_vector(vector, command, args.timeout, Path(args.set))
+        vectors = load_vectors(Path(args.set))
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            faults = list(pool.map(lambda vector: run_vector(vector, command, args.timeout, Path(args.set)), vectors))
+        for vector, fault in zip(vectors, faults):
             if fault is None:
                 passed.append(vector['id'])
             else:

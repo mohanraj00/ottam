@@ -117,7 +117,7 @@ A vector passes when the result is equal to `expected` as a JSON value. The runn
 python3 -B conformance/run.py --command "<command of the implementation>"
 ```
 
-The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the vectors that passed) and `failed`. Each entry of `failed` has the `id`, a `reason` and, if the command gave a JSON object, the `actual` result. The option `--out` writes this object to a file.
+The runner writes one JSON object: `command`, `total`, `passed` (the IDs of the vectors that passed) and `failed`. Each entry of `failed` has the `id`, a `reason` and, if the command gave a JSON object, the `actual` result. The option `--out` writes this object to a file. The option `--jobs` gives the number of vectors that run at the same time. It does not change the result.
 
 | Exit code | Meaning |
 |---|---|
