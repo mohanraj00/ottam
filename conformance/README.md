@@ -34,6 +34,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-display.declaration.json` | The declaration `desk-3-functions` with the event type `desk-display` |
 | `desk-3-chat.declaration.json` | The declaration `desk-3-display` with two functions that get earlier turns, `hours-chat` and `step-chat` |
 | `desk-3-unknown.declaration.json` | The declaration `desk-3`, in which the branch and the title permit the answer "I do not know" and the fine has `allow_unknown` `no`. It also has the event type `title-form`, with the task `reserve` as its listener. |
+| `desk-3-scale.declaration.json` | The declaration `desk-3`, in which the fine has the `scale` `2`. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -60,6 +61,7 @@ These digests occur in the vectors:
 | `desk-3-display.declaration.json` | `sha256:c6a77b790f503dcbf7420d579ff4fa22679c6b6f39760aeebb2eaf60e2aac166` |
 | `desk-3-chat.declaration.json` | `sha256:f427460d2b9d8f40a491eeda34fc651865c79e019b4d0bc5c5d2b7d8666bdef6` |
 | `desk-3-unknown.declaration.json` | `sha256:89bd92d9acf9257bfb9dc55a56d6dacb8a5f8d6aaf206b0121b352c5d3413a92` |
+| `desk-3-scale.declaration.json` | `sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |

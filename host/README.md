@@ -204,6 +204,7 @@ If a member is nil, `Run` skips its tests, and the output names the member. A sk
 - A task instance leaves the state at the end of the pass in which its script gives `completed` or `terminated` (K-7). The pass record of that pass has its last status.
 - An open proposal of a model leaves the state when the person confirms it, or when the model proposes a value for the same field again (A-22). Show the proposals of `State`, and not a list that the application keeps. A confirmation of a proposal that ended gets `unknown-proposal`. Then show the newer proposal, and ask the person again.
 - A value that the person gives does not end an open proposal for the same field.
+- A decimal field of a `declaration/3` can have `scale`, its number of decimals (A-26). Then give each value in that form, for example `12.50` and not `12.5`. The gate refuses a different form with `wrong-scale` and does not change the value. If your application puts a text of the person or of a model into that form, show the person the value that you send.
 
 ## Change facts together
 

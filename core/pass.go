@@ -223,13 +223,16 @@ func (p *pass) gate(path, offered, source string) string {
 	return ""
 }
 
-// check does the checks 2 and 3 of A-5: the form of the type and the range (A-6).
+// check does the checks 2 and 3 of A-5: the form of the type, the number of decimals (A-26) and the range (A-6).
 func (f *field) check(offered string) string {
 	switch f.kind {
 	case "decimal":
 		n, ok := decimal(offered)
 		if !ok {
 			return "wrong-type"
+		}
+		if f.scale != "" && countText(decimals(offered)) != f.scale {
+			return "wrong-scale"
 		}
 		if n < f.min || n > f.max {
 			return "out-of-range"

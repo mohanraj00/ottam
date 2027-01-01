@@ -1,0 +1,15 @@
+{
+  "id": "scale-group",
+  "clauses": ["A-26", "A-17", "A-19"],
+  "title": "A group gives a fine with one decimal and a date. The gate refuses the complete group.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-scale.declaration.json", "sha256": "4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "0", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-1\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:01:00Z\",\"sequence\":\"1\",\"data\":{\"group\":[{\"id\":\"p1\",\"field\":\"loan.fine\",\"source\":\"user\",\"expected_revision\":\"0\",\"value\":\"12.5\"},{\"id\":\"p2\",\"field\":\"loan.renewed_until\",\"source\":\"user\",\"expected_revision\":\"0\",\"value\":\"2027-02-01\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "scale-group-admitted",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "1", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "event_tag": "hmac-sha256:448a4a8fd0447a3868fe3e56f4a31d86fe62ca3e6513cdf3de774653a859e746", "declaration": {"version": "1", "digest": "sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "calculations": [], "from": ["loan.fine", "loan.renewed_until"], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "form-1", "proposal": "p1", "field": "loan.fine", "result": "refused", "code": "wrong-scale"}, {"event": "form-1", "proposal": "p2", "field": "loan.renewed_until", "result": "refused", "code": "group-refused"}]}}
+}

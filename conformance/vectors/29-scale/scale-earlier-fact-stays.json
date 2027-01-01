@@ -1,0 +1,15 @@
+{
+  "id": "scale-earlier-fact-stays",
+  "clauses": ["A-26", "A-10"],
+  "title": "An earlier declaration with no scale admitted 12.5. The gate refuses 7.5, and the earlier fact stays as it is.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-scale.declaration.json", "sha256": "4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [{"field": "loan.fine", "value": "12.5", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": ["loan.fine"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[{\"id\":\"p1\",\"field\":\"loan.fine\",\"value\":\"7.5\",\"source\":\"user\"}],\"confirms\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "scale-after-earlier-fact",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "2", "facts": [{"field": "loan.fine", "value": "12.5", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": ["loan.fine"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:d6718d45348fbc06b98df0bf277b7a041edd01fec79894e434f60daa52f98dce", "declaration": {"version": "1", "digest": "sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882"}, "reads": [{"field": "loan.fine", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "loan.fine", "revision": "1"}], "needs": [], "codes": [], "calculations": [], "from": ["loan.fine"], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "form-2", "proposal": "p1", "field": "loan.fine", "result": "refused", "code": "wrong-scale"}]}}
+}
