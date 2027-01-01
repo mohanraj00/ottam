@@ -140,7 +140,7 @@ func requestShape(kind string, request value, sourced bool) bool {
 		inputs, _ := request.get("inputs")
 		_, key := numbered(request.text("key"), 'e')
 		return isObject(request, "service", "outcome", "period", "key", "inputs") && isIDMember(request, "service") && isIDMember(request, "outcome") &&
-			isString(request, "period") && request.text("period") == periodOnce && isIDMember(request, "key") && key && inputsShape(inputs)
+			isString(request, "period") && (request.text("period") == periodOnce || request.text("period") == periodRepeated) && isIDMember(request, "key") && key && inputsShape(inputs)
 	}
 	inner, _ := request.get("request")
 	inState, _ := inner.get("state")

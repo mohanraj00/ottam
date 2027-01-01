@@ -279,7 +279,7 @@ func (p *pass) replaced(field string, queued [][]byte, time string) ([]value, bo
 			out = append(out, noPlan(v)) // The application made the plan from a state before the withdrawal.
 			continue
 		}
-		for _, kind := range []string{"suggestion", "timer", "result"} {
+		for _, kind := range []string{"suggestion", "period", "timer", "result"} {
 			if dataShape(kind, e.data) {
 				e.kind = kind
 			}
@@ -293,6 +293,10 @@ func (p *pass) replaced(field string, queued [][]byte, time string) ([]value, bo
 		}
 		if e.kind == "suggestion" {
 			out = append(out, noStep(v))
+			continue
+		}
+		if e.kind == "period" {
+			out = append(out, v.with("data", e.data.with("proof", str(noEffect))))
 			continue
 		}
 		out = append(out, obj("id", v.text("id"), "source", "host", "type", "effect-result", "time", time, "sequence", v.text("sequence"),

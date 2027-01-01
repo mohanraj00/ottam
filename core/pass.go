@@ -149,8 +149,9 @@ type pass struct {
 	made        []effect
 	started     int
 	revised     bool
-	proved      bool // The pass changed an entry of proofs (Q-10).
-	settled     bool // A decision calculation got a value or failed (Q-15).
+	proved      bool   // The pass changed an entry of proofs (Q-10).
+	period      *value // The member period of the record (Q-18).
+	settled     bool   // A decision calculation got a value or failed (Q-15).
 	codes       []string
 	admission   []value
 	failures    []value // The entries of checks that failed (L-6).
@@ -762,6 +763,10 @@ func (p *pass) run() {
 		if p.reply() {
 			p.listen("")
 		}
+	case "period":
+		if p.newPeriod() {
+			p.listen("")
+		}
 	case "timer":
 		if p.timer() {
 			p.listen("")
@@ -823,6 +828,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	}
 	if p.d.third {
 		r = r.with("proofs", p.recordProofs())
+	}
+	if p.period != nil {
+		r = r.with("period", *p.period)
 	}
 	if p.planned != nil {
 		r = r.with("reply", *p.planned)

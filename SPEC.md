@@ -154,6 +154,8 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `service-input-missing` | The state has no fact for a field that the service of an action reads. | Q-6 |
 | `proof-mismatch` | The result of a service names a different request key. | Q-9 |
 | `service-refused` | The service reported that it did not do the work. | Q-9 |
+| `period-not-possible` | The event of a new period names an outcome with no proof that occurs again. | Q-18 |
+| `period-not-current` | The event of a new period does not name the current proof of its outcome. | Q-18 |
 | `service-unknown` | It is not known if the service did the work. | Q-9 |
 | `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state, or a newer `rank` effect exists. | U-6 |
 | `not-in-list` | A suggested step or the step of a card is not in the list after the list limit. | U-6, Z-4 |
@@ -214,6 +216,7 @@ The length of a text value is the number of its bytes in UTF-8.
 | `suggestion` | A suggested step ID, for example from a model |
 | `timer` | A timer that is due |
 | `reply` | The plan of one reply. Only in the third form (Z-3). |
+| `period` | The start of a new period for an outcome. Only in the third form (Q-17). |
 
 A listener is a task that reads each event of the type.
 
@@ -226,7 +229,7 @@ A listener is a task that reads each event of the type.
 - the functions, the models, the prompts and the disclosure gate;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views` and `replies`, and the event kind `reply` with the code `unknown-kind`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views` and `replies`, and the event kinds `reply` and `period` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -428,6 +431,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
 | `reply` | The application, for the plan of one reply | `after`, `parts` and `card` | E-6, Z-3 |
+| `period` | The application, for a new period of an outcome | `outcome` and `proof` | E-6, Q-17 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
 
@@ -441,7 +445,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
 | 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
-| 7 | The kind of the type is `submission`, `action`, `suggestion` or `reply`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply` or `period`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
 A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
@@ -458,6 +462,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
 | `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
+| `period` | `outcome` and `proof`, each an ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
@@ -609,7 +614,7 @@ A model call, a function call and a server check are kinds of a later form.
 | `sent` | `done` | The pass of the result | Each check of F-7 passes. |
 | `sent` | `failed` | The pass of the result | A check of F-7, R-9 or R-5 fails, or the result is `unknown` (T-8). |
 
-**F-5.** After the host commits a transition, it MUST do each `pending` effect of the transition in the order of `effects` (P-7). The host MUST write `sent` for each `pending` effect of a transition before it starts the pass of the next event. Thus the state before a pass has no `pending` effect, and a replay can calculate that state (Y-3). F-9 gives the rules after a stop of the host. If a state that the host reads from the store has a `pending` effect, the host MUST check the state before it starts a call. The state MUST have the shape of P-6. Each `pending` effect of the kind `service` with the digest of the activated declaration MUST agree with that declaration: the need rule of its outcome names its service, and its inputs have exactly the fields of the service. If a check fails, the reason code is `invalid-state`, the host does no call, and it stops the loop as P-5 tells. These checks do not find a changed store in which each part agrees, so the application MUST protect the store. The repeat rules after a call that gave an error are for a later form. They come with the first effect that leaves the process.
+**F-5.** After the host commits a transition, it MUST do each `pending` effect of the transition in the order of `effects` (P-7). The host MUST write `sent` for each `pending` effect of a transition before it starts the pass of the next event. Thus the state before a pass has no `pending` effect, and a replay can calculate that state (Y-3). F-9 gives the rules after a stop of the host. If a state that the host reads from the store has a `pending` effect, the host MUST check the state before it starts a call. The state MUST have the shape of P-6. Each `pending` effect of the kind `service` with the digest of the activated declaration MUST agree with that declaration: the need rule of its outcome names its service and its period, and its inputs have exactly the fields of the service. If a check fails, the reason code is `invalid-state`, the host does no call, and it stops the loop as P-5 tells. These checks do not find a changed store in which each part agrees, so the application MUST protect the store. The repeat rules after a call that gave an error are for a later form. They come with the first effect that leaves the process.
 
 **F-6.** The result of an effect returns as an event of the kind `result`. The host makes it: the ID is `result-` and the ID of the effect, the source is `host`, the type is `effect-result`, and `data` has the members `effect` and `result`. The queue accepts one result for each effect (E-5). A later copy changes nothing.
 
@@ -1217,6 +1222,7 @@ The set of each fact and of each open proposal has its own field, or it is `all`
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
 | `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. |
+| `period` | The set of the entry of `proofs` with the outcome and the key of the event. If the state has no such entry, `all`. |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
 
@@ -1335,12 +1341,13 @@ Each other item stays with its value, its revision and its set. An effect that s
 
 **G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
 
-The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
+The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
 
 | Kind | New values |
 |---|---|
 | `suggestion` | `suggested` is an empty array. The other members stay. |
 | `reply` | `parts` and `card` are empty arrays. The other members stay. |
+| `period` | `proof` is `e0-1`. The other members stay. No entry has that key (F-3), so its pass gives `period-not-current`. |
 | `result`, `timer` | `source` is `host`, `type` is `effect-result`, `time` is the time of the withdrawal event, and `data` is `{"effect": "e0-1", "result": {"call": "none"}}`. No effect has that ID (F-3), so its pass gives `unknown-effect`. |
 
 By V-5, the later pass of such an event can have the set `all`. Then a later withdrawal of any field erases it, and this changes no other item.
@@ -1453,7 +1460,7 @@ Note: A host must document which of the stages and which part of each stage it m
 
 ## 21. Proof of an outcome
 
-An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved`, `decided` and `confirmed`. A period that occurs again is for a later form.
+An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved`, `decided` and `confirmed`. With the proof `confirmed`, an outcome can occur again, for example a new loan.
 
 **Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the member `replies` (Z-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section, of section 22 and of section 23. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
 
@@ -1465,7 +1472,7 @@ An admitted fact is a statement of the person. It proves that the person gave a 
 | `decided` | `kind`, `period`, `calculation` | A calculation of the application gave the decision `met` for the current facts (Q-14). | None. The calculation has its own fields. |
 | `confirmed` | `kind`, `period`, `service` | A service confirmed the work (Q-4). | 0 or more. They are the statement of the person. |
 
-`period` MUST be the string `once`: one proof is sufficient for all time. `service` MUST be the ID of a service of Q-3, and `calculation` MUST be the ID of a calculation of M-1. There is no default: a rule with no proof and a proof with no period are refused with `invalid-shape`. A different `kind` or `period` is refused with `unknown-kind`. For an unknown kind, the shape check reads only that `kind` and `period` are strings.
+`period` MUST be the string `once` or, only with the proof `confirmed`, the string `repeated`. With `once`, one proof is sufficient for all time. With `repeated`, one proof is sufficient until the application starts a new period (Q-17). `service` MUST be the ID of a service of Q-3, and `calculation` MUST be the ID of a calculation of M-1. There is no default: a rule with no proof and a proof with no period are refused with `invalid-shape`. A different `kind` or `period` is refused with `unknown-kind`. For an unknown kind, the shape check reads only that `kind` and `period` are strings.
 
 **Q-3.** `services` MUST be an array of services. It can be empty. A service MUST be an object with exactly two members: `id`, an ID, and `fields`, an array of 1 or more field paths: the facts that the service gets. Two services MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times.
 
@@ -1581,6 +1588,23 @@ Thus each decision gives a new ranked list, also when it does not change `met`. 
 - The set of a `service` effect also has the set `result` of the entry of each decision calculation, because vazhi accepted the action with these decisions. The entry of `proofs` gets the set of the effect (Q-12).
 
 A withdrawal of a value that the calculation read removes the decision (G-5), so the outcome is open in the new state. The `rank` effect of the withdrawal does not have it in `met`. The withdrawal also removes each entry of `proofs` that has this value in its set. The limit at the end of Q-12 applies.
+
+**Q-17.** An event of the kind `period` starts a new period for one outcome. The third form adds this kind to D-8. The members of `data` are `outcome`, the ID of the outcome, and `proof`, the key of its current proof (Q-5). The application decides when a period ends: ottam reads no date and no calendar. The key tells which work the period had. Thus two loans of one person are different, because each one has its own key. A second copy of the event, or a late event, names a proof that is not there, so it cannot end the new period.
+
+**Q-18.** The pass of an event of the kind `period` MUST do these checks in this order:
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The declaration has a rule with this outcome, with the proof `confirmed` and with the period `repeated`. | `period-not-possible` |
+| 2 | The entry of the outcome has the status `proved`, and its `key` is `proof`. | `period-not-current` |
+
+Thus the event cannot end a wait, and it cannot remove the key of a request with an unknown result. If each check passes, the pass MUST remove the entry from `proofs`. The outcome is not met, and the next accepted action makes a request with a new key. Q-10 applies, so the pass makes one `rank` effect. Then the event goes to the listeners of its type. If a check fails, the pass changes only the sequence, no listener gets the event, and the pass makes no `rank` effect of Q-10.
+
+The facts do not change. A fact that the person gave as a statement in the earlier period gives the status `reported` (Q-4), which does not meet the need. The application can remove that fact with a group (E-7).
+
+The record of the pass MUST have the member `period`, an object with the members `outcome` and `proof` of the event and `result`, `accepted` or `refused`. A refused event also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs`. The records of the earlier period stay, with the key and the reference of the earlier proof (Q-11).
+
+Example: the library desk has the period `repeated` for the outcome `loan-renewed`. The service `renewals` confirmed the renewal with the key `e4-1`. Later, the person borrows a different book. The application gives the event `{"outcome": "loan-renewed", "proof": "e4-1"}`. The outcome is open again, and the step `renew-loan` is in the ranked list again.
 
 Example: at the library desk, the outcome `loan-renewed` has the field `loan.renewed_until` and the proof `{"kind": "confirmed", "period": "once", "service": "renewals"}`. The member writes "I renewed my book until 2027-01-20", and the application offers that date. The fact is admitted, the status is `reported`, and the step `renew-loan` stays in the list.
 
@@ -1728,7 +1752,7 @@ Thus a reply has one question maximum, and the question is its last part.
 
 **Z-5.** If each check passes, the plan is accepted, and the pass gives the event to the listeners of its type (P-10). The checks change no state and make no effect. A refused plan gives no part of a reply: the application MUST NOT show some of its texts, because a correction that is not shown can change the meaning.
 
-The record of the pass MUST have the member `reply`, an object with the members `parts` and `card` of the event and `result`, `accepted` or `refused`. A refused plan also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs`. The record has no text and no value: the IDs, the declaration and the revisions in `facts` give the exact text again. It shows that ottam accepted the plan. It does not show that the person saw it.
+The record of the pass MUST have the member `reply`, an object with the members `parts` and `card` of the event and `result`, `accepted` or `refused`. A refused plan also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs` and the member `period` of Q-18. The record has no text and no value: the IDs, the declaration and the revisions in `facts` give the exact text again. It shows that ottam accepted the plan. It does not show that the person saw it.
 
 **Z-6.** The operation `reply` gives the text of the last reply. It is a pure function of the inputs `declaration`, `graph`, `table`, `state` and `event`, an event of the queue with its envelope. The core MUST do these checks in this order:
 

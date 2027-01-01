@@ -343,6 +343,12 @@ func (p *pass) eventSources() set {
 		var sets []set
 		p.s.each(func(one *set) { sets = append(sets, *one) })
 		return union(sets...)
+	case "period":
+		at := slices.IndexFunc(p.s.proofs, func(e proof) bool { return e.outcome == p.e.data.text("outcome") && e.key == p.e.data.text("proof") })
+		if at < 0 {
+			return unknown
+		}
+		return p.s.proofs[at].from
 	case "suggestion":
 		if held := p.s.router; held != nil && held.effect == p.e.data.text("rank") {
 			return held.from
