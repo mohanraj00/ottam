@@ -26,4 +26,19 @@ go run ./reply
 
 `reply/declaration.json` is an exact copy of the fixture `desk-3-replies.declaration.json`. The third form is not released.
 
+## Work that a service confirms
+
+The folder `confirm/` has a third program, also with the third form of the declaration. The outcomes `loan-renewed` and `book-collected` have the proof `confirmed`. The program shows these rules:
+
+- The member writes that the book is renewed. The status is `reported`, and the step stays in the list.
+- The service does the renewal and gives a reference. The outcome is proved, and the step leaves the list.
+- The answer of the second service is lost. The status is `uncertain`, and the host sends nothing again. The member presses the step again. The request has the same key, so the service does not do the work a second time.
+- The member has a new loan. The application starts a new period, and the next request has a new key.
+
+```sh
+go run ./confirm
+```
+
+`confirm/declaration.json` is an exact copy of the fixture `desk-3-repeated.declaration.json`. The two services are synthetic and operate in the process of the example. `confirm/expected.txt` comes from the specification, by hand.
+
 Each name and each number is synthetic. The example calls no model, and it opens no network connection.

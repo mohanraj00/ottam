@@ -36,7 +36,7 @@ The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits a
 
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 
-The core has the proof of an outcome (Q-1 to Q-18, #50). The proof `decided` uses the local calculations. No example shows the third form with a proof `decided` or `confirmed`. `core.StartServices` also takes the services of the application.
+The core has the proof of an outcome (Q-1 to Q-18, #50). The proof `decided` uses the local calculations. The example `examples/library-desk/confirm/` shows the proof `confirmed` with a lost answer and a new period. No example shows the proof `decided`. `core.StartServices` also takes the services of the application.
 
 The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View` gives the values of a declared view, and `core.Edit` changes an edit into a group for the admission gate. `Host.View` and `Host.SubmitEdit` use them. No example with components of a UI exists.
 
@@ -82,7 +82,7 @@ After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this r
 
 ## Next
 
-- Stage 2: an example of the link with the components of mugham, the store on a device, and the measurement of the browser host on a phone (#14). The rest of #50 is also in this stage.
+- Stage 2: an example of the link with the components of mugham, the store on a device, and the measurement of the browser host on a phone (#14).
 
 ## Not yet done
 
