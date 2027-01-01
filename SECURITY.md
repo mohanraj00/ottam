@@ -28,6 +28,7 @@ The disclosure gate is for a later release. The release has no function, no mode
 
 - Decide the admission of each fact. Ottam does not check that a fact is true.
 - Check the actor and the tenant of each incoming action.
+- Make each service check that the user can do the action. Do not accept a request only because ottam sent it: a person who can write to the store of a user can also make a false request.
 - Check the identity of the person before a withdrawal, and tell the person its limits first. Erase the value in each backup, replica and log of the database.
 - Do not put a value of a user in an ID. A withdrawal does not erase an ID.
 - Declare each field that a function sends, and each use of the data that needs the agreement of the user.
