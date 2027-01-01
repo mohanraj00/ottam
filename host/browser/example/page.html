@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The policy permits no network request: no fetch, no image, no frame and no socket. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; form-action 'none'">
+<title>Library desk in the browser</title>
+<style>
+body { font: 1rem/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+label { display: block; margin: 0.75rem 0 0.25rem; }
+input, select, button { font: inherit; padding: 0.4rem 0.6rem; }
+button { margin: 0.75rem 0.5rem 0 0; }
+</style>
+</head>
+<body>
+<h1>Library desk</h1>
+<p>This page keeps your data in its memory only. It sends nothing, and a reload removes all data.</p>
+<form id="member">
+  <label for="card">Card number</label>
+  <input id="card" autocomplete="off">
+  <label for="branch">Branch</label>
+  <select id="branch"><option>North</option><option>South</option><option>West</option></select>
+  <div><button id="save">Save</button></div>
+</form>
+<p id="message" role="status">The page starts.</p>
+<h2>Next steps</h2>
+<div id="steps">None</div>
+<!-- make_page.py puts each input inline as base64. -->
+<script type="text/plain" id="wasm">@WASM@</script>
+<script type="text/plain" id="activation">@ACTIVATION@</script>
+<script type="text/plain" id="declaration">@DECLARATION@</script>
+<script type="text/plain" id="graph">@GRAPH@</script>
+<script type="text/plain" id="table">@TABLE@</script>
+<script>@WASM_EXEC@</script>
+<script>@OTTAM_JS@</script>
+<script>
+(async function () {
+  'use strict';
+  const at = (id) => document.getElementById(id);
+  const say = (text) => { at('message').textContent = text; };
+  const bytes = (id) => Uint8Array.from(atob(at(id).textContent.trim()), (c) => c.charCodeAt(0));
+  const names = {'renew-loan': 'Renew a loan', 'reserve-book': 'Reserve a book', 'collect-book': 'Collect a book'};
+  let host;
+  let events = 0;
+
+  // The list has only the steps that the state gives, in their order.
+  async function show() {
+    const {router} = await host.state();
+    const steps = router ? router.list : [];
+    at('steps').replaceChildren(...steps.map(({step}) => {
+      const button = document.createElement('button');
+      button.dataset.step = step;
+      button.textContent = names[step];
+      button.onclick = () => send('desk-action', {step, actor: 'm1', tenant: 'desk-1'});
+      return button;
+    }));
+    if (steps.length === 0) {
+      at('steps').textContent = 'None';
+    }
+  }
+
+  async function send(type, data) {
+    try {
+      events += 1;
+      const {status} = await host.submit({id: 'page-' + events, source: 'desk-app', type, data});
+      if (status !== 'queued') {
+        say('The desk did not accept the event.');
+        return;
+      }
+      const before = (await host.records()).length;
+      await host.run();
+      const record = (await host.records())[before];
+      if (record.action) {
+        const {step, result, code} = record.action;
+        say(names[step] + ': ' + (result === 'accepted' ? 'started.' : 'refused (' + code + ').'));
+      } else {
+        const refused = record.admission.filter((entry) => entry.result === 'refused');
+        say(refused.length === 0 ? 'Saved.' : 'Not saved: ' + refused.map((e) => e.field + ' (' + e.code + ')').join(', ') + '.');
+      }
+      await show();
+    } catch (error) {
+      say('The desk stopped: ' + error.message);
+    }
+  }
+
+  at('member').onsubmit = (event) => {
+    event.preventDefault();
+    send('member-form', {proposals: [
+      {id: 'p1', field: 'member.card_number', value: at('card').value, source: 'user'},
+      {id: 'p2', field: 'member.branch', value: at('branch').value, source: 'user'},
+    ], confirms: []});
+  };
+
+  try {
+    const {start} = await ottamBrowser.load(bytes('wasm'));
+    const script = () => ({status: 'active', timers: [], cancel: [], notifications: []});
+    host = await start({
+      activation: bytes('activation'), declaration: bytes('declaration'), graph: bytes('graph'), table: bytes('table'),
+      decide: () => ({decision: 'admit'}),
+      authorize: () => ({decision: 'allow'}),
+      scripts: {renew: script, reserve: script, collect: script},
+    });
+    say('Ready.');
+  } catch (error) {
+    say('The desk did not start: ' + error.message);
+  }
+})();
+</script>
+</body>
+</html>
