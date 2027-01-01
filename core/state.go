@@ -70,6 +70,7 @@ type state struct {
 	unknown       []unknownAnswer // The fields with the answer "I do not know" (A-25).
 	items         []item          // The items of the person, in the byte order of the addresses (A-30).
 	removedItems  []string        // The addresses of the removed items, in byte order (A-30).
+	lists         []completeList  // The lists that the person confirmed, in the byte order of the types (A-31).
 	hasCalcs      bool            // The state has the member calculations.
 	router        *router         // nil before the first rank result that vazhi accepted (R-8).
 	names         *names          // The positions of the paths in the sets of the state.
@@ -217,6 +218,10 @@ func readState(data []byte, f form) (*state, bool) {
 	if hasRemovedItems && sourced {
 		members = append(members, "removed_items")
 	}
+	lists, hasLists := v.get("complete_lists")
+	if hasLists && sourced {
+		members = append(members, "complete_lists")
+	}
 	proofs, hasProofs := v.get("proofs")
 	if hasProofs && sourced {
 		members = append(members, "proofs")
@@ -237,7 +242,7 @@ func readState(data []byte, f form) (*state, bool) {
 		return nil, false
 	}
 	// Before each list with a path, because a path of an item needs its item.
-	if !s.readItems(items, removedItems, hasItems, hasRemovedItems) {
+	if !s.readItems(items, removedItems, hasItems, hasRemovedItems) || (hasLists && !s.readLists(lists)) {
 		return nil, false
 	}
 	var keys []string
@@ -621,6 +626,9 @@ func (s *state) json() value {
 	}
 	if len(s.removedItems) > 0 {
 		v = v.with("removed_items", strs(s.removedItems))
+	}
+	if len(s.lists) > 0 {
+		v = v.with("complete_lists", s.listsValue())
 	}
 	if s.sourced {
 		v = v.with("ottam", str("state/2")).with("sources", s.sources())

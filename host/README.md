@@ -234,7 +234,18 @@ A fact type of a `declaration/3` can have items, with `max_items` (A-27 to A-30)
 - A removed ID does not come back. If the person adds the same thing again, give it a new ID. One type can have 1,024 IDs, active and removed together.
 - To remove an item only when its values did not change, put its fields into `checks`.
 - A removal is not an erase. To erase the values of an item, call `Withdraw` for each of its fields, for example `borrower.b7k2.birth_year`. This is also possible after the removal. The ID stays in the store.
-- `State` has the items in `items` and the removed IDs in `removed_items`. A need, a view and the context of a model call do not use items yet. The state does not say that the list is complete.
+- `State` has the items in `items` and the removed IDs in `removed_items`. A view and the context of a model call do not use items yet.
+
+The number of the items does not tell that the list is complete. Ask the person, and then send a confirmation (A-31):
+
+```json
+{"id": "p3", "list": "borrower", "source": "user", "complete": "yes", "items": ["borrower.b7k2"]}
+```
+
+- Put into `items` each item that your page showed to the person. If the list is different now, the receipt gives `stale-edit`: show the present list and ask again.
+- Each added or removed item takes the confirmation away. Show the question again then. Do not confirm the list for the person, also when they removed the last item.
+- To take the confirmation back, send `"remove": "yes"` in place of `complete` and `items`.
+- A need rule can test the items with its member `items` (S-4): a number of items, a value in each item or in one item, and a complete list. An empty list meets the test `all` only after the confirmation. If the person must have one item or more, add a test `count`.
 
 ## Withdraw a value
 

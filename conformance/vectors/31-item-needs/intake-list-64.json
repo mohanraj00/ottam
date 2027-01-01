@@ -1,0 +1,11 @@
+{
+  "id": "intake-list-64",
+  "clauses": ["A-31", "E-7"],
+  "title": "The list has 64 items.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk-3-item-needs.declaration.json", "sha256": "a5245b5e1b05a05a7b6699a47297ab19dab7a1c2ac76e7ea809dc6c0a64dd6b2"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "data": {"group": [{"id": "p1", "list": "borrower", "source": "user", "complete": "yes", "items": ["borrower.b0", "borrower.b1", "borrower.b2", "borrower.b3", "borrower.b4", "borrower.b5", "borrower.b6", "borrower.b7", "borrower.b8", "borrower.b9", "borrower.b10", "borrower.b11", "borrower.b12", "borrower.b13", "borrower.b14", "borrower.b15", "borrower.b16", "borrower.b17", "borrower.b18", "borrower.b19", "borrower.b20", "borrower.b21", "borrower.b22", "borrower.b23", "borrower.b24", "borrower.b25", "borrower.b26", "borrower.b27", "borrower.b28", "borrower.b29", "borrower.b30", "borrower.b31", "borrower.b32", "borrower.b33", "borrower.b34", "borrower.b35", "borrower.b36", "borrower.b37", "borrower.b38", "borrower.b39", "borrower.b40", "borrower.b41", "borrower.b42", "borrower.b43", "borrower.b44", "borrower.b45", "borrower.b46", "borrower.b47", "borrower.b48", "borrower.b49", "borrower.b50", "borrower.b51", "borrower.b52", "borrower.b53", "borrower.b54", "borrower.b55", "borrower.b56", "borrower.b57", "borrower.b58", "borrower.b59", "borrower.b60", "borrower.b61", "borrower.b62", "borrower.b63"]}], "checks": []}}},
+  "expected": {"status": "ok", "kind": "submission"}
+}

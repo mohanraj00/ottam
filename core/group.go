@@ -82,6 +82,12 @@ func (p *pass) admitGroup() bool {
 			if _, change := c.get("item"); change {
 				return p.itemCode(c, next)
 			}
+			if _, change := c.get("list"); change {
+				if p.d.items[c.text("list")] == nil {
+					return "unknown-item-type"
+				}
+				return ""
+			}
 			if p.d.field(c.text("field")) == nil {
 				return "unknown-field"
 			}
@@ -90,6 +96,12 @@ func (p *pass) admitGroup() bool {
 		func(c value) string {
 			if _, change := c.get("item"); change {
 				return "" // An item has no revision.
+			}
+			if _, change := c.get("list"); change {
+				if listStale(c, next) {
+					return "stale-edit"
+				}
+				return ""
 			}
 			if expected, _ := count(c.text("expected_revision")); expected != p.s.revision(c.text("field")) {
 				return "stale-edit"
@@ -101,6 +113,12 @@ func (p *pass) admitGroup() bool {
 				return p.gate(c.text("field"), offered.str, "user", added)
 			}
 			if _, item := c.get("item"); item {
+				return ""
+			}
+			if _, list := c.get("list"); list {
+				if _, takes := c.get("remove"); takes && !p.s.complete(c.text("list")) {
+					return "list-not-complete"
+				}
 				return ""
 			}
 			_, remove := c.get("remove")
@@ -146,6 +164,9 @@ func (p *pass) admitGroup() bool {
 	if len(next.items) > 0 {
 		input = input.with("items", next.itemList())
 	}
+	if len(next.lists) > 0 {
+		input = input.with("complete_lists", next.listsValue())
+	}
 	out, ok := p.call(callGroup, callGroup, input, from, groupDecisionShape(group))
 	if p.halted {
 		return false
@@ -166,9 +187,10 @@ func (p *pass) admitGroup() bool {
 		return false
 	}
 	for _, c := range group {
-		if _, change := c.get("item"); change {
-			// An item has no value, so it has no set (A-30).
-			p.revised = true
+		_, item := c.get("item")
+		if _, list := c.get("list"); item || list {
+			// An item and a confirmation have no value, so they have no set (A-30, A-31).
+			p.revised = p.revised || item || p.s.complete(c.text("list")) != next.complete(c.text("list"))
 			p.admission = append(p.admission, p.changeEntry(c).with("result", str("admitted")))
 			continue
 		}
@@ -188,14 +210,16 @@ func (p *pass) admitGroup() bool {
 		}
 		p.admission = append(p.admission, entry)
 	}
-	p.s.changeItems(group, p.e.id) // Also the open proposals of each removed item.
+	p.s.changeItems(group, p.e.id) // Also the lists, and the open proposals of each removed item.
 	p.s.facts, p.s.removed, p.s.unknown = next.facts, next.removed, next.unknown
 	return true
 }
 
 func (p *pass) changeEntry(change value) value {
-	if address, has := change.get("item"); has {
-		return obj("event", p.e.id, "proposal", change.text("id"), "item", address)
+	for _, name := range []string{"item", "list"} {
+		if id, has := change.get(name); has {
+			return obj("event", p.e.id, "proposal", change.text("id"), name, id)
+		}
 	}
 	return obj("event", p.e.id, "proposal", change.text("id"), "field", change.text("field"))
 }
@@ -225,10 +249,10 @@ func (p *pass) refuseGroup(group []value, codes []string, application map[string
 // the pass. Each new revision has the set changes until the decision (V-6).
 func (p *pass) changed(group []value, changes set) *state {
 	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed), unknown: slices.Clone(p.s.unknown),
-		items: slices.Clone(p.s.items), removedItems: slices.Clone(p.s.removedItems)}
+		items: slices.Clone(p.s.items), removedItems: slices.Clone(p.s.removedItems), lists: slices.Clone(p.s.lists)}
 	next.changeItems(group, p.e.id)
 	for _, c := range group {
-		if _, change := c.get("item"); change {
+		if _, change := c.get("field"); !change {
 			continue
 		}
 		if _, remove := c.get("remove"); remove {

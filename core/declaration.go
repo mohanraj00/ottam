@@ -20,9 +20,10 @@ type field struct {
 type needRule struct {
 	outcome     string
 	fields      []string
-	service     string // Only with the proof confirmed (Q-2).
-	calculation string // Only with the proof decided (Q-14).
-	period      string // Only with the proof confirmed (Q-2, Q-17).
+	tests       []itemTest // S-4.
+	service     string     // Only with the proof confirmed (Q-2).
+	calculation string     // Only with the proof decided (Q-14).
+	period      string     // Only with the proof confirmed (Q-2, Q-17).
 }
 
 type eventType struct {
@@ -232,11 +233,14 @@ func declarationShape(top value) bool {
 		members := []string{"outcome", "fields"}
 		if third {
 			members = append(members, "proof")
+			if _, has := n.get("items"); has {
+				members = append(members, "items")
+			}
 		}
 		if !isObject(n, members...) || !isString(n, "outcome") || !allStrings(fields) {
 			return false
 		}
-		if (third && !proofShape(n)) || (!third && len(fields.items) == 0) {
+		if (third && !(testsShape(n) && proofShape(n))) || (!third && len(fields.items) == 0) {
 			return false
 		}
 	}
@@ -320,6 +324,9 @@ func declarationIDs(top value) bool {
 				return false
 			}
 		}
+		if slices.ContainsFunc(n.list("items"), func(t value) bool { return !testIDs(t) }) {
+			return false
+		}
 		// Check 7 gives the code of an unknown kind, so this check reads only the service or the calculation of a known kind.
 		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed && !isID(p.text("service")) || p.text("kind") == proofDecided && !isID(p.text("calculation")) {
 			return false
@@ -399,7 +406,7 @@ func unknownKind(top value) *refusal {
 		return refuseSubject("unknown-kind", "declaration", "calculation", id.id)
 	}
 	for _, n := range top.list("needs") {
-		if top.text("ottam") == thirdForm && !proofKnown(n) {
+		if top.text("ottam") == thirdForm && (!proofKnown(n) || slices.ContainsFunc(n.list("items"), func(t value) bool { return !testKnown(t) })) {
 			id.add(n.text("outcome"))
 		}
 	}
@@ -495,6 +502,9 @@ func duplicate(top value) *refusal {
 	for _, n := range top.list("needs") {
 		outcomes = append(outcomes, n.text("outcome"))
 		twice(texts(value{items: n.list("fields")}), &fields)
+		for _, t := range n.list("items") {
+			twice(testPaths(t), &fields)
+		}
 	}
 	for _, t := range top.list("tasks") {
 		taskIDs = append(taskIDs, t.text("id"))
@@ -560,7 +570,7 @@ func inLimits(top value) bool {
 		}
 	}
 	for _, n := range top.list("needs") {
-		if len(n.list("fields")) > maxNeedFields {
+		if len(n.list("fields")) > maxNeedFields || len(n.list("items")) > maxItemTests {
 			return false
 		}
 	}
@@ -714,6 +724,14 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		d.replies[r.id] = r // Check 11 refuses a second text with this ID.
 	}
 	numbers = d.readFunctions(top) && numbers
+	tests := map[string][]itemTest{} // By the outcome of the need rule.
+	for _, n := range top.list("needs") {
+		for _, item := range n.list("items") {
+			t, ok := readTest(item)
+			numbers = numbers && ok
+			tests[n.text("outcome")] = append(tests[n.text("outcome")], t) // Check 11 refuses a second rule with this outcome.
+		}
+	}
 	policies, _ := top.get("policies")
 	if limit, ok := policies.get("list_limit"); ok {
 		n, valid := count(limit.str)
@@ -759,6 +777,14 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if id.found {
 		return nil, refuseSubject("invalid-range", in, "fact-type", id.id)
 	}
+	for outcome, of := range tests {
+		if slices.ContainsFunc(of, func(t itemTest) bool { return !d.limitsAgree(t) }) {
+			id.add(outcome)
+		}
+	}
+	if id.found {
+		return nil, refuseSubject("invalid-range", in, "outcome", id.id)
+	}
 	if f := duplicate(top); f != nil {
 		return nil, f
 	}
@@ -784,10 +810,10 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if d.third {
 		d.stepMeets = steps
 	}
-	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, unknownCalculation, notDecision, notEditable, notAsked smallest
+	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, unknownCalculation, notDecision, notEditable, notAsked, unknownType smallest
 	ruled := map[string]bool{}
 	for _, n := range top.list("needs") {
-		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
+		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")}), tests: tests[n.text("outcome")]}
 		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed {
 			rule.service, rule.period = p.text("service"), p.text("period")
 			if _, has := d.services[rule.service]; !has {
@@ -809,6 +835,19 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		for _, path := range rule.fields {
 			if d.fields[path] == nil {
 				unknownField.add(path)
+			}
+		}
+	}
+	for _, rule := range d.needs {
+		for _, t := range rule.tests {
+			typ := d.items[t.typ]
+			if typ == nil {
+				unknownType.add(t.typ)
+			}
+			for _, name := range t.fields {
+				if typ == nil || typ.fields[name] == nil {
+					unknownField.add(t.typ + "." + name)
+				}
 			}
 		}
 	}
@@ -893,7 +932,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
 		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked},
 		{"unknown-reply-text", "text", faults.text}, {"unknown-source", "source", faults.source}, {"unknown-passage", "passage", faults.passage},
-		{"slot-not-declared", "field", faults.slot}, {"remote-identifier", "field", faults.identifier}} {
+		{"slot-not-declared", "field", faults.slot}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}
