@@ -630,6 +630,33 @@
         "text": "It MUST give the function or the remote call the text of the result, and not the text that the person wrote.",
         "reason": "The application calls the function, and ottam does not see that call in this form. The clause has four more duties: the screen of the texts of one request together, what the application can say to the person, the view of a changed text, and the acceptance of the rules."
       }
+    },
+    "CX-6": {
+      "tests": [
+        {"tier": "unit", "test": "core/context_test.go::TestContextOnlySelectedValues"},
+        {"tier": "vector", "test": "context-card-not-selected"}
+      ],
+      "fault": "The context has a value or a step that the plan and the function do not select. The test changes the card number in the state and compares each byte of the result."
+    },
+    "CX-8": {
+      "tests": [
+        {"tier": "unit", "test": "core/context_test.go::TestContextSizes"},
+        {"tier": "vector", "test": "context-ok"}
+      ],
+      "fault": "A size is not the size of its part, or a refusal has a part of the context."
+    },
+    "CX-9": {
+      "tests": [
+        {"tier": "unit", "test": "host/model_context_test.go::TestModelContext"}
+      ],
+      "fault": "The operation changes the state of the user, or the same inputs give different bytes."
+    },
+    "CX-10": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST call `context` immediately before the model, and it MUST give the model the bytes of `context` with no change and with no other text about the person.",
+        "reason": "The application calls the model, and ottam does not see that call in this form. The clause has more duties: the screen of the message, no model outside the device, no context in a log, the acceptance by a person, and the text of a model as a proposal."
+      }
     }
   }
 }

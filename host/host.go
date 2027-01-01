@@ -534,16 +534,7 @@ func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
 	if err != nil {
 		return core.Result{}, false, err
 	}
-	var last string
-	if err := member(state, "sequence", &last); err != nil {
-		return core.Result{}, false, err
-	}
-	sequence, err := strconv.Atoi(last)
-	if err != nil {
-		return core.Result{}, false, err
-	}
-	// The store has no event before the first pass and after a withdrawal.
-	event, ok, err := h.c.Store.Get(ctx, Ref{KindEvent, sequence, 1})
+	event, ok, err := h.lastEvent(ctx, state)
 	if err != nil || !ok {
 		return core.Result{}, false, err
 	}
@@ -552,6 +543,39 @@ func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
 		return r, false, &Refusal{Operation: "reply", Result: r}
 	}
 	return r, r.Status == "ok", nil
+}
+
+// Context gives the context of one model call from the last event and its state (CX-5). call is a JSON object with the function and
+// the current message, and sources is a JSON array with the text of each source that the call needs. Data of the result has the exact
+// bytes for the model. A refusal is a result and not an error. The host calls no model. Call Context immediately before the model.
+func (h *Host) Context(ctx context.Context, call, sources []byte) (core.Result, error) {
+	if err := h.turn.lock(ctx); err != nil {
+		return core.Result{}, err
+	}
+	defer h.turn.unlock()
+	state, err := h.state(ctx)
+	if err != nil {
+		return core.Result{}, err
+	}
+	// With no event, the core gives the refusal invalid-event.
+	event, _, err := h.lastEvent(ctx, state)
+	if err != nil {
+		return core.Result{}, err
+	}
+	return core.Context(h.c.Declaration, h.c.Graph, h.c.Table, state, event, call, sources), nil
+}
+
+// lastEvent gives the event of the last pass of the state. The store has no event before the first pass and after a withdrawal.
+func (h *Host) lastEvent(ctx context.Context, state []byte) ([]byte, bool, error) {
+	var last string
+	if err := member(state, "sequence", &last); err != nil {
+		return nil, false, err
+	}
+	sequence, err := strconv.Atoi(last)
+	if err != nil {
+		return nil, false, err
+	}
+	return h.c.Store.Get(ctx, Ref{KindEvent, sequence, 1})
 }
 
 // Edit is an edit of a person in one view.

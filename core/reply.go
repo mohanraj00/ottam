@@ -282,6 +282,16 @@ func (p *pass) reply() bool {
 	return code == ""
 }
 
+// currentPlan is check 5 of Z-6. s is the state after the pass of the event.
+func currentPlan(d *declaration, s *state, e *event) (parts []value, card *value, ok bool) {
+	after, _ := count(e.data.text("after"))
+	if e.kind != "reply" || after != e.sequence-1 {
+		return nil, nil, false
+	}
+	parts, card, code := (&pass{d: d, s: s, e: e}).plan()
+	return parts, card, code == ""
+}
+
 // Reply does the operation reply (Z-6): the text of the last reply, while no later event exists. state is the state after the
 // last pass, and event is the event of that pass.
 func Reply(declaration, graph, table, state, event []byte) Result {
@@ -300,12 +310,8 @@ func Reply(declaration, graph, table, state, event []byte) Result {
 	if e.sequence != s.sequence {
 		return refuse("out-of-order", "event").result()
 	}
-	after, _ := count(e.data.text("after"))
-	if e.kind != "reply" || after != e.sequence-1 {
-		return refuse("no-reply", "event").result()
-	}
-	parts, card, code := (&pass{d: d, s: s, e: e}).plan()
-	if code != "" {
+	parts, card, ok := currentPlan(d, s, e)
+	if !ok {
 		return refuse("no-reply", "event").result()
 	}
 	out := obj("status", "ok", "reply", e.id, "sequence", countText(s.sequence), "parts", arr(parts...))

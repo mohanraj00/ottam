@@ -41,4 +41,14 @@ go run ./confirm
 
 `confirm/declaration.json` is an exact copy of the fixture `desk-3-repeated.declaration.json`. The two services are synthetic and operate in the process of the example. `confirm/expected.txt` comes from the specification, by hand.
 
+## The context of a model call
+
+The folder `context/` has a fourth program, also with the third form of the declaration. It shows the exact bytes that a model on the device would get for a reply. The program calls no model, and it shows the fixed text of the same plan. It also shows three refusals: a function that does not declare a text of the plan, a function with a remote model, and a plan that is not current.
+
+```sh
+go run ./context
+```
+
+`context/declaration.json` is an exact copy of the fixture `desk-3-functions.declaration.json`. `context/expected.txt` comes from the specification, by hand.
+
 Each name and each number is synthetic. The example calls no model, and it opens no network connection.

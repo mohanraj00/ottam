@@ -65,6 +65,16 @@ A declaration of the third form can have reply texts (section 23 of the specific
 
 If the second result of `Reply` is false, show nothing new. The member `reply` of the pass record gives the code. With `stale-reply`, read the state again and make a new plan. Each later event also ends a reply, for example a new message or a withdrawal.
 
+## Give a model its context
+
+A declaration of the third form can have functions (section 25 of the specification). A function is one kind of model call. This form is for a model on the device of the person, and the host calls no model.
+
+1. Send a plan, as for a reply.
+2. Call `Context` with the function, the current message and the text of each source that the plan needs. Screen the message first.
+3. Give `Data` of the result to the model with no change. Do not write it in a log, because it has values of the person.
+
+With `no-reply`, something changed after the plan: make a new plan. With `context-part-too-large`, the member `Part` names the part. Each refusal leaves the fixed text of `Reply` possible. This form does not check the text of the model, so show that text only as a proposal. A function with the route `remote` gets no context.
+
 ## A new declaration
 
 A pass record names the digest of its declaration. If a store has passes of an earlier declaration, give the files of that declaration in `Config.Earlier`. Only `Replay` reads them. Without these files, the replay gives `inputs-unavailable` for each such pass and for each later pass. Thus keep the files of each declaration that you activated.
