@@ -1,0 +1,17 @@
+{
+  "id": "view-name-bytes",
+  "clauses": ["J-3"],
+  "title": "The input view has a line feed after the ID. The comparison is byte for byte.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "loan.fine", "value": "0", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [{"event": "chat-3", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "2"], "proposals": ["4"], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "view": {"text": "member-card\n"},
+  "pair": "view-ok",
+  "expected": {
+    "status": "refused",
+    "reason": "unknown-view",
+    "input": "view"
+  }
+}

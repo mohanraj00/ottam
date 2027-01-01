@@ -578,6 +578,13 @@
         {"tier": "unit", "test": "host/observer_fixture_test.go::TestObserverHostFixture"}
       ],
       "fault": "The observer gives a closed report to the host as a failure of a commit. Then the fixture with a closed observer cannot run to the same final state."
+    },
+    "J-8": {
+      "duty": {
+        "party": "application",
+        "text": "Each component that shows a fact MUST get it from a result of `view`, and each edit of a component MUST go through `edit`.",
+        "reason": "A component is code of the application. Ottam gives the values of a view and takes an edit, and it does not see the page. The clause has four more duties of the page: when it shows an edit as saved, what it shows after a refusal, the action of the person for a confirmation, and the drafts."
+      }
     }
   }
 }

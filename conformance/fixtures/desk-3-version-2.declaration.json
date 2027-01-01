@@ -201,5 +201,33 @@
         "loan.fine"
       ]
     }
+  ],
+  "views": [
+    {
+      "id": "member-card",
+      "bindings": [
+        {
+          "field": "member.card_number",
+          "edit": "yes"
+        },
+        {
+          "field": "member.branch",
+          "edit": "yes"
+        },
+        {
+          "field": "reservation.title",
+          "edit": "no"
+        }
+      ]
+    },
+    {
+      "id": "branch-list",
+      "bindings": [
+        {
+          "field": "member.branch",
+          "edit": "no"
+        }
+      ]
+    }
   ]
 }

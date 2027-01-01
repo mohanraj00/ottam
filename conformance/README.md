@@ -27,7 +27,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-limit-1.declaration.json` | The same declaration with the list limit 1. |
 | `desk-default.declaration.json` | The same declaration with no member `policies`. |
 | `desk-listeners.declaration.json` | The same declaration with the task `reserve` as a listener of `desk-action` and of `desk-suggestion`. |
-| `desk-3.declaration.json` | The declaration of the library desk in the third form. `member-known` and `book-reserved` have the proof `saved`. `loan-renewed` has the proof `confirmed` with the service `renewals`, which reads the card number. `book-collected` has the proof `confirmed` with the service `collections`, which reads the title and the fine. |
+| `desk-3.declaration.json` | The declaration of the library desk in the third form. `member-known` and `book-reserved` have the proof `saved`. `loan-renewed` has the proof `confirmed` with the service `renewals`, which reads the card number. `book-collected` has the proof `confirmed` with the service `collections`, which reads the title and the fine. The view `member-card` has bindings for the card number, the branch and the title of the reservation. The view `branch-list` has the branch, with no edit. |
 | `desk-3-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
 | `desk.activation.json` | The activation record of `desk.declaration.json`. |
@@ -45,8 +45,8 @@ These digests occur in the vectors:
 | `desk-limit-1.declaration.json` | `sha256:977a7a62f5026817b550375ec33de3b1349f1314521fd9a990b70a2f2cb62c34` |
 | `desk-default.declaration.json` | `sha256:6b503e8b322dbe4c4045f4f1939ffc91c6ee01ab773116a1096fb6792ca618b8` |
 | `desk-listeners.declaration.json` | `sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863` |
-| `desk-3.declaration.json` | `sha256:7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c` |
-| `desk-3-version-2.declaration.json` | `sha256:a99466124bf2c3ee45299ceaad67fc24659c9585757d26fa3246260f898be0ee` |
+| `desk-3.declaration.json` | `sha256:ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd` |
+| `desk-3-version-2.declaration.json` | `sha256:d146e630d0b164054494d62ab1f5aa99586a525c15d6014eec3ddf68d1706707` |
 | `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
 | `shop.graph.json` | `sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939` |
 | `shop.table.json` | `sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e` |
@@ -62,7 +62,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` or `replay-4`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view` or `edit`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -74,6 +74,8 @@ The inputs of each operation have these names. The specification uses the same n
 | `check` | `declaration`, `graph`, `table` | C-1 |
 | `start` | `activation`, `declaration`, `graph`, `table`, `scripts`, `calculations`, `services` | H-2, H-3, H-5, H-6, Q-13 |
 | `intake` | `declaration`, `graph`, `table`, `event` | E-3 |
+| `view` | `declaration`, `graph`, `table`, `state`, and `view`, the bytes of the ID of a view | J-3 |
+| `edit` | `declaration`, `graph`, `table`, `edit` | J-6 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `pass-3` | The inputs of `pass-2` | V-1 |

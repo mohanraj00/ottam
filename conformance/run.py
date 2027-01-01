@@ -14,6 +14,8 @@ HERE = Path(__file__).resolve().parent
 INPUTS = {'check': ['declaration', 'graph', 'table'],
           'start': ['activation', 'declaration', 'graph', 'table', 'scripts', 'calculations', 'services'],
           'intake': ['declaration', 'graph', 'table', 'event'],
+          'view': ['declaration', 'graph', 'table', 'state', 'view'],
+          'edit': ['declaration', 'graph', 'table', 'edit'],
           'pass': ['declaration', 'graph', 'table', 'state', 'event', 'calls'],
           'pass-2': ['declaration', 'graph', 'table', 'state', 'event', 'calls', 'key'],
           'pass-3': ['declaration', 'graph', 'table', 'state', 'event', 'calls', 'key'],

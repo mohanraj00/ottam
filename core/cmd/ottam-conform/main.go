@@ -31,7 +31,7 @@ func main() {
 type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
-	Key, After, Sourced, Calculations, Services, Last                   *[]byte
+	Key, After, Sourced, Calculations, Services, Last, View, Edit       *[]byte
 	Files, Events, Records, Keys, Queued, Starts                        *[][]byte
 	StartKeys                                                           *[][]byte `json:"start_keys"`
 }
@@ -64,7 +64,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	later := c.Queued != nil || c.Starts != nil || c.StartKeys != nil // Only for the operations of section 19.
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
@@ -116,6 +116,16 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.StartServicesJSON(activation, *c.Declaration, *c.Graph, *c.Table, *c.Scripts, calculations, services), nil
+	case "view":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.View) {
+			return core.Result{}, fault
+		}
+		return core.View(*c.Declaration, *c.Graph, *c.Table, *c.State, string(*c.View)), nil
+	case "edit":
+		if !exact(c.Declaration, c.Graph, c.Table, c.Edit) {
+			return core.Result{}, fault
+		}
+		return core.Edit(*c.Declaration, *c.Graph, *c.Table, *c.Edit), nil
 	case "intake":
 		if !exact(c.Declaration, c.Graph, c.Table, c.Event) {
 			return core.Result{}, fault
