@@ -135,7 +135,7 @@ func (r *Refusal) Error() string {
 type Status struct {
 	Status   string       // "queued", "duplicate" or "refused".
 	Sequence int          // Only with the status queued: the sequence of the event (P-2).
-	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3) or of a withdrawal (G-2).
+	Refusal  *core.Result // Only with the status refused: the refusal of intake (E-3), of a withdrawal (G-2) or of an edit (J-6).
 }
 
 // Host is the loop of one user in one process.
@@ -510,6 +510,41 @@ func (h *Host) State(ctx context.Context) ([]byte, error) {
 	}
 	defer h.turn.unlock()
 	return h.state(ctx)
+}
+
+// View gives the values that a view of the declaration shows, from the state after the last committed pass (J-3). The JSON of
+// the result has the members of J-4.
+func (h *Host) View(ctx context.Context, view string) (core.Result, error) {
+	state, err := h.State(ctx)
+	if err != nil {
+		return core.Result{}, err
+	}
+	return core.View(h.c.Declaration, h.c.Graph, h.c.Table, state, view), nil
+}
+
+// Edit is an edit of a person in one view.
+type Edit struct {
+	ID, Source, Type string // The members of the event. Type is an event type of the kind submission.
+	Edit             []byte // The edit (J-5), as JSON.
+}
+
+// SubmitEdit changes an edit into a submission and sends it as Submit does. If the operation edit refuses it, the status is
+// refused, and the store does not change (J-6).
+func (h *Host) SubmitEdit(ctx context.Context, e Edit) (Status, error) {
+	r := core.Edit(h.c.Declaration, h.c.Graph, h.c.Table, e.Edit)
+	if r.Status != "ok" {
+		return Status{Status: "refused", Refusal: &r}, nil
+	}
+	event, err := encode(struct {
+		ID     string          `json:"id"`
+		Source string          `json:"source"`
+		Type   string          `json:"type"`
+		Data   json.RawMessage `json:"data"`
+	}{e.ID, e.Source, e.Type, r.Data})
+	if err != nil {
+		return Status{}, err
+	}
+	return h.Submit(ctx, event)
 }
 
 // member reads one member of a JSON object.

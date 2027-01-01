@@ -1,0 +1,17 @@
+{
+  "id": "view-ok",
+  "clauses": ["J-3", "J-4"],
+  "title": "The bindings have the order of the declaration. The card number has a fact. The branch has no fact, and the value of its open proposal is not its value. The title never had a fact. The state also has the fact loan.fine, and the result does not have it because the view has no binding for it.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "loan.fine", "value": "0", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [{"event": "chat-3", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "2"], "proposals": ["4"], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "view": {"text": "member-card"},
+  "expected": {
+    "status": "ok",
+    "view": "member-card",
+    "sequence": "4",
+    "bindings": [{"field": "member.card_number", "edit": "yes", "value": "LIB0042", "source": "user", "revision": "1", "proposals": []}, {"field": "member.branch", "edit": "yes", "revision": "0", "proposals": [{"event": "chat-3", "proposal": "p1", "value": "South"}]}, {"field": "reservation.title", "edit": "no", "revision": "0", "proposals": []}]
+  }
+}

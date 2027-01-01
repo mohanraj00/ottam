@@ -44,6 +44,17 @@ A declaration of the third form says which proof each outcome needs (section 21 
 
 The member `proofs` of the state gives the status. With `waiting`, the person cannot repeat the action. With `uncertain`, tell the person that the result is not known. The host sends nothing again by itself. If the person does the action again, the request has the same key. A script that keeps its task `active` after the result blocks that action, so end the task.
 
+## Show facts and take edits
+
+A declaration of the third form says which fields each view shows and which of them the person can edit there (section 22 of the specification).
+
+- `Host.View` gives the values of a view. Fill each component from this result, and not from `State`. A binding with no `value` has no admitted value: show it as not given. An entry of `proposals` is not a fact: show that the person did not confirm it.
+- `Host.SubmitEdit` takes what the person changed, with the `revision` that the view had when the person started. It makes one group for the admission gate, so all changes of one edit are admitted or none. The application needs `Config.DecideGroup`.
+- The status `queued` is not a saved value. Show an edit as saved only when the pass record gives `admitted`.
+- With `stale-edit`, the value changed after the person saw it. Keep the text of the person, show the new value, and let the person send the edit again with the new revision.
+- To confirm a proposal, send a submission with `confirms`. Use the `event` and the `proposal` of the view.
+- After a withdrawal, remove the earlier results of `View` and the drafts of that field from each page.
+
 ## A new declaration
 
 A pass record names the digest of its declaration. If a store has passes of an earlier declaration, give the files of that declaration in `Config.Earlier`. Only `Replay` reads them. Without these files, the replay gives `inputs-unavailable` for each such pass and for each later pass. Thus keep the files of each declaration that you activated.

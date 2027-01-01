@@ -1,0 +1,16 @@
+{
+  "id": "edit-no-revision",
+  "clauses": ["J-5", "J-6"],
+  "title": "A change has no expected revision. There is no default.",
+  "operation": "edit",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "edit": {"json": {"view": "member-card", "changes": [{"field": "member.branch", "value": "North"}], "checks": []}},
+  "pair": "edit-ok",
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-edit",
+    "input": "edit"
+  }
+}

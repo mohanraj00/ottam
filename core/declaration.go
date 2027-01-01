@@ -50,6 +50,7 @@ type declaration struct {
 	third     bool          // The declaration has the third form (Q-1).
 	calcs     []calculation // In the byte order of their IDs.
 	services  map[string]service
+	views     []view            // In the order of the declaration (J-1).
 	stepMeets map[string]string // The outcome that each step meets. Only in the third form.
 	warnings  value             // The array warnings of the vazhi check (C-5).
 }
@@ -74,6 +75,7 @@ const (
 	maxCalcText       = 1 << 20 // Also for the services.
 	maxServices       = 64
 	maxServiceFields  = 64
+	maxViews          = 256
 	maxChoiceValues   = 256
 	maxChoiceBytes    = 256
 	maxTextLength     = 65536
@@ -221,7 +223,7 @@ func declarationShape(top value) bool {
 	if top.text("ottam") != firstForm && !isArray(top, "calculations") {
 		return false
 	}
-	if third && !isArray(top, "services") {
+	if third && (!isArray(top, "services") || !isArray(top, "views") || slices.ContainsFunc(top.list("views"), func(v value) bool { return !viewShape(v) })) {
 		return false
 	}
 	for _, s := range top.list("services") {
@@ -284,6 +286,11 @@ func declarationIDs(top value) bool {
 	}
 	for _, c := range slices.Concat(top.list("calculations"), top.list("services")) {
 		if !isID(c.text("id")) || slices.ContainsFunc(c.list("fields"), func(path value) bool { return !isFieldPath(path.str) }) {
+			return false
+		}
+	}
+	for _, v := range top.list("views") {
+		if !isID(v.text("id")) || slices.ContainsFunc(v.list("bindings"), func(b value) bool { return !isFieldPath(b.text("field")) }) {
 			return false
 		}
 	}
@@ -416,7 +423,7 @@ func twice(items []string, id *smallest) {
 
 // duplicate is check 11 of C-2. The kinds have the order of the list after C-2 (C-6).
 func duplicate(top value) *refusal {
-	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs, serviceIDs []string
+	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs, serviceIDs, viewIDs []string
 	var fields, tasks smallest
 	for _, t := range top.list("fact_types") {
 		typeIDs = append(typeIDs, t.text("id"))
@@ -447,7 +454,16 @@ func duplicate(top value) *refusal {
 		serviceIDs = append(serviceIDs, s.text("id"))
 		twice(texts(value{items: s.list("fields")}), &fields)
 	}
-	var first, outcome, step, eventType, calc, served smallest
+	for _, v := range top.list("views") {
+		viewIDs = append(viewIDs, v.text("id"))
+		var paths []string
+		for _, b := range v.list("bindings") {
+			paths = append(paths, b.text("field"))
+		}
+		twice(paths, &fields)
+	}
+	var first, outcome, step, eventType, calc, served, shown smallest
+	twice(viewIDs, &shown)
 	twice(calcIDs, &calc)
 	twice(serviceIDs, &served)
 	twice(typeIDs, &first)
@@ -457,7 +473,7 @@ func duplicate(top value) *refusal {
 	for _, found := range []struct {
 		kind string
 		id   smallest
-	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}, {"service", served}} {
+	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}, {"service", served}, {"view", shown}} {
 		if found.id.found {
 			return refuseSubject("duplicate-id", "declaration", found.kind, found.id.id)
 		}
@@ -495,7 +511,7 @@ func inLimits(top value) bool {
 			return false
 		}
 	}
-	return len(top.list("calculations")) <= maxCalculations && len(top.list("services")) <= maxServices && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
+	return len(top.list("calculations")) <= maxCalculations && len(top.list("services")) <= maxServices && len(top.list("views")) <= maxViews && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
 		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
 }
 
@@ -562,7 +578,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		return nil, refuse("unknown-format", in)
 	}
 	for _, m := range top.members {
-		if !topParts[m.name] && !(m.name == "calculations" && marker.str != firstForm) && !(m.name == "services" && marker.str == thirdForm) {
+		if !topParts[m.name] && !(m.name == "calculations" && marker.str != firstForm) && !((m.name == "services" || m.name == "views") && marker.str == thirdForm) {
 			return nil, refuse("unknown-part", in)
 		}
 	}
@@ -603,6 +619,9 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		if _, held := d.services[s.id]; !held { // Check 11 refuses a second service with this ID.
 			d.services[s.id] = s
 		}
+	}
+	for _, item := range top.list("views") {
+		d.views = append(d.views, readView(item))
 	}
 	policies, _ := top.get("policies")
 	if limit, ok := policies.get("list_limit"); ok {
@@ -657,7 +676,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if d.third {
 		d.stepMeets = steps
 	}
-	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService smallest
+	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, notEditable smallest
 	ruled := map[string]bool{}
 	for _, n := range top.list("needs") {
 		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
@@ -689,6 +708,15 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		for _, path := range s.fields {
 			if d.fields[path] == nil {
 				unknownField.add(path)
+			}
+		}
+	}
+	for _, v := range d.views {
+		for _, b := range v.bindings {
+			if f := d.fields[b.field]; f == nil {
+				unknownField.add(b.field)
+			} else if b.edit && !slices.Contains(f.sources, "user") {
+				notEditable.add(b.field)
 			}
 		}
 	}
@@ -725,7 +753,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		reason, kind string
 		id           smallest
 	}{{"unknown-outcome", "outcome", unknownOutcome}, {"unknown-field", "field", unknownField}, {"unknown-step", "step", unknownStep},
-		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService}} {
+		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService}, {"edit-not-possible", "field", notEditable}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

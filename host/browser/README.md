@@ -57,7 +57,9 @@ Each method of a host gives a promise:
 | Method | Result |
 |---|---|
 | `submit(event)` | `{status: 'queued', sequence}`, `{status: 'duplicate'}` or `{status: 'refused', refusal}` |
-| `withdraw({id, field, unknownSources})` | The same. `unknownSources` is optional (G-12). |
+| `view(id)` | The values of a view of a `declaration/3` (J-4). An ID that the declaration does not have throws `Refused`. |
+| `submitEdit({id, source, type, edit})` | The same as `submit`. `edit` is an edit of one view (J-5). |
+| `withdraw({id, field, unknownSources})` | The same as `submit`. `unknownSources` is optional (G-12). |
 | `run()` | Nothing. It does each pass and each effect, until the queue is empty and no timer is due. |
 | `step()` | `false` when the queue has no event |
 | `tick()` | The number of timer events that went into the queue. The host starts no timer of the browser, so the page must call `tick` or `run`. |

@@ -18,13 +18,14 @@
 - the second form of the declaration, `declaration/2`, and the local calculations (#67);
 - the operations `pass-3` and `replay-3`, which keep the sources of each item of the state and of each pass record (section 18, #14);
 - the withdrawal of a value, with the start record and the operation `replay-4` (section 19, #14);
-- the third form of the declaration, `declaration/3`, with the proofs `saved` and `confirmed` of an outcome (section 21, #50). It is not released. The proof of a decision function and a period that occurs again are not in it.
+- the third form of the declaration, `declaration/3`, with the proofs `saved` and `confirmed` of an outcome (section 21, #50). It is not released. The proof of a decision function and a period that occurs again are not in it;
+- the views and the bindings of `declaration/3`, with the operations `view` and `edit` (section 22, #14).
 
 ## Conformance vectors
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal and the proof of an outcome. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 218 clauses, only vectors cite 144, 69 have a test entry, and 3 are exceptions for a later form. 13 clauses have a duty of the application, and 2 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 226 clauses, only vectors cite 151, 69 have a test entry, and 3 are exceptions for a later form. 14 clauses have a duty of the application, and 3 of them have no other rule.
 
 ## Core
 
@@ -35,6 +36,8 @@ The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits a
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 
 The core has the proof of an outcome (Q-1 to Q-13, #50). `core.StartServices` also takes the services of the application.
+
+The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View` gives the values of a declared view, and `core.Edit` changes an edit into a group for the admission gate. `Host.View` and `Host.SubmitEdit` use them. No example with components of a UI exists.
 
 The module has two commands:
 
@@ -76,7 +79,7 @@ After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this r
 
 ## Next
 
-- Stage 2: the views in `declaration/3`, the store on a device, and the measurement of the browser host on a phone (#14). The rest of #50 is also in this stage.
+- Stage 2: an example of the link with the components of mugham, the store on a device, and the measurement of the browser host on a phone (#14). The rest of #50 is also in this stage.
 
 ## Not yet done
 

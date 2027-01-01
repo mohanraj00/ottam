@@ -173,6 +173,21 @@ func (l loop) operate(ctx context.Context, operation, input string) (string, err
 	switch operation {
 	case "submit":
 		return status(l.host.Submit(ctx, []byte(input)))
+	case "submitEdit":
+		var e struct {
+			ID, Source, Type string
+			Edit             json.RawMessage
+		}
+		if err := json.Unmarshal([]byte(input), &e); err != nil {
+			return "", err
+		}
+		return status(l.host.SubmitEdit(ctx, host.Edit{ID: e.ID, Source: e.Source, Type: e.Type, Edit: e.Edit}))
+	case "view":
+		r, err := l.host.View(ctx, input)
+		if err == nil && r.Status != "ok" {
+			err = &host.Refusal{Operation: "view", Result: r}
+		}
+		return result(r, err)
 	case "withdraw":
 		var w host.Withdrawal
 		if err := json.Unmarshal([]byte(input), &w); err != nil {

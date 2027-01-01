@@ -1,0 +1,17 @@
+{
+  "id": "view-confirmed-fact",
+  "clauses": ["J-4"],
+  "title": "The branch is a fact from a proposal of a model that the person confirmed. A newer proposal of the model is open for it.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "6", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "South", "revision": "2", "source": "model", "event": "chat-3", "confirmed": "form-4"}], "proposals": [{"event": "chat-5", "id": "p1", "field": "member.branch", "value": "West", "source": "model"}], "tasks": [], "calculations": [], "sources": {"fields": ["member.branch"], "facts": ["8"], "proposals": ["8"], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "view": {"text": "branch-list"},
+  "expected": {
+    "status": "ok",
+    "view": "branch-list",
+    "sequence": "6",
+    "bindings": [{"field": "member.branch", "edit": "no", "value": "South", "source": "model", "revision": "2", "proposals": [{"event": "chat-5", "proposal": "p1", "value": "West"}]}]
+  }
+}

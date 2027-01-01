@@ -135,6 +135,17 @@
       return send('submit', this.#at, JSON.stringify(event));
     }
 
+    // The values that a view of the declaration shows (J-4). view is the ID of the view.
+    view(view) {
+      return send('view', this.#at, String(view));
+    }
+
+    // Sends what a person changed in one view (J-5), as the data of an event: {id, source, type, edit}. The result is the same as
+    // the result of submit. A refused edit changes nothing.
+    submitEdit(edit) {
+      return send('submitEdit', this.#at, JSON.stringify(edit));
+    }
+
     // Asks for the withdrawal of the value of a field (G-2): {id, field, unknownSources}.
     withdraw(withdrawal) {
       const {id, field, unknownSources} = withdrawal;

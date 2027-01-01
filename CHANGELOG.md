@@ -4,13 +4,18 @@ Each release has an entry. The newest entry is first.
 
 ## Unreleased
 
-- New form of the declaration, `declaration/3`, with the proof of each outcome (section 21, #50). This form is not complete before the release: the views of #14 also go in it.
+- New form of the declaration, `declaration/3`, with the proof of each outcome (section 21, #50).
   - Each need rule has the member `proof`. With `saved`, the admitted facts meet the outcome, as before. With `confirmed`, only the answer of a service of the application meets it. A statement of the person gives the status `reported`, and the step stays in the list.
   - An accepted action for such a step makes one effect of the new kind `service`. During the wait, a second action gets the new code `proof-pending`, and the step is not in the ranked list. The host never sends a request again by itself. After a lost answer, a new action of the person uses the same key.
   - New member `Config.Services` of the host with the types `host.Service` and `host.Answer`. New functions `core.StartServices`, `core.StartServicesJSON` and `core.IsID`. New codes of a refusal: `unknown-service`, `invalid-services` and `service-missing`.
   - Only `pass-3` accepts the form. The state can have the new member `proofs`, and `v0.3.0` refuses such a state. A declaration of an earlier form gives the same results as before.
   - The host checks a stored state with a `pending` effect before it starts a call (F-5). A state that is not valid, or a service effect that does not agree with the declaration, stops the loop with `invalid-state`. New function `core.CheckPending`.
-- The set has 545 conformance vectors. 72 of them show the proof of an outcome. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- The form `declaration/3` also has the member `views`: the link between the facts and the UI (section 22, #14). The member is mandatory, and it can be an empty array.
+  - A view has bindings. A binding names one field and says if the person can edit it in that view.
+  - The new operation `view` gives the values of a view from the state: the fact with its revision, and the open proposals of a model. It gives no value of a field that the view does not have.
+  - The new operation `edit` changes an edit of a person into a group of changes for the admission gate. It refuses a field with no binding and a field that the person cannot edit there. The gate decides, as for each other group. An edit has 1,048,576 bytes maximum, as an event has.
+  - New functions `core.View` and `core.Edit`, and new methods `Host.View` and `Host.SubmitEdit`. New codes of a refusal: `edit-not-possible`, `unknown-view`, `invalid-edit`, `unknown-binding` and `binding-read-only`.
+- The set has 594 conformance vectors. 72 of them show the proof of an outcome, and 49 show the link. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 - New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
 - `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).

@@ -1,0 +1,17 @@
+{
+  "id": "view-graph-mismatch",
+  "clauses": ["J-3"],
+  "title": "The bytes of the graph are not the bytes that the declaration names. The checks of C-2 come before the check of the state.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd"},
+  "graph": {"text": "{}"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "proposals": [{"event": "chat-3", "id": "p1", "field": "member.branch", "value": "South", "source": "model"}], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "2"], "proposals": ["4"], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "view": {"text": "member-card"},
+  "pair": "view-ok",
+  "expected": {
+    "status": "refused",
+    "reason": "graph-mismatch",
+    "input": "graph"
+  }
+}

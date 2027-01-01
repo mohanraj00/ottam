@@ -241,3 +241,31 @@ test('a service that is not registered refuses the start, and a service must be 
   await assert.rejects(start({...config, services: {renewals: config.services.renewals}}), (error) => error instanceof Refused && error.reason === 'service-missing');
   await assert.rejects(start({...config, services: {...config.services, renewals: 'r'}}), TypeError);
 });
+
+test('a view gives its values, and an edit goes through the gate', async () => {
+  const host = await start(serviceDesk(() => ({status: 'unknown'}), {decideGroup: () => ({decision: 'admit'})}));
+  await send(host, member('form-1'));
+  const branch = async () => {
+    const {value, revision} = (await host.view('member-card')).bindings.find((entry) => entry.field === 'member.branch');
+    return [value, revision];
+  };
+  const edit = (id, field, expected, view = 'member-card') => ({id, source: 'desk-app', type: 'member-form',
+    edit: {view, changes: [{field, expected_revision: expected, value: 'South'}], checks: []}});
+  assert.deepEqual(await branch(), ['North', '1']);
+  assert.equal((await host.submitEdit(edit('edit-1', 'member.branch', '1'))).status, 'queued');
+  await host.run();
+  assert.deepEqual(await branch(), ['South', '2']);
+  // The page had the revision 1, so the gate refuses the edit.
+  assert.equal((await host.submitEdit(edit('edit-2', 'member.branch', '1'))).status, 'queued');
+  await host.run();
+  assert.deepEqual(await branch(), ['South', '2']);
+  const before = (await host.state()).sequence;
+  for (const [field, view, reason] of [['member.branch', 'no-view', 'unknown-view'], ['member.name', 'member-card', 'unknown-binding']]) {
+    const refused = await host.submitEdit(edit('edit-3', field, '2', view));
+    assert.deepEqual([refused.status, refused.refusal.reason], ['refused', reason]);
+  }
+  assert.equal((await host.submitEdit({id: 'edit-4', source: 'desk-app', type: 'member-form'})).refusal.reason, 'invalid-edit');
+  await host.run();
+  assert.equal((await host.state()).sequence, before);
+  await assert.rejects(host.view('no-view'), (error) => error instanceof Refused && error.operation === 'view' && error.reason === 'unknown-view');
+});
