@@ -418,6 +418,13 @@ func (p *pass) metSources() set {
 			for _, path := range rule.fields {
 				sets = append(sets, of[path])
 			}
+			for _, t := range rule.tests {
+				for _, address := range p.s.itemsOf(t.typ) {
+					for _, name := range t.fields {
+						sets = append(sets, of[address+"."+name]) // The empty set for a field with no fact.
+					}
+				}
+			}
 		}
 	}
 	return union(sets...)

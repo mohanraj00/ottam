@@ -33,16 +33,17 @@ type proof struct {
 func proofShape(rule value) bool {
 	p, _ := rule.get("proof")
 	fields := len(rule.list("fields"))
+	_, tests := rule.get("items")
 	if !isString(p, "kind") || !isString(p, "period") {
 		return false
 	}
 	switch p.text("kind") {
 	case proofSaved:
-		return isObject(p, "kind", "period") && fields > 0
+		return isObject(p, "kind", "period") && (fields > 0 || tests)
 	case proofConfirmed:
 		return isObject(p, "kind", "period", "service") && isString(p, "service")
 	case proofDecided:
-		return isObject(p, "kind", "period", "calculation") && isString(p, "calculation") && fields == 0
+		return isObject(p, "kind", "period", "calculation") && isString(p, "calculation") && fields == 0 && !tests
 	}
 	return true // Check 7 gives the code of an unknown kind.
 }
@@ -72,7 +73,7 @@ func (p *pass) proofStatus(rule needRule) (string, *proof) {
 	if e := p.s.proofOf(rule.outcome, rule.service); e != nil {
 		return e.status, e
 	}
-	if len(rule.fields) > 0 && !slices.ContainsFunc(rule.fields, func(path string) bool { return !p.s.hasFact(path) }) {
+	if len(rule.fields)+len(rule.tests) > 0 && p.s.stated(rule, p.s.paths()) {
 		return "reported", nil
 	}
 	return "open", nil

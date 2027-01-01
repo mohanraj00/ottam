@@ -123,7 +123,7 @@ func (p *pass) itemCode(c value, next *state) string {
 	return ""
 }
 
-// changeItems does the steps of A-30 for a group. A change that fails A-29 does not reach the state of the pass.
+// changeItems does the steps of A-30 for a group, and then the changes of the lists (A-31). A change that fails A-29 does not reach the state of the pass.
 func (s *state) changeItems(group []value, event string) {
 	for _, c := range group {
 		address, change := c.get("item")
@@ -131,6 +131,10 @@ func (s *state) changeItems(group []value, event string) {
 			continue
 		}
 		at, held := s.itemAt(address.str)
+		if _, add := c.get("add"); add != held {
+			// A-30, step 3: the person confirmed a different list.
+			s.lists = slices.DeleteFunc(s.lists, func(l completeList) bool { return l.typ == scope(address.str) })
+		}
 		if _, add := c.get("add"); add {
 			if !held {
 				s.items = slices.Insert(s.items, at, item{address: address.str, event: event})
@@ -149,6 +153,7 @@ func (s *state) changeItems(group []value, event string) {
 		s.unknown = slices.DeleteFunc(s.unknown, func(u unknownAnswer) bool { return of(u.field) })
 		s.proposals = slices.DeleteFunc(s.proposals, func(o proposal) bool { return of(o.field) })
 	}
+	s.changeLists(group, event)
 }
 
 // itemList gives the member items (A-30).

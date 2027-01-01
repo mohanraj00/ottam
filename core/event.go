@@ -86,8 +86,15 @@ func groupShape(data value) bool {
 		_, ok := count(v.text("expected_revision"))
 		return isString(v, "expected_revision") && ok && isString(v, "field") && isPath(v.text("field"))
 	}
-	var ids, fields, items, gone []string
+	var ids, fields, items, gone, lists []string
 	for _, c := range data.list("group") {
+		if _, change := c.get("list"); change {
+			if !listChange(c) {
+				return false
+			}
+			ids, lists = append(ids, c.text("id")), append(lists, c.text("list"))
+			continue
+		}
 		if _, change := c.get("item"); change {
 			add := isObject(c, "id", "item", "source", "add") && isString(c, "add") && c.text("add") == "yes"
 			remove := isObject(c, "id", "item", "source", "remove") && isString(c, "remove") && c.text("remove") == "yes"
@@ -118,14 +125,15 @@ func groupShape(data value) bool {
 		}
 		fields = append(fields, c.text("field"))
 	}
-	return !hasTwice(ids) && !hasTwice(fields) && !hasTwice(items)
+	return !hasTwice(ids) && !hasTwice(fields) && !hasTwice(items) && !hasTwice(lists)
 }
 
-// namesItem tells if a submission has an item or a path of an item (A-28).
+// namesItem tells if a submission has an item, a list or a path of an item (A-28, A-31).
 func namesItem(data value) bool {
 	return slices.ContainsFunc(slices.Concat(data.list("proposals"), data.list("group"), data.list("checks")), func(v value) bool {
 		_, change := v.get("item")
-		return change || isItemPath(v.text("field"))
+		_, list := v.get("list")
+		return change || list || isItemPath(v.text("field"))
 	})
 }
 

@@ -338,10 +338,7 @@ func (p *pass) admit() {
 
 // met gives the outcomes of the needs with the status met, in byte order (S-1, S-2, Q-4).
 func (p *pass) met() []string {
-	have := map[string]bool{}
-	for _, f := range p.s.facts {
-		have[f.field] = true
-	}
+	have := p.s.paths()
 	out := []string{}
 	for _, rule := range p.d.needs {
 		if rule.calculation != "" {
@@ -356,7 +353,7 @@ func (p *pass) met() []string {
 			}
 			continue
 		}
-		if !slices.ContainsFunc(rule.fields, func(path string) bool { return !have[path] }) {
+		if p.s.stated(rule, have) {
 			out = append(out, rule.outcome)
 		}
 	}
@@ -451,6 +448,9 @@ func (p *pass) script(at int) {
 	}
 	if len(p.s.items) > 0 {
 		input = input.with("items", p.s.itemList())
+	}
+	if len(p.s.lists) > 0 {
+		input = input.with("complete_lists", p.s.listsValue())
 	}
 	out, ok := p.call(callScript, t.task, input, from, p.scriptShape)
 	if p.halted {
