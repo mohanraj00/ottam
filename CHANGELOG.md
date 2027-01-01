@@ -13,7 +13,7 @@ Each release has an entry. The newest entry is first.
 - The form `declaration/3` also has the member `views`: the link between the facts and the UI (section 22, #14). The member is mandatory, and it can be an empty array.
   - A view has bindings. A binding names one field and says if the person can edit it in that view.
   - The new operation `view` gives the values of a view from the state: the fact with its revision, and the open proposals of a model. It gives no value of a field that the view does not have.
-  - The new operation `edit` changes an edit of a person into a group of changes for the admission gate. It refuses a field with no binding and a field that the person cannot edit there. The gate decides, as for each other group.
+  - The new operation `edit` changes an edit of a person into a group of changes for the admission gate. It refuses a field with no binding and a field that the person cannot edit there. The gate decides, as for each other group. An edit has 1,048,576 bytes maximum, as an event has.
   - New functions `core.View` and `core.Edit`, and new methods `Host.View` and `Host.SubmitEdit`. New codes of a refusal: `edit-not-possible`, `unknown-view`, `invalid-edit`, `unknown-binding` and `binding-read-only`.
 - The form `declaration/3` can have the member `replies`: the fixed texts of a reply (section 23, #55). No model writes or selects a text.
   - A reply text has words and slots. Ottam fills a slot with the value of a fact, and a text that tells a saved or changed value must have a slot.
@@ -21,7 +21,7 @@ Each release has an entry. The newest entry is first.
   - The new operation `reply` gives the text and the card of the last reply, and only until the next event.
   - New function `core.Reply` and new method `Host.Reply`. New codes of a refusal: `ask-not-possible` and `no-reply`. New codes of a pass record: `stale-reply`, `unknown-text`, `invalid-reply-plan`, `missing-reply-value`, `score-not-positive`, `field-known` and `reply-too-long`.
 - The example `examples/library-desk/reply/` shows three replies with fixed text.
-- The set has 673 conformance vectors. 72 of them show the proof of an outcome, 47 show the link, and 81 show the plan of a reply. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- The set has 675 conformance vectors. 72 of them show the proof of an outcome, 49 show the link, and 81 show the plan of a reply. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 - New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
 - `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).

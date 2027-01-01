@@ -138,21 +138,35 @@ func planShape(data value) bool {
 		!slices.ContainsFunc(slices.Concat(parts.items, card.items), func(id value) bool { return !isID(id.str) })
 }
 
-// fill gives the text with the value of each slot (Z-7). The second result is false when a slot has no fact.
-func (s *state) fill(r replyText) (string, bool) {
+// filledSize gives the size of the text with the value of each slot, and it builds no text. A value can be in many slots, so the
+// caller checks the limit of Z-4 before fill. The second result is false when a slot has no fact.
+func (s *state) filledSize(r replyText) (int, bool) {
+	size := 0
+	for _, e := range r.entries {
+		size += len(e.words)
+		if e.field == "" {
+			continue
+		}
+		at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == e.field })
+		if at < 0 {
+			return 0, false
+		}
+		size += len(s.facts[at].value)
+	}
+	return size, true
+}
+
+// fill gives the text with the value of each slot (Z-7). Each slot has a fact, because filledSize found it.
+func (s *state) fill(r replyText) string {
 	out := ""
 	for _, e := range r.entries {
 		out += e.words
 		if e.field == "" {
 			continue
 		}
-		at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == e.field })
-		if at < 0 {
-			return "", false
-		}
-		out += s.facts[at].value
+		out += s.facts[slices.IndexFunc(s.facts, func(f fact) bool { return f.field == e.field })].value
 	}
-	return out, true
+	return out
 }
 
 // positive tells if a score of a list of vazhi is larger than 0. The score is a decimal with no limit on its digits.
@@ -202,13 +216,12 @@ func (p *pass) plan() (parts []value, card *value, code string) {
 		}
 	}
 	size := 0
-	filled := make([]string, len(plan))
-	for i, r := range plan {
-		text, ok := p.s.fill(r)
+	for _, r := range plan {
+		n, ok := p.s.filledSize(r)
 		if !ok {
 			return nil, nil, "missing-reply-value"
 		}
-		filled[i], size = text, size+len(text)
+		size += n
 	}
 	if shown != nil {
 		if code := p.offer(*shown); code != "" {
@@ -218,11 +231,11 @@ func (p *pass) plan() (parts []value, card *value, code string) {
 	if size > maxReplyContent {
 		return nil, nil, "reply-too-long"
 	}
-	for i, r := range plan[:len(ids)] {
-		parts = append(parts, obj("id", r.id, "kind", r.kind, "text", filled[i]))
+	for _, r := range plan[:len(ids)] {
+		parts = append(parts, obj("id", r.id, "kind", r.kind, "text", p.s.fill(r)))
 	}
 	if shown != nil {
-		v := obj("id", shown.id, "step", shown.step, "ask", strs(shown.ask), "text", filled[len(ids)])
+		v := obj("id", shown.id, "step", shown.step, "ask", strs(shown.ask), "text", p.s.fill(*shown))
 		card = &v
 	}
 	return parts, card, ""

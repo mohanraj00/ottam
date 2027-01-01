@@ -63,7 +63,7 @@ In this specification, these terms have one meaning:
 
 | Reason code | A refusal has this code when | Subject | Clauses |
 |---|---|---|---|
-| `file-too-large` | A declaration or an activation record has more than 1,048,576 bytes. | | C-2, H-3 |
+| `file-too-large` | A declaration, an activation record, an event or an edit has more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6 |
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
@@ -1602,12 +1602,13 @@ Of two results for one user, the result with the larger `sequence` is newer. A p
 | Order | Check | Input | Reason code |
 |---|---|---|---|
 | 1 | The checks of C-2 pass. | The input of C-2 | The code of C-2 |
-| 2 | `edit` is JSON that N-1 permits, and it has the shape of J-5. | `edit` | `invalid-edit` |
-| 3 | The declaration has the view. | `edit` | `unknown-view` |
-| 4 | The view has a binding for each field of `changes` and of `checks`. | `edit` | `unknown-binding` |
-| 5 | The binding of each field of `changes` has `edit` `yes`. | `edit` | `binding-read-only` |
+| 2 | `edit` has 1,048,576 bytes maximum. The core does this check before it reads the JSON. | `edit` | `file-too-large` |
+| 3 | `edit` is JSON that N-1 permits, and it has the shape of J-5. | `edit` | `invalid-edit` |
+| 4 | The declaration has the view. | `edit` | `unknown-view` |
+| 5 | The view has a binding for each field of `changes` and of `checks`. | `edit` | `unknown-binding` |
+| 6 | The binding of each field of `changes` has `edit` `yes`. | `edit` | `binding-read-only` |
 
-The subject of the checks 4 and 5 is the field, with the kind `field`. If a check fails for two fields or more, the subject is the smallest path in byte order.
+The subject of the checks 5 and 6 is the field, with the kind `field`. If a check fails for two fields or more, the subject is the smallest path in byte order.
 
 **J-7.** The result of `edit` MUST be `ok` with exactly the members `status`, `view` and `data`. `data` is a group of E-7: `group` has one change for each entry of `changes`, in the same order, and `checks` is the array `checks` of the edit. A change has the ID `p1` for the first entry, `p2` for the second entry and so on, the source `user`, and `field`, `expected_revision`, and `value` or `remove` of the entry. The core MUST NOT change a value.
 

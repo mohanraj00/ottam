@@ -109,6 +109,9 @@ func Edit(declaration, graph, table, edit []byte) Result {
 	if fault != nil {
 		return fault.result()
 	}
+	if len(edit) > maxBytes {
+		return refuse("file-too-large", in).result()
+	}
 	v, err := readJSON(edit)
 	if err != nil || !editShape(v) {
 		return refuse("invalid-edit", in).result()

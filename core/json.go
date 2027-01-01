@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	maxBytes = 1 << 20 // C-4, H-3, E-3: the size of a declaration, an activation record and an event.
+	maxBytes = 1 << 20 // C-4, H-3, E-3: the size of a declaration, an activation record, an event and an edit (J-6).
 	maxDepth = 8       // N-1, vazhi F-4.
 )
 
