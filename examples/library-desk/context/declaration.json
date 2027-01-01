@@ -186,6 +186,11 @@
       "type": "desk-reply",
       "kind": "reply",
       "listeners": []
+    },
+    {
+      "type": "desk-display",
+      "kind": "display",
+      "listeners": []
     }
   ],
   "policies": {

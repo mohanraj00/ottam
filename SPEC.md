@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text, the context of a model call and the check of its output.
+This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text, the context of a model call, the check of its output and the display of a reply.
 
 ## 1. Conventions
 
@@ -40,6 +40,7 @@ Each clause has an ID: a prefix of one or two letters, a hyphen and a number, fo
 | `I` | Screen of a free text |
 | `CX` | Context of a model call |
 | `MT` | Output of a model |
+| `DS` | Display of a reply |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -100,7 +101,7 @@ In this specification, these terms have one meaning:
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5, MT-3 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5, MT-3, DS-6 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
@@ -111,8 +112,8 @@ In this specification, these terms have one meaning:
 | `service-missing` | The application did not register a service of the declaration. | subject | Q-13 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
-| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5, MT-3 |
-| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context` and `model-output`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5, MT-3, DS-6 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context`, `model-output` and `display`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3, DS-6 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
 | `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
@@ -152,6 +153,7 @@ In this specification, these terms have one meaning:
 | `output-citation` | A text of a model cites a passage that its part does not have, cites a passage two times, or cites no passage when its part has one. | subject | MT-3, MT-6 |
 | `output-too-large` | The texts of a model, with the values and the card, are above the limit. | | MT-3 |
 | `output-step` | A model selected a step that is not in the list. | | MT-3 |
+| `no-display` | The last event of the state is not a display, or it does not pass the checks of DS-3. | | DS-6 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -184,7 +186,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `actor-refused` | The decision of the application on an action is `deny`. | U-2, U-3 |
 | `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
 | `vazhi-refused` | The vazhi `act` or `suggest` operation refuses. | U-2, U-6 |
-| `task-active` | The task of the step of an action or of a card has an `active` instance. | U-2, Z-4 |
+| `task-active` | The task of the step of an action or of a card has an `active` instance. | U-2, Z-4, DS-3 |
 | `proof-pending` | The outcome of the step of an action waits for the result of a service. | Q-6 |
 | `service-input-missing` | The state has no fact for a field that the service of an action reads. | Q-6 |
 | `proof-mismatch` | The result of a service names a different request key. | Q-9 |
@@ -193,14 +195,23 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `period-not-current` | The event of a new period does not name the current proof of its outcome. | Q-18 |
 | `service-unknown` | It is not known if the service did the work. | Q-9 |
 | `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state, or a newer `rank` effect exists. | U-6 |
-| `not-in-list` | A suggested step or the step of a card is not in the list after the list limit. | U-6, Z-4 |
-| `stale-reply` | The state changed after the application made the plan of a reply, or the list of its card waits for a newer one. | Z-4 |
-| `unknown-text` | A plan names a reply text that the declaration does not have. | Z-4 |
-| `invalid-reply-plan` | The texts of a plan do not go together. | Z-4 |
-| `missing-reply-value` | The state has no fact for a slot of a plan. | Z-4 |
-| `score-not-positive` | The score of the step of a card is 0 or less. | Z-4 |
-| `field-known` | A card asks for a field that has a fact. | Z-4 |
-| `reply-too-long` | The texts of a reply, with their values, are above the limit. | Z-4 |
+| `not-in-list` | A suggested step or the step of a card is not in the list after the list limit. | U-6, Z-4, DS-3 |
+| `stale-reply` | The state changed after the application made the plan of a reply, or the list of its card waits for a newer one. | Z-4, DS-3 |
+| `unknown-text` | A plan names a reply text that the declaration does not have. | Z-4, DS-3 |
+| `invalid-reply-plan` | The texts of a plan do not go together. | Z-4, DS-3 |
+| `missing-reply-value` | The state has no fact for a slot of a plan. | Z-4, DS-3 |
+| `score-not-positive` | The score of the step of a card is 0 or less. | Z-4, DS-3 |
+| `field-known` | A card asks for a field that has a fact. | Z-4, DS-3 |
+| `reply-too-long` | The texts of a reply, with their values, are above the limit. | Z-4, DS-3 |
+| `nothing-to-show` | A display has no part and no card, or it names a function and has no part. | DS-3 |
+| `unknown-function` | A display names a function that the declaration does not have for the use `reply`. | DS-3 |
+| `context-disclosure` | A display names a function with the route `remote`. | DS-3 |
+| `context-undeclared` | A display has a reply text that its function does not declare. | DS-3 |
+| `output-parts` | The output in a display does not have exactly the parts of the plan in their order. | MT-3, DS-3 |
+| `output-slot` | A text in a display has a wrong or a missing slot. | MT-3, DS-3 |
+| `output-question` | A text in a display has a question mark that its kind does not permit. | MT-3, DS-3 |
+| `output-citation` | A text in a display has a wrong or a missing citation. | MT-3, DS-3 |
+| `output-too-large` | The texts of a display, with the values and the card, are above the limit. | MT-3, DS-3 |
 
 ## 3. Names, values and JSON
 
@@ -251,6 +262,7 @@ The length of a text value is the number of its bytes in UTF-8.
 | `suggestion` | A suggested step ID, for example from a model |
 | `timer` | A timer that is due |
 | `reply` | The plan of one reply. Only in the third form (Z-3). |
+| `display` | The display of one reply. Only in the third form (DS-1). |
 | `period` | The start of a new period for an outcome. Only in the third form (Q-17). |
 
 A listener is a task that reads each event of the type.
@@ -264,7 +276,7 @@ A listener is a task that reads each event of the type.
 - the models and the disclosure gate;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages` and `passage_sources`, and the event kinds `reply` and `period` with the code `unknown-kind`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages` and `passage_sources`, and the event kinds `reply`, `display` and `period` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -484,6 +496,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
 | `reply` | The application, for the plan of one reply | `after`, `parts` and `card` | E-6, Z-3 |
+| `display` | The application, for the display of one reply | `after`, `parts`, `card`, `function` and `output` | E-6, DS-1 |
 | `period` | The application, for a new period of an outcome | `outcome` and `proof` | E-6, Q-17 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
@@ -498,7 +511,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
 | 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
-| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply` or `period`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply`, `display` or `period`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
 A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
@@ -515,6 +528,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
 | `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
+| `display` | The members of `reply`, and `function`, an array with 0 or 1 ID, and `output`, an array with 0 or 1 object in the shape of MT-1. The two arrays have the same number of entries. |
 | `period` | `outcome` and `proof`, each an ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
@@ -590,7 +604,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply or of a refused group to a listener (U-2, U-6, Z-5, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply, of a refused display or of a refused group to a listener (U-2, U-6, Z-5, DS-4, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -1275,6 +1289,7 @@ The set of each fact and of each open proposal has its own field, or it is `all`
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
 | `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. |
+| `display` | With an output: `all`, because a model can write words of the message of the person, and ottam does not know their fields. With no output: the set of `reply`. |
 | `period` | The set of the entry of `proofs` with the outcome and the key of the event. If the state has no such entry, `all`. |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
@@ -1394,12 +1409,13 @@ Each other item stays with its value, its revision and its set. An effect that s
 
 **G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
 
-The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
+The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` or `display` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
 
 | Kind | New values |
 |---|---|
 | `suggestion` | `suggested` is an empty array. The other members stay. |
 | `reply` | `parts` and `card` are empty arrays. The other members stay. |
+| `display` | `parts`, `card`, `function` and `output` are empty arrays. The other members stay. |
 | `period` | `proof` is `e0-1`. The other members stay. No entry has that key (F-3), so its pass gives `period-not-current`. |
 | `result`, `timer` | `source` is `host`, `type` is `effect-result`, `time` is the time of the withdrawal event, and `data` is `{"effect": "e0-1", "result": {"call": "none"}}`. No effect has that ID (F-3), so its pass gives `unknown-effect`. |
 
@@ -1427,7 +1443,7 @@ The start record MUST NOT have a member that names the field of the withdrawal, 
 
 After an error of the transaction, the host MUST read the sequence of the last commit again. If the store does not have the withdrawal, the host does it again from a new read with a new key. After the transaction, the host MUST NOT put a result in the queue for an effect that is not in the state. A host MUST NOT keep a result of a call after it returned or lost the role of the writer. It MUST NOT keep a copy of a record after the operation that read the record. The store keeps the ID of each erased event, so a second copy of it gets `duplicate` (E-5).
 
-The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass. The host MUST do the same for each reply that is the next event and whose `after` is not the sequence of the state. Its plan is stale, and it can tell a value that a withdrawal erased.
+The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass. The host MUST do the same for each reply and each display that is the next event and whose `after` is not the sequence of the state. Its plan is stale, and it can tell a value that a withdrawal erased.
 
 **G-9.** The host MUST use the operation `replay-4` for a store that has a start record. Each pass record of such a store is a `record/3` (G-6). The operation takes these inputs: `files` of Y-2, `last`, the sequence of the last commit (P-15), `events`, each event of the store that has a pass, `records`, the pass records, `keys`, the key of each pass, `starts`, the start records, and `start_keys`, the key of each start record. Each array is in the order of the sequences. The operation MUST do these checks in this order, and each one gives the reason code `invalid-replay-input`:
 
@@ -1825,7 +1841,7 @@ Thus a reply is current only until the next event: a new message, an edit, a sto
 
 **Z-9.** These are duties of the application:
 
-- It MUST get the reply from the operation `reply`, or from `model-output` (MT-7), immediately before it shows it, and it MUST show the parts and the card of one result together. After `no-reply`, it MUST NOT show an earlier result as new.
+- It MUST get the reply from the operation `reply`, from `model-output` (MT-7) or from `display` (DS-7), immediately before it shows it, and it MUST show the parts and the card of one result together. After `no-reply`, it MUST NOT show an earlier result as new.
 - It MUST NOT show a score, and it MUST NOT give a score as a reason.
 - It MUST NOT offer a step that the person refused or paused. Ottam does not know these states in this form.
 - It MUST show a text as plain text, because a value of a person is in it.
@@ -2041,7 +2057,7 @@ The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte
 
 **CX-8.** The result MUST be `ok` with exactly these members: `status`, `function`, the ID of the function, `event`, the ID of the event, `sequence`, the sequence of the state, `context`, a string with the exact bytes of the context, `sizes`, an object with the number of the bytes of each part, and `size`, the number of the bytes of the full context. Each number is a count. A refusal MUST NOT have a part of the context.
 
-**CX-9.** The operation changes no state, and no pass record has its result in this form. It is a pure function of its inputs. Thus the same inputs give the same bytes again with no model.
+**CX-9.** The operation changes no state, and no pass record has its result. The record of a display names the inputs that the core selected (DS-5). It is a pure function of its inputs. Thus the same inputs give the same bytes again with no model.
 
 **CX-10.** These are duties of the application:
 
@@ -2121,11 +2137,11 @@ The subject of the checks 10, 11 and 12 has the kind `text`. It is the first tex
 
 The result for the use `select` MUST be `ok` with exactly the members `status`, `function`, `event`, `sequence` and `step`, the array of the output. A selected step is not yet an offer: the application puts it in a plan, and the plan must pass Z-4, which also refuses a score of 0 or less.
 
-**MT-8.** The operation changes no state, and no pass record has the output or its result in this form. Thus a replay shows that ottam accepted the plan. It does not show if the person saw the fixed text or the text of a model.
+**MT-8.** The operation changes no state, and it makes no pass record. Only an event of the kind `display` records which text ottam released (section 27). Without that event, a replay shows that ottam accepted the plan, and not if the application used the text of a model.
 
 **MT-9.** These are duties of the application:
 
-- It MUST call `model-output` immediately before it shows the text, and it MUST show the parts and the card of one result together.
+- It MUST call `model-output`, or `display` for an accepted display (DS-6), immediately before it shows the text, and it MUST show the parts and the card of one result together.
 - After a refusal, it MUST NOT show a part of the output. It shows the result of `reply` for the same plan, if that plan is still current.
 - It MUST NOT call the model a second time for the same plan because the output was refused.
 - It MUST show a text as plain text. A model and a person can each write characters of a markup.
@@ -2152,3 +2168,75 @@ With `"cites": []`, the same output is refused, and the application shows the fi
 ```json
 {"status": "refused", "reason": "output-citation", "input": "output", "subject": {"kind": "text", "id": "hours"}}
 ```
+
+## 27. Display of a reply
+
+The record of a plan (Z-5) shows that ottam accepted the plan. It does not show if the person got the fixed text or the text of a model. In this section, the application asks ottam to release one text, and the pass record keeps which one. An application can use sections 23, 25 and 26 without this section.
+
+**DS-1.** An event of the kind `display` asks for the display of one reply. The third form adds this kind to D-8. The members of `data` are:
+
+- `after`, the sequence of the state from which the application got the text: the member `sequence` of the result of `reply` or of `model-output`;
+- `parts` and `card`, with the values of the plan (Z-3);
+- `function`, the ID of the function whose model wrote the text, or an empty array for the fixed text;
+- `output`, the output of that model (MT-1) that `model-output` accepted, or an empty array for the fixed text.
+
+**DS-2.** The output is in the event, as the model wrote it, with its slots. The event has no value of a slot. The model can write a value in its words, so the event is data of the person.
+
+**DS-3.** The pass of a display MUST do these checks in this order, with the state before the pass. The first check that fails refuses the display and gives the code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The checks of Z-4 pass for `after`, `parts` and `card`. | The code of the check |
+| 2 | The plan has a part or a card. With a function, it has a part. | `nothing-to-show` |
+| 3 | With a function: the declaration has the function, and its use is `reply`. | `unknown-function` |
+| 4 | With a function: its route is `device`. | `context-disclosure` |
+| 5 | With a function: it has each text of `parts`. | `context-undeclared` |
+| 6 | With a function: the output passes the checks 9 to 13 of MT-3, in their order. | The code of the check |
+
+**DS-4.** If each check passes, the display is accepted, and the pass gives the event to the listeners of its type (P-10). The checks change no state and make no effect. The pass has only the state, and the state has no plan. Thus the pass does not compare the display with an earlier event of the kind `reply`. It does each check of a plan again.
+
+**DS-5.** The record of the pass MUST have the member `display`, an object with these members and no other:
+
+| Member | Value | Present |
+|---|---|---|
+| `parts` and `card` | The values of the event | Always |
+| `by` | `fixed` or `model` | Always |
+| `function` | The ID of the function | Only with `by` `model` |
+| `fields` | The paths of the fields that CX-6 selects, in the order of CX-7 | Only for an accepted display with `by` `model` |
+| `passages` | The IDs of the passages that CX-6 selects, in the order of CX-7 | Only for an accepted display with `by` `model` |
+| `cites` | An array with one array for each part: the IDs of `cites`, in their order | Only for an accepted display with `by` `model` |
+| `result` | `accepted` or `refused` | Always |
+| `code` | The code of DS-3 | Only for a refused display |
+
+No other record has this member. Its place in the order of Y-7 is directly after `reply`. The record has no text and no value. The revisions in `facts`, the declaration and the event give the exact text again. A replay does the checks of DS-3 again from the event, and it calls no model.
+
+The record does not have the size or a digest of the context. The pass does not have the message of the person or the text of a source, so it cannot make the context again. Thus the record shows which inputs the core selects for this plan. It does not prove which bytes the model got.
+
+**DS-6.** The operation `display` gives the text of the last display. It is a pure function of the inputs `declaration`, `graph`, `table`, `state` and `event`. The core MUST do the checks 1 to 4 of Z-6, and then this check: the event has the kind `display`, `after` is the sequence of the event minus 1, and the event passes the checks of DS-3 with this state, apart from the comparison of `after`. If this check fails, the operation MUST refuse with `no-display` and the input `event`. Thus a display is current only until the next event, as a reply is.
+
+**DS-7.** The result of `display` MUST be `ok` with exactly these members: `status`, `display`, the ID of the event, `sequence`, the sequence of the state, `by`, `function` only with `by` `model`, `parts`, and `card` only when the plan has a card. With `by` `fixed`, `parts` and `card` have the form of Z-7. With `by` `model`, they have the form of MT-7.
+
+**DS-8.** A withdrawal erases the event and the record of a display with a model. It erases those of a display with the fixed text when the state before its pass had the field in a set (V-5, G-6).
+
+**DS-9.** These are duties of the application:
+
+- It MUST send a display only for a text that it is ready to show. After the pass, it MUST show the result of `display` immediately, and it MUST NOT show a text of a refused display.
+- The record shows that ottam released the text. It does not prove that the person saw it. The application MUST NOT say more than that.
+- After a refused display, it can send a new plan. It MUST NOT send the same output with a different `after`, because the model wrote it for the earlier state.
+
+Example: the member of section 26 gets the text of the model. The plan has the sequence 5, and the application sends this event:
+
+```json
+{"id": "display-6", "source": "desk-app", "type": "desk-display",
+ "data": {"after": "5", "parts": ["hours"], "card": [], "function": ["hours"],
+  "output": [{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}]}]}}
+```
+
+The record of the pass has this member:
+
+```json
+{"display": {"parts": ["hours"], "card": [], "by": "model", "function": "hours",
+  "fields": ["member.branch"], "passages": ["p1"], "cites": [["p1"]], "result": "accepted"}}
+```
+
+If the member changes the branch first, the state has a later sequence. The record then has the result `refused` with the code `stale-reply`, and the application makes a new plan.

@@ -125,7 +125,8 @@ func ModelOutput(declaration, graph, table, state, event, call, output []byte) R
 	if !ok {
 		return refuse("invalid-output", "output").result()
 	}
-	parts, card, fault := d.modelParts(f, s, e, written)
+	_, card, _ := currentPlan(d, s, e)
+	parts, fault := d.modelParts(f, s, texts(value{items: e.data.list("parts")}), card, written)
 	if fault != nil {
 		return fault.result()
 	}
@@ -136,12 +137,11 @@ func ModelOutput(declaration, graph, table, state, event, call, output []byte) R
 	return Result{Status: "ok", json: out}
 }
 
-// modelParts does the checks 9 to 13 of MT-3 and gives the members parts and card of MT-7. The plan of the event is current, and
-// the function declares each of its texts.
-func (d *declaration) modelParts(f function, s *state, e *event, written []modelText) ([]value, *value, *refusal) {
-	plan := texts(value{items: e.data.list("parts")})
+// modelParts does the checks 9 to 13 of MT-3 and gives the member parts of MT-7. plan has the IDs of the parts of an accepted plan,
+// and card has its card. The function declares each text of the plan.
+func (d *declaration) modelParts(f function, s *state, plan []string, card *value, written []modelText) ([]value, *refusal) {
 	if !slices.EqualFunc(plan, written, func(id string, m modelText) bool { return id == m.id }) {
-		return nil, nil, refuse("output-parts", "output")
+		return nil, refuse("output-parts", "output")
 	}
 	permitted := func(id string) []string {
 		return f.texts[slices.IndexFunc(f.texts, func(t functionText) bool { return t.id == id })].passages
@@ -156,11 +156,10 @@ func (d *declaration) modelParts(f function, s *state, e *event, written []model
 	} {
 		for i := range written {
 			if !check.passes(&written[i]) {
-				return nil, nil, refuseSubject(check.code, "output", "text", written[i].id)
+				return nil, refuseSubject(check.code, "output", "text", written[i].id)
 			}
 		}
 	}
-	_, card, _ := currentPlan(d, s, e)
 	size := 0
 	if card != nil {
 		size = len(card.text("text"))
@@ -170,7 +169,7 @@ func (d *declaration) modelParts(f function, s *state, e *event, written []model
 		size += n
 	}
 	if size > maxReplyContent {
-		return nil, nil, refuse("output-too-large", "output")
+		return nil, refuse("output-too-large", "output")
 	}
 	var parts []value
 	for _, m := range written {
@@ -182,5 +181,5 @@ func (d *declaration) modelParts(f function, s *state, e *event, written []model
 		}
 		parts = append(parts, obj("id", m.id, "kind", d.replies[m.id].kind, "text", s.fill(replyText{entries: m.spans}), "cites", cites))
 	}
-	return parts, card, nil
+	return parts, nil
 }

@@ -9,9 +9,13 @@ The member writes: Use North. When do you close?
     from desk-hours v1, bytes 0 to 22
   model text: The branch is now North.
   model text refused: output-slot
+  display: text of the model
+    The desk closes at 18:00.
+    The branch is now North.
 
 The member changes the branch to West. A new context and the first output come too late.
   function desk-writer: no context, no-reply
   model text refused: output-stale
+  display: refused
 
-Replay: 7 passes, each one equal
+Replay: 9 passes, each one equal

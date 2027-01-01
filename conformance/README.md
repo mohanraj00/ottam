@@ -31,6 +31,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-replies.declaration.json` | The declaration `desk-3` with an event type of the kind `reply` and ten reply texts. |
 | `desk-3-functions.declaration.json` | The declaration `desk-3-replies` with the reply text `hours`, four functions, two passages and two sources. The digests of the sources are the SHA-256 values of the texts `North closes at 18:00.` and `A loan is 21 days. Café guests can read here.` with no line end. |
+| `desk-3-display.declaration.json` | The declaration `desk-3-functions` with the event type `desk-display` |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -54,6 +55,7 @@ These digests occur in the vectors:
 | `desk-3-version-2.declaration.json` | `sha256:d146e630d0b164054494d62ab1f5aa99586a525c15d6014eec3ddf68d1706707` |
 | `desk-3-replies.declaration.json` | `sha256:1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54` |
 | `desk-3-functions.declaration.json` | `sha256:977ecfde99427377cabddb1efa711c314f549cd9f5a8d63299ab7c7f0a6d7b82` |
+| `desk-3-display.declaration.json` | `sha256:c6a77b790f503dcbf7420d579ff4fa22679c6b6f39760aeebb2eaf60e2aac166` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |
@@ -72,7 +74,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `edit` or `screen`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `display`, `edit` or `screen`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -88,6 +90,7 @@ The inputs of each operation have these names. The specification uses the same n
 | `reply` | `declaration`, `graph`, `table`, `state`, `event` | Z-6 |
 | `context` | `declaration`, `graph`, `table`, `state`, `event`, `call`, `sources` | CX-5 |
 | `model-output` | `declaration`, `graph`, `table`, `state`, `event`, `call`, `output` | MT-3 |
+| `display` | `declaration`, `graph`, `table`, `state`, `event` | DS-6 |
 | `edit` | `declaration`, `graph`, `table`, `edit` | J-6 |
 | `screen` | `rules`, and `text`, the bytes of a free text | I-1 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
@@ -101,7 +104,7 @@ The inputs of each operation have these names. The specification uses the same n
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6), and one with no member `services` is a start with no registered service (Q-13). The inputs `scripts`, `calculations`, `services` and `calls` are JSON texts: the array of H-5, the array of H-6, the array of Q-13 and the array of P-8.
 
-The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action` and of `suggestion`, and each entry of `codes`.
+The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action`, of `suggestion`, of `period`, of `reply` and of `display`, and each entry of `codes`.
 
 ## Input
 

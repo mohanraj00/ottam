@@ -132,6 +132,11 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.Reply(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event), nil
+	case "display":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event) {
+			return core.Result{}, fault
+		}
+		return core.Display(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event), nil
 	case "context":
 		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event, c.Call, c.Sources) {
 			return core.Result{}, fault

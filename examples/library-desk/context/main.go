@@ -154,6 +154,36 @@ func (d desk) model(ctx context.Context, sequence, output string) error {
 	return nil
 }
 
+// display asks ottam to release the output of the model, and it shows the released text (section 27). The pass record then says that
+// the text came from a model.
+func (d desk) display(ctx context.Context, id, after, output string) error {
+	err := d.send(ctx, id, "desk-display", map[string]any{"after": after, "parts": []string{"hours", "branch-changed"}, "card": []string{},
+		"function": []string{"desk-writer"}, "output": []json.RawMessage{json.RawMessage(output)}})
+	if err != nil {
+		return err
+	}
+	r, ok, err := d.h.Display(ctx)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		fmt.Fprintln(d.out, "  display: refused")
+		return nil
+	}
+	var shown struct {
+		By    string
+		Parts []struct{ Text string }
+	}
+	if err := json.Unmarshal(r.JSON(), &shown); err != nil {
+		return err
+	}
+	fmt.Fprintln(d.out, "  display: text of the", shown.By)
+	for _, part := range shown.Parts {
+		fmt.Fprintln(d.out, "   ", part.Text)
+	}
+	return nil
+}
+
 func run(ctx context.Context, out io.Writer) error {
 	graph, err := os.ReadFile("graph.json")
 	if err != nil {
@@ -212,6 +242,9 @@ func run(ctx context.Context, out io.Writer) error {
 			return err
 		}
 	}
+	if err := d.display(ctx, "display-1", sequence, goodOutput); err != nil {
+		return err
+	}
 
 	fmt.Fprintln(out, "\nThe member changes the branch to West. A new context and the first output come too late.")
 	if err := d.say(ctx, "chat-2", "member.branch", "West"); err != nil {
@@ -221,6 +254,9 @@ func run(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	if err := d.model(ctx, sequence, goodOutput); err != nil {
+		return err
+	}
+	if err := d.display(ctx, "display-2", sequence, goodOutput); err != nil {
 		return err
 	}
 

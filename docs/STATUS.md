@@ -23,7 +23,8 @@
 - the plan of a reply with fixed text, with the event kind `reply` and the operation `reply` (section 23, #55). It has no model;
 - an optional screen for a free text, the operation `screen` (section 24, #57). It is not released;
 - the context of a model call on the device, the operation `context` (section 25, #58). It is not released;
-- the check of the output of a model, the operation `model-output` (section 26, #58). It is not released.
+- the check of the output of a model, the operation `model-output` (section 26, #58). It is not released;
+- the display of a reply, the event kind `display` and the operation `display` (section 27, #58). It is not released.
 
 ## Conformance vectors
 
@@ -33,7 +34,7 @@ The [requirement map](../conformance/README.md#requirement-map) has an entry for
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `screen`, `context`, `model-output`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `screen`, `context`, `model-output`, `display`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
 The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
 
@@ -51,7 +52,9 @@ The core has the first part of the context of a model call (CX-1 to CX-10, #58).
 
 The core has the check of the output of a model (MT-1 to MT-9, #58). `core.ModelOutput` and `Host.ModelOutput` check the slots, the question marks and the citations of a text, or a selected step, and they put the values of the facts into the text. The check finds no wrong fact. No test with a real model exists.
 
-These parts of #58 are not done: earlier turns of a chat, the other states of a field, the record and the replay of a context and of an output, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
+The core has the display of a reply (DS-1 to DS-9, #58). The application asks ottam to release a text, and the pass record says if it is the fixed text or the text of a model, with the selected fields and passages. `core.Display` and `Host.Display` give the released text. The record has no size and no digest of the context.
+
+These parts of #58 are not done: earlier turns of a chat, the other states of a field, a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 
 The module has two commands:
 

@@ -590,7 +590,7 @@
     "Z-9": {
       "duty": {
         "party": "application",
-        "text": "It MUST get the reply from the operation `reply`, or from `model-output` (MT-7), immediately before it shows it, and it MUST show the parts and the card of one result together.",
+        "text": "It MUST get the reply from the operation `reply`, from `model-output` (MT-7) or from `display` (DS-7), immediately before it shows it, and it MUST show the parts and the card of one result together.",
         "reason": "The page is code of the application. Ottam gives the text and the card of the current reply, and it does not see the page. The clause has five more duties: no score, no step that the person refused, plain text, no value in the ID of a text, and the acceptance of the texts by a person."
       }
     },
@@ -676,6 +676,27 @@
         "party": "application",
         "text": "After a refusal, it MUST NOT show a part of the output. It shows the result of `reply` for the same plan, if that plan is still current.",
         "reason": "The application shows the text, and ottam does not see the page. The clause has more duties: the check immediately before the display, no second call for one plan, plain text, no intent from a selected step, no output in a log, and a comparison by a person."
+      }
+    },
+    "DS-5": {
+      "tests": [
+        {"tier": "unit", "test": "host/display_test.go::TestDisplay"},
+        {"tier": "vector", "test": "display-model-request"}
+      ],
+      "fault": "The record has a text or a value, or it says that the fixed text was released when it was the text of a model."
+    },
+    "DS-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/display_test.go::TestDisplay"},
+        {"tier": "vector", "test": "withdraw-queued-display"}
+      ],
+      "fault": "The store has the text of a model after a withdrawal. The test searches each record for a planted word."
+    },
+    "DS-9": {
+      "duty": {
+        "party": "application",
+        "text": "The record shows that ottam released the text. It does not prove that the person saw it. The application MUST NOT say more than that.",
+        "reason": "The page is code of the application, and ottam does not see it. The clause has more duties: a display only for a text that is ready, no text of a refused display, and no second use of an output for a later state."
       }
     }
   }

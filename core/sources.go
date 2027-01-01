@@ -338,7 +338,10 @@ func (p *pass) eventSources() set {
 			sets = append(sets, open[[2]string{item.text("event"), item.text("proposal")}])
 		}
 		from = union(sets...)
-	case "reply":
+	case "reply", "display":
+		if len(p.e.data.list("output")) > 0 {
+			return unknown // A model can write words of the message of the person.
+		}
 		// The application can read the full state before it makes the plan.
 		var sets []set
 		p.s.each(func(one *set) { sets = append(sets, *one) })
