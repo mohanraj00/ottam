@@ -68,6 +68,8 @@ type state struct {
 	turns         []turn          // The last turns of the chats, in the order of their sequences (HT-3).
 	removed       []input         // The next revision of each field whose fact a group removed (A-21).
 	unknown       []unknownAnswer // The fields with the answer "I do not know" (A-25).
+	items         []item          // The items of the person, in the byte order of the addresses (A-30).
+	removedItems  []string        // The addresses of the removed items, in byte order (A-30).
 	hasCalcs      bool            // The state has the member calculations.
 	router        *router         // nil before the first rank result that vazhi accepted (R-8).
 	names         *names          // The positions of the paths in the sets of the state.
@@ -207,6 +209,14 @@ func readState(data []byte, f form) (*state, bool) {
 	if hasUnknown && sourced {
 		members = append(members, "unknown_answers")
 	}
+	items, hasItems := v.get("items")
+	if hasItems && sourced {
+		members = append(members, "items")
+	}
+	removedItems, hasRemovedItems := v.get("removed_items")
+	if hasRemovedItems && sourced {
+		members = append(members, "removed_items")
+	}
 	proofs, hasProofs := v.get("proofs")
 	if hasProofs && sourced {
 		members = append(members, "proofs")
@@ -224,6 +234,10 @@ func readState(data []byte, f form) (*state, bool) {
 	s := &state{names: &names{}}
 	var ok bool
 	if s.sequence, ok = count(v.text("sequence")); !ok {
+		return nil, false
+	}
+	// Before each list with a path, because a path of an item needs its item.
+	if !s.readItems(items, removedItems, hasItems, hasRemovedItems) {
 		return nil, false
 	}
 	var keys []string
@@ -302,7 +316,7 @@ func readState(data []byte, f form) (*state, bool) {
 		}
 		var valid bool
 		item.revision, valid = count(f.text("revision"))
-		if !valid || item.revision < 1 || !isFieldPath(item.field) || (item.source != "user" && item.source != "model") || !isID(item.event) ||
+		if !valid || item.revision < 1 || !s.statePath(item.field) || (item.source != "user" && item.source != "model") || !isID(item.event) ||
 			(len(members) == 6 && !isID(item.confirmed)) {
 			return nil, false
 		}
@@ -314,7 +328,7 @@ func readState(data []byte, f form) (*state, bool) {
 	}
 	for i, p := range v.list("proposals") {
 		if !isObject(p, "event", "id", "field", "value", "source") || !isIDMember(p, "event") || !isIDMember(p, "id") ||
-			!isString(p, "field") || !isFieldPath(p.text("field")) || !isString(p, "value") || !isString(p, "source") {
+			!isString(p, "field") || !s.statePath(p.text("field")) || !isString(p, "value") || !isString(p, "source") {
 			return nil, false
 		}
 		item := proposal{event: p.text("event"), id: p.text("id"), field: p.text("field"), value: p.text("value"), source: p.text("source")}
@@ -344,7 +358,7 @@ func readState(data []byte, f form) (*state, bool) {
 		keys = nil
 		for _, item := range removed.items {
 			revision, _ := count(item.text("revision"))
-			if revision < 2 || s.hasFact(item.text("field")) {
+			if revision < 2 || s.hasFact(item.text("field")) || !s.statePath(item.text("field")) {
 				return nil, false
 			}
 			s.removed = append(s.removed, input{field: item.text("field"), revision: revision})
@@ -395,7 +409,7 @@ func (s *state) readUnknown(v value) bool {
 	for _, item := range v.items {
 		field := item.text("field")
 		revision, ok := count(item.text("revision"))
-		if !isObject(item, "field", "revision", "event") || !isString(item, "field") || !isFieldPath(field) ||
+		if !isObject(item, "field", "revision", "event") || !isString(item, "field") || !s.statePath(field) ||
 			!isString(item, "revision") || !ok || revision < 1 || !isIDMember(item, "event") || s.revision(field) > 0 {
 			return false
 		}
@@ -445,11 +459,12 @@ func (t instance) json() value {
 	return obj("id", t.id, "task", t.task, "status", t.status, "event", t.event)
 }
 
-// facts gives the facts as full objects (A-11). With a fact type, it gives only the facts of that type.
-func (s *state) factList(factType string) value {
+// facts gives the facts as full objects (A-11). With a fact type or the address of an item, it gives only
+// the facts of that type or of that item.
+func (s *state) factList(of string) value {
 	out := arr()
 	for _, f := range s.facts {
-		if t, _, _ := splitPath(f.field); factType == "" || t == factType {
+		if of == "" || scope(f.field) == of {
 			out.items = append(out.items, f.json())
 		}
 	}
@@ -600,6 +615,12 @@ func (s *state) json() value {
 	}
 	if len(s.unknown) > 0 {
 		v = v.with("unknown_answers", s.unknownList())
+	}
+	if len(s.items) > 0 {
+		v = v.with("items", s.itemList())
+	}
+	if len(s.removedItems) > 0 {
+		v = v.with("removed_items", strs(s.removedItems))
 	}
 	if s.sourced {
 		v = v.with("ottam", str("state/2")).with("sources", s.sources())

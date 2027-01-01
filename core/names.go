@@ -35,19 +35,10 @@ func IsID(s string) bool { return isID(s) }
 // isFieldName tells if s is a field name (N-3).
 func isFieldName(s string) bool { return isWord(s, '_') }
 
-// splitPath gives the two parts of a field path (N-3): the ID of the fact type and the field name.
-func splitPath(s string) (string, string, bool) {
-	for i := 0; i < len(s); i++ {
-		if s[i] == '.' {
-			return s[:i], s[i+1:], isID(s[:i]) && isFieldName(s[i+1:])
-		}
-	}
-	return "", "", false
-}
-
+// isFieldPath tells if s is a field path (N-3): the ID of the fact type, "." and the field name.
 func isFieldPath(s string) bool {
-	_, _, ok := splitPath(s)
-	return ok
+	typ := scope(s)
+	return isID(typ) && isFieldName(s[len(typ)+1:])
 }
 
 func allDigits(s string) bool {

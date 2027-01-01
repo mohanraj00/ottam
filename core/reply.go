@@ -302,7 +302,7 @@ func lastPass(files, graph, table, held, last []byte) (*declaration, *state, *ev
 	if !ok {
 		return nil, nil, nil, refuse("invalid-state", "state")
 	}
-	e, ok := readEvent(d, last, true)
+	e, ok := readEvent(d, last, form{second: true, third: true})
 	if !ok {
 		return nil, nil, nil, refuse("invalid-event", "event")
 	}

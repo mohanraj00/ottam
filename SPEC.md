@@ -77,14 +77,14 @@ In this specification, these terms have one meaning:
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
-| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type, or `start` of a passage is not smaller than `end`. | subject | D-4, A-26, M-1, CX-3, C-2 |
+| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type, `max_items` of a fact type is not from 1 to 64, or `start` of a passage is not smaller than `end`. | subject | D-4, A-26, A-27, M-1, CX-3, C-2 |
 | `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3, C-2 |
 | `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has. | subject | D-6, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items. | subject | D-6, A-27, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
 | `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -170,7 +170,12 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `delivery-unknown` | The host stopped after it wrote `sent` for a `deliver` effect, and it does not know the result of the delivery. | T-8, F-9 |
 | `unknown-timer` | A timer event names a timer that the state does not have, or a timer with a different `set`. | T-3 |
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
-| `unknown-field` | A proposal names a field that no fact type of the declaration has. | A-5, A-9 |
+| `unknown-field` | A proposal or a group names a field that no fact type of the declaration has. | A-5, A-9, A-17, A-27 |
+| `unknown-item-type` | A change of an item names a fact type that the declaration does not have as a type with items. | A-29 |
+| `unknown-item` | The item was not added. | A-5, A-9, A-29 |
+| `item-removed` | The person removed the item before. Its ID does not come back. | A-5, A-9, A-29 |
+| `item-exists` | A change adds an item that the state has. | A-29 |
+| `item-limit` | The state would have more items of the type than `max_items`, or more than 1,024 item IDs of the type. | A-29 |
 | `wrong-type` | A value does not have the form of the type of its field. | A-5 |
 | `wrong-scale` | A decimal does not have the number of decimals that its field declares. | A-5, A-26 |
 | `out-of-range` | A value is not in the range of its field. | A-5, A-6 |
@@ -223,7 +228,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 
 **N-2.** An ID MUST be a full match of the ID grammar of vazhi N-4: `[a-z0-9]+(-[a-z0-9]+)*`, with 64 bytes maximum. The IDs of fact types, outcomes, steps, tasks and event types, and the version of a declaration, use this grammar. Byte order is the order of vazhi N-6.
 
-**N-3.** A field name MUST be a full match of `[a-z0-9]+(_[a-z0-9]+)*`, with 64 bytes maximum. A field path names one field of one fact type: the ID of the fact type, the character `.` and the field name. Example: `member.card_number`.
+**N-3.** A field name MUST be a full match of `[a-z0-9]+(_[a-z0-9]+)*`, with 64 bytes maximum. A field path names one field of one fact type: the ID of the fact type, the character `.` and the field name. Example: `member.card_number`. For a field of an item, A-27 adds the form with three parts, for example `borrower.b1.birth_year`. A clause that permits this form says so.
 
 **N-4.** A decimal MUST be a full match of the decimal grammar of vazhi N-2.
 
@@ -239,7 +244,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 
 **D-2.** `version` is an ID (N-2) that the owner gives to the declaration. The digest of the declaration is the digest of its bytes (N-6). `graph` and `table` MUST be the digests of the vazhi graph file and of the vazhi probability table file that the declaration uses. The vazhi specification owns the format of those two files. The declaration names them only by their digests.
 
-**D-3.** `fact_types` MUST be an array of fact types. A fact type MUST be an object with exactly two members: `id`, an ID, and `fields`, an array of 1 or more fields. Two fact types MUST NOT have the same ID. Two fields of one fact type MUST NOT have the same name.
+**D-3.** `fact_types` MUST be an array of fact types. A fact type MUST be an object with exactly two members: `id`, an ID, and `fields`, an array of 1 or more fields. In the third form, it MAY also have the member `max_items` (A-27). Two fact types MUST NOT have the same ID. Two fields of one fact type MUST NOT have the same name.
 
 **D-4.** A field MUST be an object with exactly these members: `name`, a field name (N-3), `type`, `range`, `sources` and `identifier`. `type` MUST be one of the types of this table, and `range` MUST be an object with exactly the members of its row.
 
@@ -361,19 +366,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
-| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
+| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
 | 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type of the declaration has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. | `declaration` | `unknown-field` |
+| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -392,7 +397,7 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
-- Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, or the passage, with the kind `passage`.
+- Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, or the fact type, with the kind `fact-type`.
 - Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
@@ -419,7 +424,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 | Size of a declaration | 1,048,576 bytes |
 | Fact types | 256 |
 | Fields in a fact type | 64 |
-| Fields in a declaration | 1024 |
+| Fields in a declaration. Each field of a type with items counts `max_items` times (A-27). | 1024 |
 | Need rules | 1024 |
 | Fields in a need rule | 64 |
 | Tasks | 1024 |
@@ -528,7 +533,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 
 | Kind | Members of `data` |
 |---|---|
-| `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. E-7 gives the second form. |
+| `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3, A-27), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. E-7 gives the second form. |
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
 | `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
@@ -539,10 +544,10 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 
 **E-7.** A submission can have the group form. Then `data` MUST have exactly the members `group` and `checks`:
 
-- `group` is an array of 1 to 1,024 changes. A change is an object with exactly the members `id`, an ID, `field`, a field path, `source`, the string `user`, `expected_revision`, a count, and one of these three members: `value`, a string, `remove`, the string `yes`, or `unknown`, the string `yes`. `unknown` says that the person does not know the value (A-23).
-- `checks` is an array of 0 to 1,024 objects, each with exactly the members `field`, a field path, and `expected_revision`, a count. It names the fields that the person read for the edit and did not change.
+- `group` is an array of 1 to 1,024 changes. A change is an object with exactly the members `id`, an ID, `field`, a field path, `source`, the string `user`, `expected_revision`, a count, and one of these three members: `value`, a string, `remove`, the string `yes`, or `unknown`, the string `yes`. `unknown` says that the person does not know the value (A-23). A change can also add or remove an item, with the members of A-28.
+- `checks` is an array of 0 to 1,024 objects, each with exactly the members `field`, a field path, and `expected_revision`, a count. A field path of a group can have the form of A-27. `checks` names the fields that the person read for the edit and did not change.
 
-Two changes MUST NOT have the same `id`, and a path MUST NOT occur two times in the two arrays together. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8). The operation `pass` does not have this form and refuses it with `invalid-event` (P-5, check 3). A confirmation and a proposal of a model are only for the other form. A group with one change is an edit of one field from a known revision.
+Two changes MUST NOT have the same `id`, and a path MUST NOT occur two times in the two arrays together. Two changes MUST NOT add or remove the same item, and a group that removes an item MUST NOT have a change of a field of that item. If one of these rules is not true, `intake` refuses the event with `invalid-event` (E-3, check 8). The operation `pass` does not have this form and refuses it with `invalid-event` (P-5, check 3). A confirmation and a proposal of a model are only for the other form. A group with one change is an edit of one field from a known revision.
 
 Section 11 gives the meaning of the members of a submission. Section 12 gives the meaning of the members of an action and of a suggestion.
 
@@ -599,6 +604,8 @@ A refusal of `pass` is a fault of the host, of the store or of the input `calls`
 | `calculations` | The state of each calculation. Only after a `pass-2` with a declaration of the second form. | M-3 |
 | `removed` | The revision of each field whose fact a group removed. Only when there is one. | A-21 |
 | `unknown_answers` | Each field for which the last answer of the person is "I do not know", in the byte order of the paths. Only when there is one. Only in a `state/2`. | A-25 |
+| `items` | The items that the person added and did not remove, in the byte order of their addresses. Only when there is one. Only in a `state/2`. | A-30 |
+| `removed_items` | The address of each item that the person removed, in byte order. Only when there is one. Only in a `state/2`. | A-30 |
 | `proofs` | The proof entries, in the byte order of the outcomes, then of the services. Only when there is one. Only in a `state/2`. | Q-5 |
 | `turns` | The last turns of the chats, in the order of their sequences. Only when there is one. Only in a `state/2`. | HT-3 |
 
@@ -740,7 +747,7 @@ Example: at the library desk, the pass of the event with the sequence 1 admits a
 
 **T-5.** The result of a `deliver` effect MUST be an object with exactly one member, `delivery`: `delivered` or `failed`. T-8 gives one more value for `pass-2`. The pass of the result gives the event to the task of the effect record. That task can set the next timer.
 
-**T-6.** The script call gives an event to a task instance (K-4). Its input is an object with exactly four members: `task`, the ID of the task, `instance`, the task instance (K-1), `facts`, the facts of the state (A-11), and `event`, the event. When the state has the member `unknown_answers`, the input also has that member with the same value (A-25). Its output MUST be an object with exactly four members. `status` is `active`, `completed` or `terminated` (K-3). The other three are arrays that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
+**T-6.** The script call gives an event to a task instance (K-4). Its input is an object with exactly four members: `task`, the ID of the task, `instance`, the task instance (K-1), `facts`, the facts of the state (A-11), and `event`, the event. When the state has the member `unknown_answers`, the input also has that member with the same value (A-25). The same is true for the member `items` (A-30). Its output MUST be an object with exactly four members. `status` is `active`, `completed` or `terminated` (K-3). The other three are arrays that can be empty: `timers`, the timers to set, each an object with exactly the members `id`, `type` and `due` of T-1, `cancel`, the IDs of timers to cancel, and `notifications`, each an object with exactly the members `id` and `body`. The pass adds `set` to each timer. The core MUST check the output: each value has its shape, the ID of each timer has 32 bytes maximum, the type of each timer is a type of the kind `timer`, no ID is two times in one array, no timer ID is in `timers` and in `cancel`, and no notification has the ID of a notification of the state. If a check fails, the output has no effect, and the pass record has the code `invalid-script-output` for that call.
 
 **T-7.** The first release has no delivery channel. The host of the example records each delivery request and returns the result `delivered`.
 
@@ -764,7 +771,7 @@ Example: the task `renew` reads the event of the timer `return-reminder`. Its sc
 
 | Order | Check | Code |
 |---|---|---|
-| 1 | A fact type of the declaration has the field. | `unknown-field` |
+| 1 | A fact type of the declaration has the field. Then, for a field of an item, the state has the item (A-29). | `unknown-field`, `unknown-item` or `item-removed` |
 | 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. Each string has the form of the types `text` and `choice`. Then a decimal has the number of decimals that the field declares (A-26). | `wrong-type` or `wrong-scale` |
 | 3 | The value is in the range of the field (A-6). | `out-of-range` |
 | 4 | The source is in `sources` of the field. | `source-not-permitted` |
@@ -774,7 +781,7 @@ Example: the task `renew` reads the event of the timer `return-reminder`. Its sc
 
 **A-7.** A proposal with the source `model` that passes the checks 1 to 4 MUST get the result `proposed`. The gate does not ask the application, and no fact changes. The proposal stays open in the state until the user confirms it (A-9). Information about a user is admitted only when the user supplies it.
 
-**A-8.** The decision of the application is the call `decide`. Its input is an object with these members: `field`, `value` and `source`, from the proposal, `event`, the ID of the event, and `facts`, the facts of the fact type of the field (A-11) at the time of the call. These facts include the results of the earlier proposals and confirmations of the same submission (A-4). Its output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `code`, an ID that the application selects. If the output has a different shape, the proposal gets the result `refused` with the code `invalid-decision-output`. The gate MUST NOT change a value to make it valid.
+**A-8.** The decision of the application is the call `decide`. Its input is an object with these members: `field`, `value` and `source`, from the proposal, `event`, the ID of the event, and `facts`, the facts of the fact type of the field (A-11) at the time of the call. For a field of an item, `facts` has only the facts of that item. These facts include the results of the earlier proposals and confirmations of the same submission (A-4). Its output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `code`, an ID that the application selects. If the output has a different shape, the proposal gets the result `refused` with the code `invalid-decision-output`. The gate MUST NOT change a value to make it valid.
 
 **A-9.** A confirmation is the answer of the user to an open proposal of a model. For each confirmation, the gate MUST do these checks in this order:
 
@@ -794,7 +801,7 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 
 **A-13.** The state has the open proposals in the member `proposals`, in the byte order of their event IDs, then of their proposal IDs. An open proposal MUST be an object with these members: `event`, `id`, `field`, `value` and `source`.
 
-**A-14.** One submission has one receipt, also when it gives several facts (constitution, principle 7). The receipt is the pass record of the event (P-11). It has the member `admission`, an array with one entry for each proposal and each confirmation, in the order of A-4. An entry MUST have these members: `event` and `proposal`, the IDs of the proposal, and `result`. It also has `field`, except for the code `unknown-proposal`. An entry with the result `admitted` also has `revision`. An entry with the result `refused` also has `code`. With the code `refused-by-application`, the entry also has `application_code`, the code of the application.
+**A-14.** One submission has one receipt, also when it gives several facts (constitution, principle 7). The receipt is the pass record of the event (P-11). It has the member `admission`, an array with one entry for each proposal and each confirmation, in the order of A-4. An entry MUST have these members: `event` and `proposal`, the IDs of the proposal, and `result`. It also has `field`, except for the code `unknown-proposal`. An entry with the result `admitted` also has `revision`. The entry of a change that adds or removes an item has `item`, the address of the item, in place of `field`, and no `revision`. An entry with the result `refused` also has `code`. With the code `refused-by-application`, the entry also has `application_code`, the code of the application.
 
 **A-15.** The pass of a submission MUST do the admission first. Then it gives the event to the listeners of its type (P-10).
 
@@ -804,16 +811,16 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 
 | Order | Check | Code |
 |---|---|---|
-| 1 | The declaration has the field. | `unknown-field` |
+| 1 | The declaration has the field. Then the checks of A-29 pass for each item. | `unknown-field`, or a code of A-29 |
 | 2 | `expected_revision` is the revision of the field before the pass. | `stale-edit` |
 | 3 | For a change with `value`: the value has the form of the type of the field and its number of decimals, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact or an unknown answer (A-25). For a change with `unknown`: `user` is in `sources` of the field, and then the field permits the answer (A-24). | The code of A-5, `fact-missing` or `unknown-not-permitted` |
 | 4 | The application admits the group (A-18). | `refused-by-application` or `invalid-decision-output` |
 
 The revision of a field is the revision of its fact, its revision in the member `removed` of the state (A-21), or its revision in the member `unknown_answers` (A-25). It is `0` for a field that has none of these. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
 
-**A-18.** The decision of the application on a group is one call, `decide-group`. Its input is an object with these members: `event`, the ID of the event, `group`, the array of E-7, `before`, the facts before the pass of the fields that the group changes, and `facts`, each fact of the state that the group makes (A-20). The two arrays have the objects of A-11 in the byte order of the paths. The output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `failures`, an array of 1 or more objects, each with exactly two members: `id`, the ID of a change of the group, and `code`, an ID that the application selects. Two entries of `failures` MUST NOT have the same `id`. The application names each change that is a cause of its refusal. If the output has a different shape, each change gets the code `invalid-decision-output`. An application with no such call gives an empty output, and the core MUST NOT use the call `decide` in its place.
+**A-18.** The decision of the application on a group is one call, `decide-group`. Its input is an object with these members: `event`, the ID of the event, `group`, the array of E-7, `before`, the facts before the pass of the fields that the group changes and of the items that it removes, and `facts`, each fact of the state that the group makes (A-20). When that state has the member `items` (A-30), the input also has this member with its value. The two arrays have the objects of A-11 in the byte order of the paths. The output MUST be the object `{"decision": "admit"}`, or an object with exactly two members: `decision`, the string `refuse`, and `failures`, an array of 1 or more objects, each with exactly two members: `id`, the ID of a change of the group, and `code`, an ID that the application selects. Two entries of `failures` MUST NOT have the same `id`. The application names each change that is a cause of its refusal. If the output has a different shape, each change gets the code `invalid-decision-output`. An application with no such call gives an empty output, and the core MUST NOT use the call `decide` in its place.
 
-**A-19.** If the gate refuses a group, no fact and no revision changes, the pass makes no `rank` effect, and it MUST NOT give the event to a listener. The receipt (A-14) has one entry of `admission` for each change, in the order of `group`, with the members `event`, `proposal`, the ID of the change, `field`, `result` with the value `refused`, and `code`:
+**A-19.** If the gate refuses a group, no fact and no revision changes, the pass makes no `rank` effect, and it MUST NOT give the event to a listener. The receipt (A-14) has one entry of `admission` for each change, in the order of `group`, with the members `event`, `proposal`, the ID of the change, `field` or `item` (A-14), `result` with the value `refused`, and `code`:
 
 - a change that failed a check of A-17 has the code of that check;
 - a change that the application named in `failures` has the code `refused-by-application`, and `application_code` has the code of the application;
@@ -880,6 +887,59 @@ The gate checks only a value that comes in. A fact that the gate admitted with a
 
 Example: the field `loan.fine` of the library desk has the range from `0` to `50` and the `scale` `2`. The gate refuses `12.5`, `12` and `12.500` with `wrong-scale`. It refuses `60` with `wrong-scale` also, and `60.00` with `out-of-range`. It admits `12.50`. If the person sends `12.50` again, the fact keeps its revision.
 
+**A-27.** A person can give the same facts for more than one thing, for example for each borrower of one library card. In the third form, a fact type (D-3) MAY have the member `max_items`, a count from 1 to 64. Then it is a type with items, and the state can have that number of its items. These rules apply:
+
+- The application gives each item an ID (N-2) that does not change. The ID MUST NOT have a value of the person (V-11) and MUST NOT be a position in a list: after a removal, a position names a different item.
+- The address of an item is the ID of the fact type, the character `.` and the ID of the item, for example `borrower.b1`.
+- The path of a field of an item is the address, the character `.` and the field name, for example `borrower.b1.birth_year`. Each clause about a field path of an event, of a state, of a set (V-3), of a record or of a withdrawal (G-2) also permits this form. A field of a type with items has no other path. The gate refuses each other path with `unknown-field`, also `borrower.birth_year`, and also a path with three parts for a type with no items.
+- In a declaration, a field path has two parts (N-3). A need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. Their use of items is for a later form.
+- Each field of the type counts `max_items` times for the number of the fields in a declaration (C-4).
+
+An item cannot have items. A fact type of the first form or of the second form does not have the member `max_items`.
+
+**A-28.** A change of a group (E-7) can add or remove an item. Then it MUST be an object with exactly the members `id`, an ID, `item`, the address of the item, `source`, the string `user`, and one of these two members: `add`, the string `yes`, or `remove`, the string `yes`. It has no `expected_revision`, because an item is added one time and removed one time. Thus only the person can add or remove an item. A model can offer a value for a field of an item that the state has (A-7).
+
+One group can add an item and give its first values. Each of these fields has the expected revision `0`. One group can also remove an item and add a different one. If the person must see the newest values of an item before they remove it, the application puts the fields of the item into `checks`.
+
+The operations `pass` and `pass-2` have no items. They refuse an event with such a change, or with a path of three parts, with `invalid-event`.
+
+**A-29.** For a group, these checks are a part of check 1 of A-17. The gate does them for each change and for each entry of `checks`. The first row that applies gives the code:
+
+| Order | Applies to | Code when |
+|---|---|---|
+| 1 | A change with `item` | `unknown-item-type`: the declaration has no type with items with this ID. |
+| 2 | Each item, also the item of a field path | `item-removed`: `removed_items` of the state has the item. |
+| 3 | A change with `add` | `item-exists`: `items` of the state has the item. |
+| 4 | A change with `remove`, and a field path | `unknown-item`: `items` of the state does not have the item, and, for a field path, the group does not add it. |
+| 5 | A change with `add` | `item-limit`: after all changes of the group, the state would have more items of the type than `max_items`, or `items` and `removed_items` together would have more than 1,024 items of the type. |
+
+For a proposal of the other form and for a confirmation, the rows 2 and 4 are a part of check 1 of A-5. An add and a removal need no value of the field, so `sources` of a field does not apply to them.
+
+**A-30.** When the gate admits a group, the pass MUST do these steps for its items before it writes the values:
+
+1. For each item that the group removes: take its entry out of `items`, and write its address in `removed_items`. Take each fact, each entry of `removed`, each entry of `unknown_answers` and each open proposal of a field of this item out of the state. These fields get no new entry in `removed`, because the item cannot come back.
+2. For each item that the group adds: write an entry in `items`. An entry MUST be an object with exactly the members `item`, the address, and `event`, the ID of the event.
+
+The entries of `items` and of `removed_items` are in the byte order of the addresses. A state with no entry MUST NOT have the member. An item MUST NOT be in the two members. Each path with three parts in `facts`, `proposals`, `removed` and `unknown_answers` MUST have its item in `items`. In each other case, the state is refused with `invalid-state`. The operations `pass` and `pass-2` do not have the two members and refuse the state with the same code.
+
+An address stays in `removed_items` for the life of the store. Thus an edit from an old page cannot change a different item. An item has no value of the person, so it has no set (V-2), and it adds nothing to a set of section 18. A withdrawal (G-1) names one field of an item, also of a removed item. It changes no entry of `items` or of `removed_items`: the item stays with no value for that field. A removal is not a withdrawal: the events and the records keep the earlier values (A-21).
+
+An item that an earlier declaration permitted stays in the state. If the present declaration has a smaller `max_items`, the gate refuses only a change with `add`.
+
+Example: the library desk keeps the name and the birth year of each borrower of one card. The state has `"items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}]`. The member removes the first borrower:
+
+```json
+{"group": [{"id": "p1", "item": "borrower.b1", "source": "user", "remove": "yes"}], "checks": []}
+```
+
+The state then has `"items": [{"item": "borrower.b2", "event": "form-1"}]` and `"removed_items": ["borrower.b1"]`, and the receipt has the entry:
+
+```json
+{"event": "form-2", "proposal": "p1", "item": "borrower.b1", "result": "admitted"}
+```
+
+A page that is older shows two borrowers. The member corrects the birth year of the second one on that page, and the change goes to `borrower.b2.birth_year`. A correction of the first one gets `item-removed`.
+
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 
 ```json
@@ -939,7 +999,7 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 **R-1.** Ottam uses these operations of the vazhi core: `check` (C-3), `rank`, `act` and `suggest`. The replay also uses `replay` (Y-5). The vazhi specification defines each one. A `rank` request of ottam has no member `focus` (U-9).
 
-**R-2.** A pass that admits a new revision of one fact or more (A-12), that removes a fact (A-21), or that admits a new unknown answer (A-25, step 1), MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
+**R-2.** A pass that admits a new revision of one fact or more (A-12), that removes a fact (A-21), that admits a new unknown answer (A-25, step 1), or that adds or removes an item (A-30), MUST make one effect of the kind `rank`, after the admission. Its request MUST be an object with exactly three members: `graph` and `table`, the digests of the declaration, and `request`, the vazhi `rank` request. That request MUST have exactly two members: `state`, the vazhi state of S-3 after the admission, and `policy`.
 
 **R-3.** `policy` MUST be `listed` when the list limit is 2 or 3, and `best` when the list limit is 1. Thus vazhi accepts a suggestion of each step that ottam keeps (U-4).
 
@@ -1316,7 +1376,7 @@ Each clause of this specification that gives a rule for `pass-2`, for `record/2`
 | `calculations` | An array with one object for each entry of `calculations`, in the same order, with exactly two members: `result`, a set, and `marks`, an array with one set for each mark of the entry, in the same order | Only when the state has `calculations` |
 | `router` | A set | Only when the state has `router` |
 
-The other members of a state have no value of a field, so they have no set.
+The other members of a state have no value of a field, so they have no set. Examples are `items` and `removed_items` (A-30).
 
 **V-3.** A set MUST be a string in one of these two forms:
 
@@ -1338,7 +1398,7 @@ The set of each fact, of each open proposal and of each entry of `unknown_answer
 
 | Kind of the event | Set |
 |---|---|
-| `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
+| `submission` | The field of each proposal and of each change of a group that has a field, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
 | `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. If the state has `turns`, the set is `all` (HT-7). |
@@ -1352,7 +1412,7 @@ The set of each fact, of each open proposal and of each entry of `unknown_answer
 | Call | Union |
 |---|---|
 | `decide` | The field of the offer; for a confirmation, the set of the open proposal before A-9 closes it; the set of each fact in `facts` of the input |
-| `decide-group` | The field of each change; the set of each fact in `before`; the set of each fact in `facts` that the group does not change. A fact with an equal offer is a fact that the group does not change. A field of `checks` adds the set of its fact in this way, if it has one. |
+| `decide-group` | The field of each change; the set of each fact in `before`, also of an item that the group removes; the set of each fact in `facts` that the group does not change. A fact with an equal offer is a fact that the group does not change. A field of `checks` adds the set of its fact in this way, if it has one. |
 | `authorize` | The set of the event |
 | A script call | The set of the event; the set of the task instance before the call; the set of each fact in `facts` of the input, and of each entry in `unknown_answers` of the input |
 
@@ -1401,7 +1461,7 @@ The replay MUST do each pass with a sequence larger than `sourced` with `pass-3`
 - If the person or the application wrote the value also in a different field, that field stays.
 - If the person selected a step from a list, the selection is a new input of the person. It stays, also when the withdrawn value changed that list.
 
-The application MUST NOT put a value of a user in an ID that it gives, for example the ID of an event (E-1), of a proposal or of a timer (T-1). The store keeps the ID of an erased event (P-18), and the ID of a timer is a part of the ID of its event (E-5). Ottam cannot find such a value.
+The application MUST NOT put a value of a user in an ID that it gives, for example the ID of an event (E-1), of a proposal, of an item (A-27) or of a timer (T-1). The store keeps the ID of an erased event (P-18), and the ID of a timer is a part of the ID of its event (E-5). Ottam cannot find such a value.
 
 Example: `desk.branch` and `desk.shelf` have one fact type, and `fee.fine` has a different one. No need is met. The first submission offers the branch `North` and the fine `4`. No fact exists, so each `decide` call gets no fact. The second submission offers the shelf `7`, and its `decide` call gets the branch. The table is `["desk.branch", "desk.shelf", "fee.fine"]`:
 

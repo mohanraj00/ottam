@@ -1,0 +1,12 @@
+{
+  "id": "intake-item-add-value",
+  "clauses": ["A-28", "E-7"],
+  "title": "The value of add is not yes.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk-3-items.declaration.json", "sha256": "0baacd7fc09ca52b19a900b41e17556cdef9fc649091f011545cca1adea8bdcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "data": {"group": [{"id": "p1", "item": "borrower.b1", "source": "user", "add": "no"}], "checks": []}}},
+  "pair": "intake-item-add",
+  "expected": {"status": "refused", "reason": "invalid-event", "input": "event"}
+}

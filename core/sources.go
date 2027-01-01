@@ -220,7 +220,7 @@ func (s *state) readSources(v value) bool {
 		return false
 	}
 	table := texts(fields)
-	if !inOrder(table) || slices.ContainsFunc(table, func(path string) bool { return !isFieldPath(path) }) {
+	if !inOrder(table) || slices.ContainsFunc(table, func(path string) bool { return !isPath(path) }) {
 		return false
 	}
 	for _, path := range table {
@@ -341,7 +341,9 @@ func (p *pass) eventSources() set {
 		var sets []set
 		for _, name := range []string{"proposals", "group"} {
 			for _, item := range p.e.data.list(name) {
-				sets = append(sets, p.s.names.field(item.text("field")))
+				if path, has := item.get("field"); has { // A change that adds or removes an item has no field (A-28).
+					sets = append(sets, p.s.names.field(path.str))
+				}
 			}
 		}
 		open := map[[2]string]set{}
@@ -384,11 +386,11 @@ func (p *pass) eventSources() set {
 	return from
 }
 
-// factSources gives the union of the sets of the facts of a fact type, or of all facts with an empty type.
-func (s *state) factSources(factType string) set {
+// factSources gives the union of the sets of the facts of a fact type or of an item, or of all facts with an empty text.
+func (s *state) factSources(of string) set {
 	var sets []set
 	for _, f := range s.facts {
-		if t, _, _ := splitPath(f.field); factType == "" || t == factType {
+		if of == "" || scope(f.field) == of {
 			sets = append(sets, f.from)
 		}
 	}
@@ -450,5 +452,5 @@ func fromShape(v value) bool {
 	if v.kind == kindString {
 		return v.str == "all"
 	}
-	return allStrings(v) && inOrder(texts(v)) && !slices.ContainsFunc(texts(v), func(path string) bool { return !isFieldPath(path) })
+	return allStrings(v) && inOrder(texts(v)) && !slices.ContainsFunc(texts(v), func(path string) bool { return !isPath(path) })
 }
