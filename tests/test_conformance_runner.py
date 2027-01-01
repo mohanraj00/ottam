@@ -70,6 +70,16 @@ class SetTest(unittest.TestCase):
         (self.root / 'vectors' / '01-toy' / 'refuses.json').unlink()
         self.assertEqual(self.run_set(json.dumps(OK))[0], 0)
 
+    def test_jobs_gives_the_same_result(self):
+        command = '%s -B %s' % (sys.executable, ROOT / 'conformance' / 'null.py')
+        results = []
+        for jobs in ('1', '4'):
+            out = self.root / ('jobs-%s.json' % jobs)
+            self.assertEqual(run.main(['--command', command, '--set', str(self.root), '--jobs', jobs, '--out', str(out)]), 1)
+            results.append(json.loads(out.read_text(encoding='utf-8')))
+        self.assertEqual(len(results[0]['failed']), 2)
+        self.assertEqual(results[0], results[1])
+
     def test_the_null_implementation_fails_each_vector(self):
         out = self.root / 'result.json'
         code = run.main(['--command', '%s -B %s' % (sys.executable, ROOT / 'conformance' / 'null.py'),

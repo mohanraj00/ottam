@@ -37,6 +37,7 @@ For example, a library desk declares the outcome "the member has a library card"
 - Conformance vectors in JSON. Each expected outcome comes from the specification or from a calculation by hand.
 - A Go core that uses only the standard library and the vazhi core.
 - A host for one process, with a store in memory and the contract tests for each other store.
+- The same host for a web browser, as WebAssembly, with a store in memory only.
 
 ## Documents
 
