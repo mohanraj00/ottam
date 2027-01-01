@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-form-short",
+  "clauses": ["I-2"],
+  "title": "A form has 3 characters.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["L##"]}},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

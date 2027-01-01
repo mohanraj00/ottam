@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-mode",
+  "clauses": ["I-2"],
+  "title": "The mode is not in the closed set.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "warn", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

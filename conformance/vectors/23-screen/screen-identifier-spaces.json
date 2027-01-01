@@ -1,0 +1,10 @@
+{
+  "id": "screen-identifier-spaces",
+  "clauses": ["I-6", "I-4"],
+  "title": "Each character of the form is connected to the next one.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "l i b 00.42"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-identifier", "input": "text"}
+}

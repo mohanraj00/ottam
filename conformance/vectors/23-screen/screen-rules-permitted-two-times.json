@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-permitted-two-times",
+  "clauses": ["I-2"],
+  "title": "A permitted number is in the array two times.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2026"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

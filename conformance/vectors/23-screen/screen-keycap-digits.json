@@ -1,0 +1,10 @@
+{
+  "id": "screen-keycap-digits",
+  "clauses": ["I-4"],
+  "title": "Each digit has the joiner U+FE0F and the mark U+20E3. They do not count.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "1\ufe0f\u20e32\ufe0f\u20e33\ufe0f\u20e34\ufe0f\u20e35\ufe0f\u20e3"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

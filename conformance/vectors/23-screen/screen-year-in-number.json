@@ -1,0 +1,9 @@
+{
+  "id": "screen-year-in-number",
+  "clauses": ["I-5"],
+  "title": "The parts 4111, 1234 and 5678 have 12 digits. The permitted part 2026 is also removed.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Pay with 4111 2026 1234 5678 now"},
+  "expected": {"status": "ok", "text": "Pay with [number] now", "removed": ["number"]}
+}

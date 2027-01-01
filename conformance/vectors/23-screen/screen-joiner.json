@@ -1,0 +1,9 @@
+{
+  "id": "screen-joiner",
+  "clauses": ["I-4", "I-8"],
+  "title": "The joiners U+200D and U+FE0F in an emoji, and U+200C and U+200F in a text, are not hidden characters.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "\ud83d\udc69\u200d\ud83d\udcbb \u2764\ufe0f \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645\u200f"},
+  "expected": {"status": "ok", "text": "\ud83d\udc69\u200d\ud83d\udcbb \u2764\ufe0f \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645\u200f", "removed": []}
+}

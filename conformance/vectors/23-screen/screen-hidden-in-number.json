@@ -1,0 +1,10 @@
+{
+  "id": "screen-hidden-in-number",
+  "clauses": ["I-4", "I-9"],
+  "title": "U+2060 and U+3164 do not split the number 19845. The number is the first type in the order.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "19\u20608\u316445"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

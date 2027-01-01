@@ -1,0 +1,9 @@
+{
+  "id": "screen-hidden-in-number-removed",
+  "clauses": ["I-10"],
+  "title": "The hidden character is in the number, so there is one combined finding.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "My code is 19\u2060845"},
+  "expected": {"status": "ok", "text": "My code is [number]", "removed": ["number"]}
+}

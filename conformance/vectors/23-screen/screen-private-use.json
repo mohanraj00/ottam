@@ -1,0 +1,10 @@
+{
+  "id": "screen-private-use",
+  "clauses": ["I-4", "I-8"],
+  "title": "U+E000 has the category Co.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew \ue000"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-hidden-character", "input": "text"}
+}

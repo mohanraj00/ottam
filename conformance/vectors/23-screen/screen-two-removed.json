@@ -1,0 +1,9 @@
+{
+  "id": "screen-two-removed",
+  "clauses": ["I-6", "I-10", "I-11"],
+  "title": "The form LIB#### matches lib-0042. The number has 3 + 4 + 4 = 11 digits.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "My card is lib-0042, call 555 0123 4567"},
+  "expected": {"status": "ok", "text": "My card is [identifier], call [number]", "removed": ["identifier", "number"]}
+}

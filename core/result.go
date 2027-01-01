@@ -34,6 +34,8 @@ type Result struct {
 
 	Data []byte // edit: the data of the submission, as JSON (J-7).
 
+	Text string // screen: the text that passed the screen (I-11).
+
 	json value
 }
 

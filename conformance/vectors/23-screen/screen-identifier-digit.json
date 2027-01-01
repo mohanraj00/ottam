@@ -1,0 +1,9 @@
+{
+  "id": "screen-identifier-digit",
+  "clauses": ["I-6"],
+  "title": "The form A7## has the digit 7. A71 and 2 match it, and a812 does not.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["A7##"]}},
+  "text": {"text": "a812 and A71-2"},
+  "expected": {"status": "ok", "text": "a812 and [identifier]", "removed": ["identifier"]}
+}

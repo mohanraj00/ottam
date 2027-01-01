@@ -1,0 +1,10 @@
+{
+  "id": "screen-date-refused",
+  "clauses": ["I-5", "I-12"],
+  "title": "A limit of the screen: with no permitted year, a date has 8 digits.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": [], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew until 2027-01-08?"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

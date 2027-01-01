@@ -1,0 +1,10 @@
+{
+  "id": "screen-address-spaces",
+  "clauses": ["I-7", "I-10"],
+  "title": "The @ has a space on each side. The core does not know where the address starts, so it refuses with the mode remove.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "ann @ example.org"},
+  "pair": "screen-address-removed",
+  "expected": {"status": "refused", "reason": "text-has-address", "input": "text"}
+}

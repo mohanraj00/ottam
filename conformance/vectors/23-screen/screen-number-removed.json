@@ -1,0 +1,9 @@
+{
+  "id": "screen-number-removed",
+  "clauses": ["I-5", "I-10", "I-11"],
+  "title": "With the mode remove, the type replaces the complete number.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "My card is 5550-1234"},
+  "expected": {"status": "ok", "text": "My card is [number]", "removed": ["number"]}
+}

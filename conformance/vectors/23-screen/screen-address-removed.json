@@ -1,0 +1,9 @@
+{
+  "id": "screen-address-removed",
+  "clauses": ["I-7", "I-10"],
+  "title": "The mark replaces the complete word, with its bracket.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Write to (ann@example.org) today"},
+  "expected": {"status": "ok", "text": "Write to [address] today", "removed": ["address"]}
+}

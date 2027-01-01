@@ -20,17 +20,18 @@
 - the withdrawal of a value, with the start record and the operation `replay-4` (section 19, #14);
 - the third form of the declaration, `declaration/3`, with the proofs `saved`, `decided` and `confirmed` of an outcome (section 21, #50). It is not released. An outcome with the proof `confirmed` can have a period that occurs again;
 - the views and the bindings of `declaration/3`, with the operations `view` and `edit` (section 22, #14);
-- the plan of a reply with fixed text, with the event kind `reply` and the operation `reply` (section 23, #55). It has no model.
+- the plan of a reply with fixed text, with the event kind `reply` and the operation `reply` (section 23, #55). It has no model;
+- an optional screen for a free text, the operation `screen` (section 24, #57). It is not released.
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal and the proof of an outcome. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome and the screen of a text. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 240 clauses, only vectors cite 164, 69 have a test entry, and 3 are exceptions for a later form. 15 clauses have a duty of the application, and 4 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 252 clauses, only vectors cite 173, 71 have a test entry, and 3 are exceptions for a later form. 16 clauses have a duty of the application, and 5 of them have no other rule.
 
 ## Core
 
-[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
+[core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `screen`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
 The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
 
@@ -41,6 +42,8 @@ The core has the proof of an outcome (Q-1 to Q-18, #50). The proof `decided` use
 The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View` gives the values of a declared view, and `core.Edit` changes an edit into a group for the admission gate. `Host.View` and `Host.SubmitEdit` use them. No example with components of a UI exists.
 
 The core has the plan of a reply (Z-1 to Z-9, #55). The application sends a plan of text IDs, and the pass checks it. `core.Reply` and `Host.Reply` give the text and the card until the next event. The example `examples/library-desk/reply/` shows it. A model that selects a text, passages and citations are not in this form.
+
+The core has the screen of a free text (I-1 to I-12, #57). `core.Screen` finds a long number, a declared form of an identifier, an `@` and a hidden character. It is not connected to a pass or to a request. The link with the disclosure gate is a part of #15. It cannot find a name or a number in words.
 
 The module has two commands:
 

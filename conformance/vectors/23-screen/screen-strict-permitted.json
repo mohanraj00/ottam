@@ -1,0 +1,9 @@
+{
+  "id": "screen-strict-permitted",
+  "clauses": ["I-2", "I-5"],
+  "title": "With the limit 1, a permitted number passes.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "1", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew until 2027"},
+  "expected": {"status": "ok", "text": "Renew until 2027", "removed": []}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "screen-empty-text",
+  "clauses": ["I-3", "I-11"],
+  "title": "A text of two spaces gives an empty text.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "  "},
+  "expected": {"status": "ok", "text": "", "removed": []}
+}

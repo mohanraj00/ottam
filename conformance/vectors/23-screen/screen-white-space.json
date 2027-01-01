@@ -1,0 +1,9 @@
+{
+  "id": "screen-white-space",
+  "clauses": ["I-3"],
+  "title": "A tab, a line end, a no-break space and an ideographic space are white space. Each sequence becomes one space.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "  Renew\t my\r\nbook\u00a0\u3000now \n"},
+  "expected": {"status": "ok", "text": "Renew my book now", "removed": []}
+}

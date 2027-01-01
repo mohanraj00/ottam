@@ -1,0 +1,10 @@
+{
+  "id": "screen-five-digits",
+  "clauses": ["I-5"],
+  "title": "A number of 5 digits reaches the limit.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "My code is 19845"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}
