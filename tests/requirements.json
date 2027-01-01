@@ -248,7 +248,8 @@
     "F-5": {
       "tests": [
         {"tier": "unit", "test": "host/recovery_test.go::TestEffectOrder"},
-        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"}
+        {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"},
+        {"tier": "unit", "test": "host/pending_test.go::TestForgedPending"}
       ],
       "fault": "The host does the effects in the byte order of the IDs. Then the order in TestEffectOrder is e10-1, e9-10, e9-2, and the comparison fails."
     },

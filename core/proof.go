@@ -296,3 +296,32 @@ func (p *pass) recordProofs() value {
 	slices.SortFunc(entries, func(a, b value) int { return compare(a.text("outcome"), b.text("outcome")) })
 	return arr(entries...)
 }
+
+// CheckPending does the checks of F-5 for a state that the host read from the store, before the host starts a call. It gives
+// ok, or a refusal with the code invalid-state or a code of check.
+func CheckPending(declaration, graph, table, state []byte) Result {
+	f := form{second: true, third: true}
+	d, fault := checkForm(declaration, graph, table, f)
+	if fault != nil {
+		return fault.result()
+	}
+	s, ok := readState(state, f)
+	if !ok {
+		return refuse("invalid-state", "state").result()
+	}
+	for _, e := range s.effects {
+		if e.kind != "service" || e.state != "pending" || e.declaration != d.digest {
+			continue // F-10: an effect of a different declaration gets no call.
+		}
+		name := e.request.text("service")
+		agrees := slices.ContainsFunc(d.needs, func(n needRule) bool { return n.outcome == e.request.text("outcome") && n.service == name })
+		paths := []string{}
+		for _, in := range e.request.list("inputs") {
+			paths = append(paths, in.text("field"))
+		}
+		if !agrees || !slices.Equal(paths, d.services[name].fields) {
+			return refuse("invalid-state", "state").result()
+		}
+	}
+	return Result{Status: "ok", json: obj("status", "ok")}
+}
