@@ -586,6 +586,13 @@
         "text": "Each component that shows a fact MUST get it from a result of `view`, and each edit of a component MUST go through `edit`.",
         "reason": "A component is code of the application. Ottam gives the values of a view and takes an edit, and it does not see the page. The clause has four more duties of the page: when it shows an edit as saved, what it shows after a refusal, the action of the person for a confirmation, and the drafts."
       }
+    },
+    "Z-9": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST get the reply from the operation `reply` immediately before it shows it, and it MUST show the parts and the card of one result together.",
+        "reason": "The page is code of the application. Ottam gives the text and the card of the current reply, and it does not see the page. The clause has five more duties: no score, no step that the person refused, plain text, no value in the ID of a text, and the acceptance of the texts by a person."
+      }
     }
   }
 }

@@ -146,6 +146,11 @@
       return send('submitEdit', this.#at, JSON.stringify(edit));
     }
 
+    // The text of the last reply (Z-7), or null when there is no current reply. Call it immediately before the page shows the reply.
+    reply() {
+      return send('reply', this.#at, '');
+    }
+
     // Asks for the withdrawal of the value of a field (G-2): {id, field, unknownSources}.
     withdraw(withdrawal) {
       const {id, field, unknownSources} = withdrawal;

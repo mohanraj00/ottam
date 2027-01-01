@@ -269,3 +269,22 @@ test('a view gives its values, and an edit goes through the gate', async () => {
   assert.equal((await host.state()).sequence, before);
   await assert.rejects(host.view('no-view'), (error) => error instanceof Refused && error.operation === 'view' && error.reason === 'unknown-view');
 });
+
+test('a reply gives its text until the next event', async () => {
+  const declaration = read('conformance/fixtures/desk-3-replies.declaration.json');
+  const host = await start(serviceDesk(() => ({status: 'unknown'}), {declaration, activation: activation(declaration, '1')}));
+  const plan = (id, after) => ({id, source: 'desk-app', type: 'desk-reply', data: {after, parts: ['branch-changed'], card: ['title-reason']}});
+  assert.equal(await host.reply(), null);
+  await send(host, member('form-1'));
+  assert.equal(await host.reply(), null);
+  await send(host, plan('reply-3', (await host.state()).sequence));
+  const reply = await host.reply();
+  assert.deepEqual(reply.parts.map((part) => part.text), ['I changed the branch to North.']);
+  assert.deepEqual([reply.card.step, reply.card.ask], ['reserve-book', ['reservation.title']]);
+  await send(host, form('form-4', [proposal('p1', 'member.branch', 'South')]));
+  assert.equal(await host.reply(), null);
+  const stale = await send(host, plan('reply-5', '2'));
+  assert.equal(stale.reply.code, 'stale-reply');
+  assert.equal(await host.reply(), null);
+  await allEqual(host, (await host.records()).length);
+});

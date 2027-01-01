@@ -40,6 +40,8 @@ check: check-conformance check-browser
 	cmp examples/library-desk/table.json conformance/fixtures/desk.table.json
 	cmp examples/library-desk/activation.json conformance/fixtures/desk.activation.json
 	$(GO) run -C examples/library-desk . | cmp - examples/library-desk/expected.txt
+	cmp examples/library-desk/reply/declaration.json conformance/fixtures/desk-3-replies.declaration.json
+	$(GO) run -C examples/library-desk ./reply | cmp - examples/library-desk/reply/expected.txt
 
 # The browser form of the host (host/browser/README.md). The check needs Node.js and Chrome or Chromium.
 check-browser:

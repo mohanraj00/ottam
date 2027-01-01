@@ -59,6 +59,7 @@ Each method of a host gives a promise:
 | `submit(event)` | `{status: 'queued', sequence}`, `{status: 'duplicate'}` or `{status: 'refused', refusal}` |
 | `view(id)` | The values of a view of a `declaration/3` (J-4). An ID that the declaration does not have throws `Refused`. |
 | `submitEdit({id, source, type, edit})` | The same as `submit`. `edit` is an edit of one view (J-5). |
+| `reply()` | The parts and the card of the last reply (Z-7), or `null` when there is no current reply. Show each text as plain text. |
 | `withdraw({id, field, unknownSources})` | The same as `submit`. `unknownSources` is optional (G-12). |
 | `run()` | Nothing. It does each pass and each effect, until the queue is empty and no timer is due. |
 | `step()` | `false` when the queue has no event |

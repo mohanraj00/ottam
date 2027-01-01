@@ -188,6 +188,12 @@ func (l loop) operate(ctx context.Context, operation, input string) (string, err
 			err = &host.Refusal{Operation: "view", Result: r}
 		}
 		return result(r, err)
+	case "reply":
+		r, current, err := l.host.Reply(ctx)
+		if err == nil && !current {
+			return "null", nil
+		}
+		return result(r, err)
 	case "withdraw":
 		var w host.Withdrawal
 		if err := json.Unmarshal([]byte(input), &w); err != nil {

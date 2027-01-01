@@ -55,6 +55,16 @@ A declaration of the third form says which fields each view shows and which of t
 - To confirm a proposal, send a submission with `confirms`. Use the `event` and the `proposal` of the view.
 - After a withdrawal, remove the earlier results of `View` and the drafts of that field from each page.
 
+## Show a reply
+
+A declaration of the third form can have reply texts (section 23 of the specification). No model is necessary.
+
+1. Read `State` and make a plan from it: the IDs of the texts, and one card if the reply offers a step of the list.
+2. Send the plan with `Submit`, as an event of a type with the kind `reply`. `after` is the `sequence` of the state that you read.
+3. After `Run`, call `Reply` immediately before the page shows the reply. Show the parts and the card together, as plain text.
+
+If the second result of `Reply` is false, show nothing new. The member `reply` of the pass record gives the code. With `stale-reply`, read the state again and make a new plan. Each later event also ends a reply, for example a new message or a withdrawal.
+
 ## A new declaration
 
 A pass record names the digest of its declaration. If a store has passes of an earlier declaration, give the files of that declaration in `Config.Earlier`. Only `Replay` reads them. Without these files, the replay gives `inputs-unavailable` for each such pass and for each later pass. Thus keep the files of each declaration that you activated.

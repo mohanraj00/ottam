@@ -338,6 +338,11 @@ func (p *pass) eventSources() set {
 			sets = append(sets, open[[2]string{item.text("event"), item.text("proposal")}])
 		}
 		from = union(sets...)
+	case "reply":
+		// The application can read the full state before it makes the plan.
+		var sets []set
+		p.s.each(func(one *set) { sets = append(sets, *one) })
+		return union(sets...)
 	case "suggestion":
 		if held := p.s.router; held != nil && held.effect == p.e.data.text("rank") {
 			return held.from

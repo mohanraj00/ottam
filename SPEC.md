@@ -35,6 +35,8 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `G` | Withdrawal of a value |
 | `O` | Local observation of the host |
 | `Q` | Proof of an outcome |
+| `J` | Link between the facts and the UI |
+| `Z` | Plan of a reply |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -51,7 +53,7 @@ In this specification, these terms have one meaning:
 
 **X-2.** A result with the status `refused` is a refusal. A refusal MUST have exactly one reason code of X-6, in the member `reason`. A refusal MUST have the member `input`, which names the input that has the fault.
 
-**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service` and `view`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
+**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service`, `view` and `text`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
 
 **X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it.
 
@@ -65,29 +67,30 @@ In this specification, these terms have one meaning:
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
-| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, Q-2, Q-3, J-1, C-2 |
-| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines, or a proof has a kind or a period that Q-2 does not define. | subject | D-4, D-5, D-7, D-8, M-1, Q-2, C-2 |
+| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2, C-2 |
+| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines, or a proof has a kind or a period that Q-2 does not define, or a reply text has a kind that Z-1 does not define. | subject | D-4, D-5, D-7, D-8, M-1, Q-2, Z-1, C-2 |
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
 | `invalid-range` | The range of a field or of the result of a calculation is not valid for its type. | subject | D-4, M-1, C-2 |
-| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, C-2 |
+| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, Z-1, C-2 |
 | `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service or a binding names a field that no fact type of the declaration has. | subject | D-6, M-1, Q-3, J-1, C-2 |
-| `unknown-step` | A task names a step that the graph does not declare. | subject | D-7, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding or a reply text names a field that no fact type of the declaration has. | subject | D-6, M-1, Q-3, J-1, Z-2, C-2 |
+| `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
 | `missing-task` | A step of the graph has no task. | subject | D-7, C-2 |
 | `unknown-service` | A proof names a service that the declaration does not have. | subject | Q-2, C-2 |
 | `edit-not-possible` | A binding permits an edit of a field that does not permit the source `user`. | subject | J-1, C-2 |
+| `ask-not-possible` | A reply text asks for a field that its step does not need. | subject | Z-2, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
@@ -98,8 +101,8 @@ In this specification, these terms have one meaning:
 | `service-missing` | The application did not register a service of the declaration. | subject | Q-13 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
-| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3 |
-| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. | | P-5 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operation `reply`, it is not the sequence of the state. | | P-5, Z-6 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
 | `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
@@ -111,6 +114,7 @@ In this specification, these terms have one meaning:
 | `invalid-edit` | The input `edit` does not have the shape of J-5. | | J-6 |
 | `unknown-binding` | An edit names a field that has no binding in its view. | subject | J-6 |
 | `binding-read-only` | An edit changes a field whose binding does not permit an edit. | subject | J-6 |
+| `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -143,14 +147,21 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `actor-refused` | The decision of the application on an action is `deny`. | U-2, U-3 |
 | `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
 | `vazhi-refused` | The vazhi `act` or `suggest` operation refuses. | U-2, U-6 |
-| `task-active` | The task of the step of an action has an `active` instance. | U-2 |
+| `task-active` | The task of the step of an action or of a card has an `active` instance. | U-2, Z-4 |
 | `proof-pending` | The outcome of the step of an action waits for the result of a service. | Q-6 |
 | `service-input-missing` | The state has no fact for a field that the service of an action reads. | Q-6 |
 | `proof-mismatch` | The result of a service names a different request key. | Q-9 |
 | `service-refused` | The service reported that it did not do the work. | Q-9 |
 | `service-unknown` | It is not known if the service did the work. | Q-9 |
 | `stale-suggestion` | A suggestion names a `rank` effect that is not the effect of the member `router` of the state, or a newer `rank` effect exists. | U-6 |
-| `not-in-list` | A suggested step is not in the list after the list limit. | U-6 |
+| `not-in-list` | A suggested step or the step of a card is not in the list after the list limit. | U-6, Z-4 |
+| `stale-reply` | The state changed after the application made the plan of a reply, or the list of its card waits for a newer one. | Z-4 |
+| `unknown-text` | A plan names a reply text that the declaration does not have. | Z-4 |
+| `invalid-reply-plan` | The texts of a plan do not go together. | Z-4 |
+| `missing-reply-value` | The state has no fact for a slot of a plan. | Z-4 |
+| `score-not-positive` | The score of the step of a card is 0 or less. | Z-4 |
+| `field-known` | A card asks for a field that has a fact. | Z-4 |
+| `reply-too-long` | The texts of a reply, with their values, are above the limit. | Z-4 |
 
 ## 3. Names, values and JSON
 
@@ -200,6 +211,7 @@ The length of a text value is the number of its bytes in UTF-8.
 | `action` | An action for a step |
 | `suggestion` | A suggested step ID, for example from a model |
 | `timer` | A timer that is due |
+| `reply` | The plan of one reply. Only in the third form (Z-3). |
 
 A listener is a task that reads each event of the type.
 
@@ -212,7 +224,7 @@ A listener is a task that reads each event of the type.
 - the functions, the models, the prompts and the disclosure gate;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services` and `views`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views` and `replies`, and the event kind `reply` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -293,31 +305,32 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, M-1, Q-2, Q-3, J-1). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
-| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2. | `declaration` | `unknown-kind` |
+| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1, Z-1). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type of the declaration has each field of each need rule, of each calculation, of each service and of each binding. | `declaration` | `unknown-field` |
-| 18 | The graph declares the step of each task. | `declaration` | `unknown-step` |
+| 17 | A fact type of the declaration has each field of each need rule, of each calculation, of each service, of each binding and of each reply text. | `declaration` | `unknown-field` |
+| 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
 | 21 | Each step of the graph has a task. | `declaration` | `missing-task` |
 | 22 | The declaration has the service of each proof of the kind `confirmed` (Q-2). | `declaration` | `unknown-service` |
 | 23 | Each field whose binding permits an edit permits the source `user` (J-1). | `declaration` | `edit-not-possible` |
+| 24 | Each field that a reply text asks for is a field that its step needs (Z-2). | `declaration` | `ask-not-possible` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
-- Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`) or the outcome of the need rule (kind `outcome`).
+- Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, or the calculation, with the kind `calculation`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, and `view` for two views with one ID.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, and `text` for two reply texts with one ID.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -326,6 +339,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 21: the step with no task, with the kind `step`.
 - Check 22: the unknown service ID, with the kind `service`.
 - Check 23: the field path, with the kind `field`.
+- Check 24: the reply text, with the kind `text`.
 
 **C-3.** For check 15, the core MUST call the vazhi `check` operation with the graph bytes and the table bytes (vazhi C-5). If vazhi refuses, the refusal of ottam MUST have the input of the vazhi refusal, `graph` or `table`, and the member `vazhi`, which is the full result of vazhi. The core MUST NOT change that result.
 
@@ -347,6 +361,9 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 | Services | 64 |
 | Fields that a service reads | 64 |
 | Views | 256 |
+| Reply texts | 1024 |
+| Entries of `text` in a reply text | 32 |
+| Sum of the bytes of `words` in a reply text | 2,048 |
 | Sum of `max_length` of the text fields that the calculations and the services read | 1,048,576 |
 
 For the sum, a field counts one time for each calculation and for each service that reads it. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. The same is true for a `service` effect (Q-7). A path that no fact type has does not count. It fails check 17.
@@ -406,6 +423,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `submission` | The application, for a submission of the user | `proposals` and `confirms`, or `group` and `checks` | E-6, E-7 |
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
+| `reply` | The application, for the plan of one reply | `after`, `parts` and `card` | E-6, Z-3 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
 
@@ -419,7 +437,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
 | 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
-| 7 | The kind of the type is `submission`, `action` or `suggestion`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 7 | The kind of the type is `submission`, `action`, `suggestion` or `reply`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
 A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
@@ -435,6 +453,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `submission` | `proposals`, an array of objects, each with exactly the members `id`, an ID, `field`, a field path (N-3), `value`, a string, and `source`, a string. `confirms`, an array of objects, each with exactly the members `event` and `proposal`, each an ID. Each array can be empty. E-7 gives the second form. |
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
+| `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
@@ -509,7 +528,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion or of a refused group to a listener (U-2, U-6, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply or of a refused group to a listener (U-2, U-6, Z-5, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -1193,6 +1212,7 @@ The set of each fact and of each open proposal has its own field, or it is `all`
 | `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
+| `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
 
@@ -1311,11 +1331,12 @@ Each other item stays with its value, its revision and its set. An effect that s
 
 **G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
 
-The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
+The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
 
 | Kind | New values |
 |---|---|
 | `suggestion` | `suggested` is an empty array. The other members stay. |
+| `reply` | `parts` and `card` are empty arrays. The other members stay. |
 | `result`, `timer` | `source` is `host`, `type` is `effect-result`, `time` is the time of the withdrawal event, and `data` is `{"effect": "e0-1", "result": {"call": "none"}}`. No effect has that ID (F-3), so its pass gives `unknown-effect`. |
 
 By V-5, the later pass of such an event can have the set `all`. Then a later withdrawal of any field erases it, and this changes no other item.
@@ -1342,7 +1363,7 @@ The start record MUST NOT have a member that names the field of the withdrawal, 
 
 After an error of the transaction, the host MUST read the sequence of the last commit again. If the store does not have the withdrawal, the host does it again from a new read with a new key. After the transaction, the host MUST NOT put a result in the queue for an effect that is not in the state. A host MUST NOT keep a result of a call after it returned or lost the role of the writer. It MUST NOT keep a copy of a record after the operation that read the record. The store keeps the ID of each erased event, so a second copy of it gets `duplicate` (E-5).
 
-The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass.
+The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass. The host MUST do the same for each reply that is the next event and whose `after` is not the sequence of the state. Its plan is stale, and it can tell a value that a withdrawal erased.
 
 **G-9.** The host MUST use the operation `replay-4` for a store that has a start record. Each pass record of such a store is a `record/3` (G-6). The operation takes these inputs: `files` of Y-2, `last`, the sequence of the last commit (P-15), `events`, each event of the store that has a pass, `records`, the pass records, `keys`, the key of each pass, `starts`, the start records, and `start_keys`, the key of each start record. Each array is in the order of the sequences. The operation MUST do these checks in this order, and each one gives the reason code `invalid-replay-input`:
 
@@ -1430,7 +1451,7 @@ Note: A host must document which of the stages and which part of each stage it m
 
 An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved` and `confirmed`. The proof of a decision function and a period that occurs again are for a later form.
 
-**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section and of section 22. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
+**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the member `replies` (Z-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section, of section 22 and of section 23. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
 
 **Q-2.** In the third form, a need rule MUST be an object with exactly three members: `outcome`, `fields` and `proof`. `proof` MUST be an object with the members of the row of its `kind`, and no other:
 
@@ -1631,3 +1652,104 @@ The member selects `North`. The edit and its result are:
 ```
 
 An edit of `reservation.title` in this view is refused with `binding-read-only`.
+
+## 23. Plan of a reply
+
+The ranked list says which steps are best. It does not say what the person sees next. In this section, the application gives one plan for each reply, and ottam checks it and makes its text. Each text is a text of the declaration. No model writes or selects a text in this form. An application that uses only this section is complete: it has no model call.
+
+**Z-1.** The third form MAY have the member `replies`, an array of reply texts. If the declaration does not have it, it has no reply text. A reply text MUST be an object with the members `id`, an ID, `kind`, and `text` (Z-2). A text of the kind `request` or `reason` MUST also have the members `step`, the ID of a step of the graph, and `ask`, an array with 0 or 1 field path. A text of a different kind MUST NOT have these two members. Two reply texts MUST NOT have the same ID. For an unknown kind, the shape check reads only the members `id`, `kind` and `text`.
+
+| Kind | Use |
+|---|---|
+| `answer` | A part: the answer to a question of the person |
+| `correction` | A part: a value that changed |
+| `saved` | A part: a value that the state has now |
+| `clarification` | A part: a question about what the person means |
+| `request` | A part: the question or the offer for the step of the card |
+| `reason` | The card: why the step is useful to the person |
+
+**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, or `field`, a field path. An entry with `field` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that is a fact. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, or a field of the service of that rule.
+
+**Z-3.** An event of the kind `reply` gives the plan of one reply. The third form adds this kind to D-8. The members of `data` are:
+
+- `after`, the sequence of the state from which the application made the plan;
+- `parts`, the IDs of the texts of the reply, in the order in which the person sees them;
+- `card`, the ID of one text of the kind `reason`, or an empty array for a reply with no step.
+
+A plan with no part and no card is a plan with no reply, for example after the person stops. The application makes the plan. It decides which step of the list it offers, and it can offer no step when the list has one. It does not change the list, and the plan does not use the vazhi `suggest` operation.
+
+**Z-4.** The pass of a reply MUST do these checks in this order, with the state before the pass. The first check that fails refuses the plan and gives the code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | `after` is the sequence of the state. With a card, also: no `rank` effect of the state has a larger sequence than the effect of `router`, or than 0 if the state has no `router` (R-5). | `stale-reply` |
+| 2 | The declaration has each text of `parts` and of `card`. | `unknown-text` |
+| 3 | The text of `card` has the kind `reason`, and no text of `parts` has it. No text is in `parts` two times. Only the last part can have the kind `clarification` or `request`. With a `request`, the plan has a card, and `step` and `ask` of the two texts are equal. | `invalid-reply-plan` |
+| 4 | The state has a fact for each slot of each text. | `missing-reply-value` |
+| 5 | With a card: the step is in `list` of `router` (R-7). | `not-in-list` |
+| 6 | With a card: the score of the step in that list is larger than 0. | `score-not-positive` |
+| 7 | With a card: the task of the step has no `active` instance. | `task-active` |
+| 8 | With a card: the state has no fact for the field of `ask`. | `field-known` |
+| 9 | The texts of the plan, each with the values of Z-7, have 16,384 bytes together maximum. | `reply-too-long` |
+
+Thus a reply has one question maximum, and the question is its last part.
+
+**Z-5.** If each check passes, the plan is accepted, and the pass gives the event to the listeners of its type (P-10). The checks change no state and make no effect. A refused plan gives no part of a reply: the application MUST NOT show some of its texts, because a correction that is not shown can change the meaning.
+
+The record of the pass MUST have the member `reply`, an object with the members `parts` and `card` of the event and `result`, `accepted` or `refused`. A refused plan also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs`. The record has no text and no value: the IDs, the declaration and the revisions in `facts` give the exact text again. It shows that ottam accepted the plan. It does not show that the person saw it.
+
+**Z-6.** The operation `reply` gives the text of the last reply. It is a pure function of the inputs `declaration`, `graph`, `table`, `state` and `event`, an event of the queue with its envelope. The core MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks of C-2 pass. | The input of C-2 | The code of C-2 |
+| 2 | The state has the shape of P-6. It can be each state that `pass-3` accepts. | `state` | `invalid-state` |
+| 3 | The event has the shape of E-1 and the shape of its kind (E-6). | `event` | `invalid-event` |
+| 4 | The sequence of the event is the sequence of the state. | `event` | `out-of-order` |
+| 5 | The event has the kind `reply`, `after` is the sequence of the event minus 1, and the plan passes the checks of Z-4 with this state, apart from the comparison of `after`. | `event` | `no-reply` |
+
+Thus a reply is current only until the next event: a new message, an edit, a stop and a withdrawal each end it. The application then makes a new plan. A listener can also end it: when its task starts for the step of the card, or when its effect gives a result event.
+
+**Z-7.** The result of `reply` MUST be `ok` with exactly these members: `status`, `reply`, the ID of the event, `sequence`, the sequence of the state, `parts`, and `card` only when the plan has a card. `parts` has one object for each part, in the order of the plan, with exactly the members `id`, `kind` and `text`. `card` is an object with exactly the members `id`, `step`, `ask` and `text`. `text` is a string: each `words` and each value of a slot, in the order of the entries, with nothing between them. The value of a slot is the value of the fact, with no change. The result has no score and no other step.
+
+**Z-8.** A withdrawal erases the event and the record of a reply when the state before its pass had the field in a set (V-5, G-6).
+
+**Z-9.** These are duties of the application:
+
+- It MUST get the reply from the operation `reply` immediately before it shows it, and it MUST show the parts and the card of one result together. After `no-reply`, it MUST NOT show an earlier result as new.
+- It MUST NOT show a score, and it MUST NOT give a score as a reason.
+- It MUST NOT offer a step that the person refused or paused. Ottam does not know these states in this form.
+- It MUST show a text as plain text, because a value of a person is in it.
+- It MUST NOT put a value of a user in the ID of a reply text.
+- A person MUST accept the texts with the declaration. Ottam checks the values of the slots. It cannot check that the words are true.
+
+Example: the library desk declares these reply texts.
+
+```json
+{"replies": [
+  {"id": "north-hours", "kind": "answer", "text": [{"words": "North closes at 18:00."}]},
+  {"id": "branch-changed", "kind": "correction", "text": [{"words": "I changed the branch to "}, {"field": "member.branch"}, {"words": "."}]},
+  {"id": "title-request", "kind": "request", "step": "reserve-book", "ask": ["reservation.title"],
+   "text": [{"words": "Which book do you want?"}]},
+  {"id": "title-reason", "kind": "reason", "step": "reserve-book", "ask": ["reservation.title"],
+   "text": [{"words": "The title tells the library which book to keep for you."}]}]}
+```
+
+The member writes "Use North. When do you close?". The application offers the branch, and the gate admits it. After the ranked list, the state has the sequence 4. The application sends the plan:
+
+```json
+{"id": "reply-5", "source": "desk-app", "type": "desk-reply",
+ "data": {"after": "4", "parts": ["north-hours", "branch-changed"], "card": ["title-reason"]}}
+```
+
+The plan has no request, so the reply asks nothing. The card shows the step and the field that is missing:
+
+```json
+{"status": "ok", "reply": "reply-5", "sequence": "5", "parts": [
+  {"id": "north-hours", "kind": "answer", "text": "North closes at 18:00."},
+  {"id": "branch-changed", "kind": "correction", "text": "I changed the branch to North."}],
+ "card": {"id": "title-reason", "step": "reserve-book", "ask": ["reservation.title"],
+  "text": "The title tells the library which book to keep for you."}}
+```
+
+The member presses the card. The next plan has the part `title-request` and the same card. If the member changes the branch before the application shows a reply, the state has a later sequence, and the operation gives `no-reply`.

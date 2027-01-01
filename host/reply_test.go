@@ -1,0 +1,109 @@
+package host
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// replyDesk is the library desk with the reply texts.
+func replyDesk(t *testing.T, store Store) Config {
+	now := time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
+	c := desk(t, store, &now)
+	c.Declaration = fixture(t, "desk-3-replies.declaration.json")
+	c.Activation = activation("1", c.Declaration)
+	none := func([]byte) (Answer, error) { return Answer{Status: "unknown"}, nil }
+	c.Services = map[string]Service{"renewals": none, "collections": none}
+	return c
+}
+
+// shownReply gives the text of the current reply, or "none".
+func shownReply(t *testing.T, h *Host) string {
+	t.Helper()
+	r, ok, err := h.Reply(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		return "none"
+	}
+	var reply struct {
+		Parts []struct{ Text string }
+		Card  *struct {
+			Step string
+			Ask  []string
+		}
+	}
+	if err := json.Unmarshal(r.JSON(), &reply); err != nil {
+		t.Fatal(err)
+	}
+	out := ""
+	for _, p := range reply.Parts {
+		out += p.Text + " "
+	}
+	if reply.Card != nil {
+		out += "[" + reply.Card.Step + " " + strings.Join(reply.Card.Ask, " ") + "]"
+	}
+	return strings.TrimSpace(out)
+}
+
+const replyEvent = `{"id": %q, "source": "desk-app", "type": "desk-reply", "data": {"after": %q, "parts": [%s], "card": [%s]}}`
+
+// Section 23 from end to end: a reply with a card, a new fact before the display, a stale plan and a withdrawal. Each expected
+// text comes from the declaration and the facts.
+func TestReply(t *testing.T) {
+	store := &Memory{}
+	h := start(t, replyDesk(t, store))
+	send := func(event, want string) {
+		t.Helper()
+		submit(t, h, event, "queued")
+		if err := h.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := shownReply(t, h); got != want {
+			t.Fatalf("the reply is %q, and not %q", got, want)
+		}
+	}
+	if got := shownReply(t, h); got != "none" {
+		t.Fatalf("the reply before the first pass is %q", got)
+	}
+	send(form, "none")
+	const parts, card = `"north-hours", "branch-changed"`, `"title-reason"`
+	const text = "North closes at 18:00. I changed the branch to North. [reserve-book reservation.title]"
+	send(fmt.Sprintf(replyEvent, "reply-3", "2", parts, card), text)
+	// A new fact before the display ends the reply of the event 3, and a plan from the state 3 is stale.
+	send(strings.NewReplacer("form-1", "form-4", "North", "South").Replace(form), "none")
+	send(fmt.Sprintf(replyEvent, "reply-6", "3", parts, card), "none")
+	send(fmt.Sprintf(replyEvent, "reply-7", "6", `"branch-changed"`, ""), "I changed the branch to South.")
+	// The store keeps no plan of the stale reply (G-8).
+	if event, _, _ := store.Queued(6); bytes.Contains(event, []byte("north-hours")) {
+		t.Errorf("the store has the plan of a stale reply: %s", event)
+	}
+	// One reply is in the queue at the withdrawal, and one comes after it with a plan from before it.
+	withdraw(t, h, "w1", "member.branch", "queued")
+	submit(t, h, fmt.Sprintf(replyEvent, "reply-9", "7", parts, card), "queued")
+	if _, err := h.Step(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := shownReply(t, h); got != "none" {
+		t.Errorf("the reply after the withdrawal is %q", got)
+	}
+	submit(t, h, fmt.Sprintf(replyEvent, "reply-10", "7", parts, card), "queued")
+	if event, _, _ := store.Queued(9); bytes.Contains(event, []byte("north-hours")) {
+		t.Errorf("the withdrawal did not change the event %s", event)
+	}
+	if err := h.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range contents(t, store).Records {
+		if (r.Kind == KindEvent || r.Kind == KindPass) && (bytes.Contains(r.Bytes, []byte("north-hours")) || bytes.Contains(r.Bytes, []byte("branch-changed"))) {
+			t.Errorf("the record %v has the plan of an erased value: %s", r.Ref, r.Bytes)
+		}
+	}
+	if replay, err := h.Replay(ctx); err != nil || strings.Contains(string(replay.JSON()), "different") || replay.Status != "ok" {
+		t.Errorf("the replay gave %s, %v", replay.JSON(), err)
+	}
+}

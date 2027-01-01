@@ -1,0 +1,15 @@
+The member writes: Use North. When do you close?
+  answer: North closes at 18:00.
+  correction: I changed the branch to North.
+  card: reserve-book, missing: reservation.title
+  reason: The title tells the library which book to keep for you.
+
+The member presses the card.
+  request: Which book do you want?
+  card: reserve-book, missing: reservation.title
+  reason: The title tells the library which book to keep for you.
+
+The application makes a plan. Before it sends the plan, the member changes the branch to West.
+  no current reply
+
+Replay: 9 passes, each one equal

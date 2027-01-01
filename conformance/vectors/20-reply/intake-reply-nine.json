@@ -1,0 +1,16 @@
+{
+  "id": "intake-reply-nine",
+  "clauses": ["E-6"],
+  "title": "A plan with 9 parts. The limit is 8.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk-3-replies.declaration.json", "sha256": "1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "reply-5", "source": "desk-app", "type": "desk-reply", "data": {"after": "4", "parts": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9"], "card": []}}},
+  "pair": "intake-reply-eight",
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-event",
+    "input": "event"
+  }
+}
