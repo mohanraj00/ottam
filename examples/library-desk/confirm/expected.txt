@@ -1,0 +1,43 @@
+The member fills in the form of the desk.
+  loan-renewed: open
+  book-collected: open
+  steps: renew-loan, reserve-book
+
+The member writes: I renewed my book until 2027-01-20.
+  loan-renewed: reported
+  book-collected: open
+  steps: renew-loan, reserve-book
+
+The member presses "Renew the loan". The service does the work.
+  loan-renewed: proved, key e5-1, reference r-204
+  book-collected: open
+  steps: reserve-book
+
+The member reserves a book and has no fine.
+  loan-renewed: proved, key e5-1, reference r-204
+  book-collected: open
+  steps: collect-book
+
+The member presses "Collect the book". The service does the work, but its answer is lost.
+  loan-renewed: proved, key e5-1, reference r-204
+  book-collected: uncertain, key e11-1
+  steps: collect-book
+
+The member presses "Collect the book" again. The request has the same key.
+  loan-renewed: proved, key e5-1, reference r-204
+  book-collected: proved, key e11-1, reference r-205
+  steps: none
+
+The member has a new loan. The application removes the old date and starts a new period.
+  loan-renewed: open
+  book-collected: proved, key e11-1, reference r-205
+  steps: renew-loan
+
+The member presses "Renew the loan". The request has a new key.
+  loan-renewed: proved, key e23-1, reference r-206
+  book-collected: proved, key e11-1, reference r-205
+  steps: none
+
+The services got 4 requests and did the work 3 times.
+
+Replay: 26 passes, each one equal
