@@ -16,8 +16,13 @@ func displayShape(data value) bool {
 	after, _ := data.get("after")
 	function, _ := data.get("function")
 	output, _ := data.get("output")
-	return isObject(data, "after", "parts", "card", "function", "output") && planShape(obj("after", after, "parts", parts, "card", card)) &&
+	chat, _ := data.get("chat")
+	message, _ := data.get("message")
+	return isObject(data, "after", "parts", "card", "function", "output", "chat", "message") && planShape(obj("after", after, "parts", parts, "card", card)) &&
 		allStrings(function) && output.kind == kindArray && len(function.items) <= 1 && len(function.items) == len(output.items) &&
+		allStrings(chat) && allStrings(message) && len(chat.items) <= 1 && len(message.items) <= len(chat.items) &&
+		!slices.ContainsFunc(chat.items, func(id value) bool { return !isID(id.str) }) &&
+		!slices.ContainsFunc(message.items, func(m value) bool { return !messageFits(m.str) }) &&
 		!slices.ContainsFunc(function.items, func(id value) bool { return !isID(id.str) }) &&
 		!slices.ContainsFunc(output.items, func(v value) bool { _, ok := readOutput(v); return !ok })
 }
@@ -29,6 +34,8 @@ type release struct {
 	card     *value
 	chosen   selection // Only for the text of a model.
 	cites    []value
+	written  []string // The texts of the model, with their slots.
+	turns    []value  // The sequences of the selected turns. nil for a function with no turns.
 }
 
 // release does the checks of DS-3 on the display of the event, apart from the comparison of after. It gives the code of the first
@@ -60,6 +67,10 @@ func (p *pass) release() (release, string) {
 	if undeclared != "" {
 		return release{}, "context-undeclared"
 	}
+	chat := p.e.data.list("chat")
+	if f.turns > 0 && len(chat) == 0 {
+		return release{}, "chat-missing"
+	}
 	written, _ := readOutput(output[0]) // The shape of the event has the shape of the output.
 	parts, fault = p.d.modelParts(f, p.s, texts(value{items: p.e.data.list("parts")}), card, written)
 	if fault != nil {
@@ -67,7 +78,13 @@ func (p *pass) release() (release, string) {
 	}
 	out := release{function: f.id, parts: parts, card: card, chosen: chosen}
 	for _, m := range written {
-		out.cites = append(out.cites, strs(m.cites))
+		out.cites, out.written = append(out.cites, strs(m.cites)), append(out.written, m.text)
+	}
+	if f.turns > 0 {
+		out.turns = []value{}
+		for _, t := range p.s.turnsFor(f, chat[0].str) {
+			out.turns = append(out.turns, str(countText(t.sequence)))
+		}
 	}
 	return out, ""
 }
@@ -101,8 +118,12 @@ func (p *pass) display() bool {
 				}
 			}
 			result = result.with("fields", fields).with("passages", passages).with("cites", arr(shown.cites...))
+			if shown.turns != nil {
+				result = result.with("turns", arr(shown.turns...))
+			}
 		}
 		result = result.with("result", str("accepted"))
+		p.keepTurn(shown)
 	}
 	p.displayed = &result
 	return code == ""

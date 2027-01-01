@@ -698,6 +698,26 @@
         "text": "The record shows that ottam released the text. It does not prove that the person saw it. The application MUST NOT say more than that.",
         "reason": "The page is code of the application, and ottam does not see it. The clause has more duties: a display only for a text that is ready, no text of a refused display, and no second use of an output for a later state."
       }
+    },
+    "HT-7": {
+      "tests": [
+        {"tier": "unit", "test": "host/chat_test.go::TestChat"},
+        {"tier": "vector", "test": "withdraw-turns"}
+      ],
+      "fault": "The store has a message of the person after a withdrawal. The test searches each record for a planted word."
+    },
+    "HT-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/chat_test.go::TestChat"}
+      ],
+      "fault": "A message that names a different branch changes the fact."
+    },
+    "HT-9": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST NOT use one chat ID for two persons, and it MUST NOT put data of a person in the ID.",
+        "reason": "Ottam sees only an ID and cannot know which conversation it names. The clause has more duties: the screen of the message, the same message in the context and in the display, and the steps for a text that tells an old value or for a history that is too large."
+      }
     }
   }
 }

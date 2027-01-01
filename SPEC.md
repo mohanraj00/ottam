@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text, the context of a model call, the check of its output and the display of a reply.
+This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text, the context of a model call, the check of its output, the display of a reply and the earlier turns of a chat.
 
 ## 1. Conventions
 
@@ -41,6 +41,7 @@ Each clause has an ID: a prefix of one or two letters, a hyphen and a number, fo
 | `CX` | Context of a model call |
 | `MT` | Output of a model |
 | `DS` | Display of a reply |
+| `HT` | Earlier turns of a chat |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -204,6 +205,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `field-known` | A card asks for a field that has a fact. | Z-4, DS-3 |
 | `reply-too-long` | The texts of a reply, with their values, are above the limit. | Z-4, DS-3 |
 | `nothing-to-show` | A display has no part and no card, or it names a function and has no part. | DS-3 |
+| `chat-missing` | A display names a function with `turns` and has no chat. | DS-3 |
 | `unknown-function` | A display names a function that the declaration does not have for the use `reply`. | DS-3 |
 | `context-disclosure` | A display names a function with the route `remote`. | DS-3 |
 | `context-undeclared` | A display has a reply text that its function does not declare. | DS-3 |
@@ -496,7 +498,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `action` | The application, for an action for a step | `step`, `actor` and `tenant` | E-6 |
 | `suggestion` | The application, for a suggested step ID | `rank` and `suggested` | E-6 |
 | `reply` | The application, for the plan of one reply | `after`, `parts` and `card` | E-6, Z-3 |
-| `display` | The application, for the display of one reply | `after`, `parts`, `card`, `function` and `output` | E-6, DS-1 |
+| `display` | The application, for the display of one reply | `after`, `parts`, `card`, `function`, `output`, `chat` and `message` | E-6, DS-1 |
 | `period` | The application, for a new period of an outcome | `outcome` and `proof` | E-6, Q-17 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
@@ -528,7 +530,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `action` | `step`, `actor` and `tenant`, each an ID |
 | `suggestion` | `rank`, an ID, and `suggested`, an array with 0 or 1 ID |
 | `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
-| `display` | The members of `reply`, and `function`, an array with 0 or 1 ID, and `output`, an array with 0 or 1 object in the shape of MT-1. The two arrays have the same number of entries. |
+| `display` | The members of `reply`, and `function`, an array with 0 or 1 ID, and `output`, an array with 0 or 1 object in the shape of MT-1. The two arrays have the same number of entries. `chat` is an array with 0 or 1 ID, and `message` is an array with 0 or 1 string of 1 to 4,096 bytes. With a message, `chat` has an ID. |
 | `period` | `outcome` and `proof`, each an ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
@@ -595,6 +597,7 @@ A refusal of `pass` is a fault of the host, of the store or of the input `calls`
 | `calculations` | The state of each calculation. Only after a `pass-2` with a declaration of the second form. | M-3 |
 | `removed` | The revision of each field whose fact a group removed. Only when there is one. | A-21 |
 | `proofs` | The proof entries, in the byte order of the outcomes, then of the services. Only when there is one. Only in a `state/2`. | Q-5 |
+| `turns` | The last turns of the chats, in the order of their sequences. Only when there is one. Only in a `state/2`. | HT-3 |
 
 Later sections add members to this table.
 
@@ -1288,8 +1291,8 @@ The set of each fact and of each open proposal has its own field, or it is `all`
 | `submission` | The field of each proposal and of each change of a group, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
-| `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. |
-| `display` | With an output: `all`, because a model can write words of the message of the person, and ottam does not know their fields. With no output: the set of `reply`. |
+| `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. If the state has `turns`, the set is `all` (HT-7). |
+| `display` | With an output or a message: `all`, because ottam does not know which fields the words tell. With neither: the set of `reply`. |
 | `period` | The set of the entry of `proofs` with the outcome and the key of the event. If the state has no such entry, `all`. |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
@@ -1399,7 +1402,7 @@ The check 8 reads only facts and open proposals, because only they have a value 
 **G-5.** The operation MUST convert the state by V-4 and then make the new state, a `state/2`, with these changes in this order. An item is affected if its set has the field of the withdrawal or is `all`.
 
 1. Find each affected fact, each affected entry of `removed`, and the entry of `removed` for the field of the withdrawal, if there is one. For each of these fields, take the fact out of `facts`, and write one entry in `removed` with the earlier revision plus 1 and the empty set. A field that never had a fact gets no entry.
-2. Remove each affected proposal, task instance, timer, notification and effect record, in each state of the effect. Remove `router` if it is affected.
+2. Remove each affected proposal, task instance, timer, notification and effect record, in each state of the effect. Remove `router` if it is affected. Remove the member `turns` (HT-7).
 3. Remove each affected calculation result and each affected mark. A result and a mark have separate sets, so a mark can stay when the result goes.
 4. Make one effect of the kind `rank` (R-2) with the facts that stay. Its set is the union of the sets of the outcomes in `met` of its request.
 5. Do the rules of M-3 and M-4 for the facts that stay. An entry with no result is an entry that the state does not have (M-4), and the new entry keeps the marks that stay (M-7). The code `calculation-input-missing` goes only into the entry, because there is no pass record.
@@ -1415,7 +1418,7 @@ The operation MUST also replace each affected event of `queued`. The form of `da
 |---|---|
 | `suggestion` | `suggested` is an empty array. The other members stay. |
 | `reply` | `parts` and `card` are empty arrays. The other members stay. |
-| `display` | `parts`, `card`, `function` and `output` are empty arrays. The other members stay. |
+| `display` | `parts`, `card`, `function`, `output`, `chat` and `message` are empty arrays. The other members stay. |
 | `period` | `proof` is `e0-1`. The other members stay. No entry has that key (F-3), so its pass gives `period-not-current`. |
 | `result`, `timer` | `source` is `host`, `type` is `effect-result`, `time` is the time of the withdrawal event, and `data` is `{"effect": "e0-1", "result": {"call": "none"}}`. No effect has that ID (F-3), so its pass gives `unknown-effect`. |
 
@@ -1974,7 +1977,7 @@ With the mode `refuse`, the result of the second text is a refusal, and the memb
 
 A model gets one text for each call: the context. In this section, the core makes the exact bytes of that text from the activated declaration, the state, the last event, the current message and the pinned sources. The core selects, and nothing else adds or removes a part. The core calls no model, and this form sends nothing.
 
-This form is for a model on the device. It gives no context to a function with the route `remote`, because the disclosure gate is for a later form. Earlier turns of a chat are also for a later form.
+This form is for a model on the device. It gives no context to a function with the route `remote`, because the disclosure gate is for a later form. Section 28 adds the earlier turns of a chat.
 
 **CX-1.** The third form MAY have the members `functions`, `passages` and `passage_sources`. Each one MUST be an array of objects: the functions (CX-2), the passages and the sources (CX-3). If the declaration does not have a member, it has no such object. Two objects of one array MUST NOT have the same ID.
 
@@ -1983,6 +1986,7 @@ This form is for a model on the device. It gives no context to a function with t
 | Member | Value |
 |---|---|
 | `id` | An ID |
+| `turns` | Only for a function that gets earlier turns: `1`, `2`, `3` or `4` (HT-1). The other members do not depend on it. |
 | `use` | `reply`, to write the text of an accepted plan (Z-5), or `select`, to select one step of the ranked list |
 | `route` | `device` or `remote`: where the model runs |
 | `instructions` | The fixed instructions for the model, a string with 1 byte or more |
@@ -2010,7 +2014,7 @@ A function with the route `remote` MUST NOT name a field that is a direct identi
 
 The check of the declaration applies the first two limits. The other limits are checks of CX-5. A part above its limit MUST give the refusal `context-part-too-large` with the member `part`, the name of the first such part in the order of CX-7. The core MUST NOT make a part shorter, remove an entry or use a different text to hold a limit.
 
-**CX-5.** The operation `context` is a pure function of the inputs `declaration`, `graph`, `table`, `state`, `event`, `call` and `sources`. `state` is a state of a user, and `event` is the event of its last pass, with the envelope. `call` MUST be an object with exactly two members: `function`, the ID of a function, and `message`, an array with the current message of the person, a string with 1 byte or more, or an empty array. `sources` MUST be an array of objects with exactly the members `id`, the ID of a source, and `text`, its full text. Two objects MUST NOT have the same ID. The core MUST do these checks in this order:
+**CX-5.** The operation `context` is a pure function of the inputs `declaration`, `graph`, `table`, `state`, `event`, `call` and `sources`. `state` is a state of a user, and `event` is the event of its last pass, with the envelope. `call` MUST be an object with the members `function`, the ID of a function, and `message`, an array with the current message of the person, a string with 1 byte or more, or an empty array. It has one more member, `chat`, an ID, only for a function with `turns` (HT-5). `sources` MUST be an array of objects with exactly the members `id`, the ID of a source, and `text`, its full text. Two objects MUST NOT have the same ID. The core MUST do these checks in this order:
 
 | Order | Check | Input | Reason code |
 |---|---|---|---|
@@ -2023,15 +2027,16 @@ The check of the declaration applies the first two limits. The other limits are 
 | 7 | `sources` is JSON that N-1 permits, with its shape. | `sources` | `invalid-context-sources` |
 | 8 | The declaration has the function. | `call` | `unknown-function` |
 | 9 | The function has the route `device`. | `call` | `context-disclosure` |
-| 10 | For `reply`: the event is an accepted plan that is current (Z-6, check 5). | `event` | `no-reply` |
-| 11 | For `reply`: the plan has a part. | `event` | `context-stopped` |
-| 12 | For `reply`: the function has each text of `parts` of the plan. The subject is the ID of the text, with the kind `text`. | `event` | `context-undeclared` |
-| 13 | For `select`: no `rank` effect of the state has a larger sequence than the effect of `router`, or than 0 if the state has no `router` (R-5). | `state` | `context-stale` |
-| 14 | For `select`: the state has `router`, and its `list` has a step. | `state` | `context-step` |
-| 15 | `sources` has each source of the selected passages and no other source, and each text has the digest of its source. | `sources` | `context-passage` |
-| 16 | For each selected passage, `end` is not larger than the number of the bytes of the text, and `start` and `end` are each at the start of a character or at the end of the text. | `declaration` | `context-passage` |
-| 17 | Each part is in its limits (CX-4). | `call` | `context-part-too-large` |
-| 18 | The full context is in its limit (CX-4). | `call` | `context-too-large` |
+| 10 | `call` has `chat` only when the function has `turns`, and it has `chat` when the function has `turns`. | `call` | `invalid-context-call` |
+| 11 | For `reply`: the event is an accepted plan that is current (Z-6, check 5). | `event` | `no-reply` |
+| 12 | For `reply`: the plan has a part. | `event` | `context-stopped` |
+| 13 | For `reply`: the function has each text of `parts` of the plan. The subject is the ID of the text, with the kind `text`. | `event` | `context-undeclared` |
+| 14 | For `select`: no `rank` effect of the state has a larger sequence than the effect of `router`, or than 0 if the state has no `router` (R-5). | `state` | `context-stale` |
+| 15 | For `select`: the state has `router`, and its `list` has a step. | `state` | `context-step` |
+| 16 | `sources` has each source of the selected passages and no other source, and each text has the digest of its source. | `sources` | `context-passage` |
+| 17 | For each selected passage, `end` is not larger than the number of the bytes of the text, and `start` and `end` are each at the start of a character or at the end of the text. | `declaration` | `context-passage` |
+| 18 | Each part is in its limits (CX-4). | `call` | `context-part-too-large` |
+| 19 | The full context is in its limit (CX-4). | `call` | `context-too-large` |
 
 Thus each rule of Z-4 also holds for the plan that a model gets: a request names a step of the current list with a score above 0, and it never asks for a field that has a fact.
 
@@ -2039,6 +2044,7 @@ Thus each rule of Z-4 also holds for the plan that a model gets: a request names
 
 - For `reply`, the fields and the passages of each text of `parts` in the entry of the function. The card of the plan is not selected: the application shows it with its fixed text.
 - For `select`, the fields of the function and the steps of `list` (R-7). No passage is selected.
+- For a function with `turns`, the turns of HT-5.
 
 **CX-7.** The context MUST be one JSON object with these six members in this order. The first two are the same in each call of one function of one declaration.
 
@@ -2049,7 +2055,7 @@ Thus each rule of Z-4 also holds for the plan that a model gets: a request names
 | `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry is `[path, "admitted", value]` when the state has a fact for the field, and `[path, "not-answered"]` when it has none. An open proposal gives no value and no other state. |
 | `route` | For `reply`, `["plan", kind, parts]`, and a fourth entry with the ID of the step when the plan has a request. For `select`, `["list", steps]` with the IDs of the steps in the order of `list`, and with no score. |
 | `passages` | An array with one entry for each selected passage, in the order of the declaration. An entry is `[id, source, version, start, end, text]`. |
-| `history` | `[[], message]`, with the array `message` of the call. The first array is the place of earlier turns. |
+| `history` | `[turns, message]`, with the array `message` of the call. `turns` is an array with one entry for each selected turn (HT-6). It is empty for a function with no member `turns`. |
 
 `kind` of a plan is `clarify` when the last part is a clarification, `request` when the only part is a request, `answer-and-request` when a request comes after another part, and `answer` in each other case. `parts` has one array for each part, in the order of the plan: the kind of the text, its ID between square brackets, the field of each slot in the order of the text, the field of `ask`, and then the ID of each of its passages in the order of the declaration. A field occurs one time in a part. A part has no words of the reply text and no value. A field path has a full stop and a passage ID has none, so the two are different.
 
@@ -2116,7 +2122,7 @@ These checks find a wrong form. They do not find a wrong fact. A model can write
 | 4 | The declaration has the function. | `call` | `unknown-function` |
 | 5 | The function has the route `device`. | `call` | `context-disclosure` |
 | 6 | `sequence` of the call is the sequence of the state. | `call` | `output-stale` |
-| 7 | The checks 10 to 14 of CX-5 pass. | The input of the check | The code of the check |
+| 7 | The checks 11 to 15 of CX-5 pass. | The input of the check | The code of the check |
 | 8 | `output` is JSON that N-1 permits, with the shape of MT-1 or MT-2 for the use of the function. | `output` | `invalid-output` |
 | 9 | For `reply`: `parts` has the IDs of `parts` of the plan, each one time and in the same order. | `output` | `output-parts` |
 | 10 | For `reply`: the slots of each text obey MT-4. | `output` | `output-slot` |
@@ -2178,7 +2184,9 @@ The record of a plan (Z-5) shows that ottam accepted the plan. It does not show 
 - `after`, the sequence of the state from which the application got the text: the member `sequence` of the result of `reply` or of `model-output`;
 - `parts` and `card`, with the values of the plan (Z-3);
 - `function`, the ID of the function whose model wrote the text, or an empty array for the fixed text;
-- `output`, the output of that model (MT-1) that `model-output` accepted, or an empty array for the fixed text.
+- `output`, the output of that model (MT-1) that `model-output` accepted, or an empty array for the fixed text;
+- `chat`, the ID of the chat, or an empty array;
+- `message`, the message of the person that this reply answers, or an empty array (HT-2).
 
 **DS-2.** The output is in the event, as the model wrote it, with its slots. The event has no value of a slot. The model can write a value in its words, so the event is data of the person.
 
@@ -2191,9 +2199,10 @@ The record of a plan (Z-5) shows that ottam accepted the plan. It does not show 
 | 3 | With a function: the declaration has the function, and its use is `reply`. | `unknown-function` |
 | 4 | With a function: its route is `device`. | `context-disclosure` |
 | 5 | With a function: it has each text of `parts`. | `context-undeclared` |
-| 6 | With a function: the output passes the checks 9 to 13 of MT-3, in their order. | The code of the check |
+| 6 | With a function that has `turns`: `chat` has an ID. | `chat-missing` |
+| 7 | With a function: the output passes the checks 9 to 13 of MT-3, in their order. | The code of the check |
 
-**DS-4.** If each check passes, the display is accepted, and the pass gives the event to the listeners of its type (P-10). The checks change no state and make no effect. The pass has only the state, and the state has no plan. Thus the pass does not compare the display with an earlier event of the kind `reply`. It does each check of a plan again.
+**DS-4.** If each check passes, the display is accepted, and the pass gives the event to the listeners of its type (P-10). An accepted display can add one turn to the state (HT-3). The pass changes no other part of the state and makes no effect. The pass has only the state, and the state has no plan. Thus the pass does not compare the display with an earlier event of the kind `reply`. It does each check of a plan again.
 
 **DS-5.** The record of the pass MUST have the member `display`, an object with these members and no other:
 
@@ -2205,18 +2214,19 @@ The record of a plan (Z-5) shows that ottam accepted the plan. It does not show 
 | `fields` | The paths of the fields that CX-6 selects, in the order of CX-7 | Only for an accepted display with `by` `model` |
 | `passages` | The IDs of the passages that CX-6 selects, in the order of CX-7 | Only for an accepted display with `by` `model` |
 | `cites` | An array with one array for each part: the IDs of `cites`, in their order | Only for an accepted display with `by` `model` |
+| `turns` | The sequences of the turns that HT-5 selects, in their order | Only for an accepted display with a function that has `turns` |
 | `result` | `accepted` or `refused` | Always |
 | `code` | The code of DS-3 | Only for a refused display |
 
 No other record has this member. Its place in the order of Y-7 is directly after `reply`. The record has no text and no value. The revisions in `facts`, the declaration and the event give the exact text again. A replay does the checks of DS-3 again from the event, and it calls no model.
 
-The record does not have the size or a digest of the context. The pass does not have the message of the person or the text of a source, so it cannot make the context again. Thus the record shows which inputs the core selects for this plan. It does not prove which bytes the model got.
+The record does not have the size or a digest of the context. The pass does not have the text of a source, and an event can have no message, so it cannot make the context again. Thus the record shows which inputs the core selects for this plan. It does not prove which bytes the model got.
 
 **DS-6.** The operation `display` gives the text of the last display. It is a pure function of the inputs `declaration`, `graph`, `table`, `state` and `event`. The core MUST do the checks 1 to 4 of Z-6, and then this check: the event has the kind `display`, `after` is the sequence of the event minus 1, and the event passes the checks of DS-3 with this state, apart from the comparison of `after`. If this check fails, the operation MUST refuse with `no-display` and the input `event`. Thus a display is current only until the next event, as a reply is.
 
 **DS-7.** The result of `display` MUST be `ok` with exactly these members: `status`, `display`, the ID of the event, `sequence`, the sequence of the state, `by`, `function` only with `by` `model`, `parts`, and `card` only when the plan has a card. With `by` `fixed`, `parts` and `card` have the form of Z-7. With `by` `model`, they have the form of MT-7.
 
-**DS-8.** A withdrawal erases the event and the record of a display with a model. It erases those of a display with the fixed text when the state before its pass had the field in a set (V-5, G-6).
+**DS-8.** A withdrawal erases the event and the record of a display with the text of a model or with a message. It erases those of each other display when the state before its pass had the field in a set (V-5, G-6).
 
 **DS-9.** These are duties of the application:
 
@@ -2229,7 +2239,8 @@ Example: the member of section 26 gets the text of the model. The plan has the s
 ```json
 {"id": "display-6", "source": "desk-app", "type": "desk-display",
  "data": {"after": "5", "parts": ["hours"], "card": [], "function": ["hours"],
-  "output": [{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}]}]}}
+  "output": [{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}]}],
+  "chat": [], "message": []}}
 ```
 
 The record of the pass has this member:
@@ -2240,3 +2251,64 @@ The record of the pass has this member:
 ```
 
 If the member changes the branch first, the state has a later sequence. The record then has the result `refused` with the code `stale-reply`, and the application makes a new plan.
+
+## 28. Earlier turns of a chat
+
+A person asks "When do you close?" and then "And tomorrow?". With only the second message, a model cannot know the subject. In this section, a function can get the last turns of the same chat. The default is no earlier turn: the model gets the facts and the current message.
+
+A turn is one message of the person and the reply that ottam released for it. A display with no message makes no turn, and a message with no released reply makes none.
+
+**HT-1.** A function (CX-2) MAY have the member `turns`, one of the strings `1`, `2`, `3` and `4`: the largest number of earlier turns that the function gets. A function with no such member gets none. A function with the route `remote` MUST NOT have it in this form. Each other value is a wrong shape (`invalid-shape`).
+
+**HT-2.** The application gives each chat an ID. The turns of one context have one chat, so the ID is the limit of what a model can read from earlier. An application that separates two conversations or two tasks gives each of them its own ID. In a display, `message` is the message of `call` for which the application made the reply. A message above 4,096 bytes fits in no context, so the event is refused (E-6).
+
+**HT-3.** When a pass accepts a display with a message, it MUST add one turn at the end of the member `turns` of the state. If the state then has more than 4 turns, the pass MUST remove the first ones until it has 4. The limit counts the turns of all chats together. No other pass adds a turn. A turn MUST be an object with exactly these members:
+
+| Member | Value |
+|---|---|
+| `sequence` | The sequence of the display |
+| `chat` | The ID of the chat |
+| `message` | The message of the person, the exact string of the event |
+| `reply` | An array with one string for each part, and then one for the card if there is one (HT-4) |
+| `facts` | An array of the fields that the reply used and their revisions, in the byte order of the paths, as in the member `facts` of a record (L-1). It can be empty. |
+
+The fields of `facts` are the field of each slot of the texts of the plan, also of the card, and for the text of a model also the fields that CX-6 selects. Only a field that has a fact in the state is in `facts`.
+
+In `turns`, the sequences MUST become larger from entry to entry, and no sequence is above the sequence of the state. Each string has 1 byte or more, and `reply` has 1 to 9 strings. A state with a different form is refused with `invalid-state`.
+
+**HT-4.** The reply of a turn has its slots and not the values. A slot is the field path between square brackets, as in MT-1. For the text of a model, the string is `text` of the output. For a fixed text, the string has the words and the slots of the reply text in the order of `text` (Z-2). The card always has its fixed text. Thus a turn never repeats a value that the core put into a reply. The words of a model and of the person can have a value.
+
+**HT-5.** For a function with `turns`, `call` names the chat. The core MUST select the turns in two steps:
+
+1. Take the last turns of the state with this chat, as many as `turns` of the function permits.
+2. Leave out each turn that is not current. A turn is current if the state has a fact with the same revision for each entry of `facts` of the turn.
+
+The core MUST NOT take an older turn in place of a turn that step 2 left out. Thus a reply that used an earlier value of a field does not go to a model after the value changed. A new fact for a field that had no fact leaves the turn current.
+
+**HT-6.** The entry of a turn in the part `history` is `[message, reply]` with the two values of the turn. The entries are in the order of their sequences. The limits of CX-4 apply to the part with these entries. The core MUST NOT make a message shorter or leave out a turn to hold a limit: it refuses the context.
+
+**HT-7.** Ottam does not know which fields the words of a message tell. Thus each turn has the set `all` (V-3). `sources` of the state does not have this set, because it is the same for each turn. A withdrawal of each field MUST remove all turns from the state, and it erases the event of each turn (DS-8). A turn does not give the refusal `sources-unknown` (G-4).
+
+**HT-8.** A turn is content for a model. It MUST NOT change a fact, confirm a proposal, give an agreement or start a task.
+
+**HT-9.** These are duties of the application:
+
+- It MUST screen the message before it sends the display, as for the context (CX-10), and it MUST send the same message in the two.
+- It MUST NOT use one chat ID for two persons, and it MUST NOT put data of a person in the ID.
+- HT-5 compares only the fields in `facts`. A message, or the words of a fixed text with no slot, can tell a value that changed later. If that is a problem for a function, the application uses a slot, a new chat ID or a function with no `turns`.
+- After the refusal `context-part-too-large` for `history`, it can use the fixed text, a function with a smaller `turns` or a new chat ID.
+
+Example: the function `hours-chat` has `"turns": "2"`. The member asked "When do you close?" in the chat `chat-1`, and ottam released the text of the model in the pass 6. The state has this member:
+
+```json
+{"turns": [{"sequence": "6", "chat": "chat-1", "message": "When do you close?",
+  "reply": ["The desk closes at 18:00."], "facts": [{"field": "member.branch", "revision": "1"}]}]}
+```
+
+The member then asks "And tomorrow?". The part `history` of the next context has exactly these 74 bytes:
+
+```json
+[[["When do you close?",["The desk closes at 18:00."]]],["And tomorrow?"]]
+```
+
+If the member changes the branch first, the part is `[[],["And tomorrow?"]]`.

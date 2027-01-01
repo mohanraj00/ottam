@@ -43,12 +43,12 @@ go run ./confirm
 
 ## The context and the output of a model call
 
-The folder `context/` has a fourth program, also with the third form of the declaration. It shows the exact bytes that a model on the device would get for a reply. The program calls no model, and it shows the fixed text of the same plan. It then checks two fixed outputs that take the place of a model: one has a slot for the branch, and one has the value and is refused. It asks ottam to release the good output, and the pass record then names the function. It also shows three refusals of a context: a function that does not declare a text of the plan, a function with a remote model, and a plan that is not current.
+The folder `context/` has a fourth program, also with the third form of the declaration. It shows the exact bytes that a model on the device would get for a reply. The program calls no model, and it shows the fixed text of the same plan. It then checks two fixed outputs that take the place of a model: one has a slot for the branch, and one has the value and is refused. It asks ottam to release the good output, and the pass record then names the function. For the next message of the member, the context has the earlier turn, with the slot and not the branch. It also shows three refusals of a context: a function that does not declare a text of the plan, a function with a remote model, and a plan that is not current.
 
 ```sh
 go run ./context
 ```
 
-`context/declaration.json` is an exact copy of the fixture `desk-3-display.declaration.json`. `context/expected.txt` comes from the specification, by hand.
+`context/declaration.json` is an exact copy of the fixture `desk-3-chat.declaration.json`. `context/expected.txt` comes from the specification, by hand.
 
 Each name and each number is synthetic. The example calls no model, and it opens no network connection.

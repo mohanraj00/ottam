@@ -88,6 +88,8 @@ To keep a record of the text that you show, use a display (section 27 of the spe
 
 The store keeps the output of the model in that event. Each withdrawal erases it.
 
+To give a model the earlier turns of a chat, declare `turns` in the function (section 28). Give `Context` the member `chat` in the call. Put the same `chat` and the screened message of the person in the display. Ottam then keeps the turn in the state.
+
 The check finds a wrong form and not a wrong fact. Keep a text that must be exact out of each function.
 
 ## A new declaration

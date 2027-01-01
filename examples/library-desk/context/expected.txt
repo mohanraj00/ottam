@@ -13,9 +13,13 @@ The member writes: Use North. When do you close?
     The desk closes at 18:00.
     The branch is now North.
 
+The member writes: And tomorrow?
+  function hours-chat: 360 bytes
+  {"instructions":"Use slots.","declaration":["hours"],"fields":[["member.branch","admitted","North"]],"route":["plan","answer",[["answer","[hours]","p1"]]],"passages":[["p1","desk-hours","v1","0","22","North closes at 18:00."]],"history":[[["Use North. When do you close?",["The desk closes at 18:00.","The branch is now [member.branch]."]]],["And tomorrow?"]]}
+
 The member changes the branch to West. A new context and the first output come too late.
   function desk-writer: no context, no-reply
   model text refused: output-stale
   display: refused
 
-Replay: 9 passes, each one equal
+Replay: 10 passes, each one equal

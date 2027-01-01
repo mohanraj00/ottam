@@ -24,7 +24,8 @@
 - an optional screen for a free text, the operation `screen` (section 24, #57). It is not released;
 - the context of a model call on the device, the operation `context` (section 25, #58). It is not released;
 - the check of the output of a model, the operation `model-output` (section 26, #58). It is not released;
-- the display of a reply, the event kind `display` and the operation `display` (section 27, #58). It is not released.
+- the display of a reply, the event kind `display` and the operation `display` (section 27, #58). It is not released;
+- the earlier turns of a chat for a model on the device (section 28, #58). They are not released.
 
 ## Conformance vectors
 
@@ -54,7 +55,9 @@ The core has the check of the output of a model (MT-1 to MT-9, #58). `core.Model
 
 The core has the display of a reply (DS-1 to DS-9, #58). The application asks ottam to release a text, and the pass record says if it is the fixed text or the text of a model, with the selected fields and passages. `core.Display` and `Host.Display` give the released text. The record has no size and no digest of the context.
 
-These parts of #58 are not done: earlier turns of a chat, the other states of a field, a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
+The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A turn is a message of the person and the released reply with its slots. A function can get 1 to 4 turns of one chat. A turn that used an earlier value of a field does not go to the model, and each withdrawal removes all turns. Ottam does not know which values the words of a message tell.
+
+These parts of #58 are not done: the other states of a field, a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 
 The module has two commands:
 
