@@ -1,0 +1,15 @@
+{
+  "id": "item-proposal-after-remove",
+  "clauses": ["A-30", "A-9"],
+  "title": "The person confirms an offer after the removal of the borrower. The removal ended the offer.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-items.declaration.json", "sha256": "0baacd7fc09ca52b19a900b41e17556cdef9fc649091f011545cca1adea8bdcd"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "removed_items": ["borrower.b1"], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"proposals\":[],\"confirms\":[{\"event\":\"chat-1\",\"proposal\":\"p1\"}]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "item-proposal-confirmed",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "2", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "removed_items": ["borrower.b1"], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:f1ddeb97c38293a01aeccb90e0a8d65041c19c59da32ab3c5a3c8928724c5f0a", "declaration": {"version": "1", "digest": "sha256:0baacd7fc09ca52b19a900b41e17556cdef9fc649091f011545cca1adea8bdcd"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "calculations": [], "from": [], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "chat-1", "proposal": "p1", "result": "refused", "code": "unknown-proposal"}]}}
+}

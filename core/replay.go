@@ -53,7 +53,7 @@ func revisionList(v value, name string) bool {
 		return false
 	}
 	for _, item := range v.list(name) {
-		if _, ok := count(item.text("revision")); !ok || !isFieldPath(item.text("field")) {
+		if _, ok := count(item.text("revision")); !ok || !isPath(item.text("field")) {
 			return false
 		}
 	}

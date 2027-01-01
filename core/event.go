@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // resultType is the one event type that a declaration does not name (E-2).
 const resultType = "effect-result"
 
@@ -28,7 +30,7 @@ func dataShape(kind string, data value) bool {
 		}
 		for _, p := range data.list("proposals") {
 			if !isObject(p, "id", "field", "value", "source") || !isString(p, "value") || !isString(p, "source") ||
-				!isString(p, "id") || !isID(p.text("id")) || !isString(p, "field") || !isFieldPath(p.text("field")) {
+				!isString(p, "id") || !isID(p.text("id")) || !isString(p, "field") || !isPath(p.text("field")) {
 				return false
 			}
 		}
@@ -82,10 +84,22 @@ func groupShape(data value) bool {
 	}
 	known := func(v value) bool {
 		_, ok := count(v.text("expected_revision"))
-		return isString(v, "expected_revision") && ok && isString(v, "field") && isFieldPath(v.text("field"))
+		return isString(v, "expected_revision") && ok && isString(v, "field") && isPath(v.text("field"))
 	}
-	var ids, fields []string
+	var ids, fields, items, gone []string
 	for _, c := range data.list("group") {
+		if _, change := c.get("item"); change {
+			add := isObject(c, "id", "item", "source", "add") && isString(c, "add") && c.text("add") == "yes"
+			remove := isObject(c, "id", "item", "source", "remove") && isString(c, "remove") && c.text("remove") == "yes"
+			if !(add || remove) || !isIDMember(c, "id") || !isString(c, "item") || !isItemAddress(c.text("item")) || !isString(c, "source") || c.text("source") != "user" {
+				return false
+			}
+			ids, items = append(ids, c.text("id")), append(items, c.text("item"))
+			if remove {
+				gone = append(gone, c.text("item"))
+			}
+			continue
+		}
 		value := isObject(c, "id", "field", "source", "expected_revision", "value") && isString(c, "value")
 		remove := isObject(c, "id", "field", "source", "expected_revision", "remove") && isString(c, "remove") && c.text("remove") == "yes"
 		unknown := isObject(c, "id", "field", "source", "expected_revision", "unknown") && isString(c, "unknown") && c.text("unknown") == "yes"
@@ -94,13 +108,25 @@ func groupShape(data value) bool {
 		}
 		ids, fields = append(ids, c.text("id")), append(fields, c.text("field"))
 	}
+	// A group that removes an item changes no field of it. It can name such a field in checks.
+	if slices.ContainsFunc(fields, func(path string) bool { return isItemPath(path) && slices.Contains(gone, scope(path)) }) {
+		return false
+	}
 	for _, c := range data.list("checks") {
 		if !isObject(c, "field", "expected_revision") || !known(c) {
 			return false
 		}
 		fields = append(fields, c.text("field"))
 	}
-	return !hasTwice(ids) && !hasTwice(fields)
+	return !hasTwice(ids) && !hasTwice(fields) && !hasTwice(items)
+}
+
+// namesItem tells if a submission has an item or a path of an item (A-28).
+func namesItem(data value) bool {
+	return slices.ContainsFunc(slices.Concat(data.list("proposals"), data.list("group"), data.list("checks")), func(v value) bool {
+		_, change := v.get("item")
+		return change || isItemPath(v.text("field"))
+	})
 }
 
 // submissionRules tells if a submission follows the rules of A-3: no two proposals with one id or one
@@ -136,9 +162,9 @@ func (d *declaration) kindOf(typ string) (string, bool) {
 	return t.kind, ok
 }
 
-// readEvent reads an event of the queue: the envelope of E-1 and the shape of its kind (E-6). second is for
-// pass-2, which has the group form of a submission (E-7).
-func readEvent(d *declaration, data []byte, second bool) (*event, bool) {
+// readEvent reads an event of the queue: the envelope of E-1 and the shape of its kind (E-6). f is the
+// operation: pass has no group form (E-7), and only pass-3 has items (A-28).
+func readEvent(d *declaration, data []byte, f form) (*event, bool) {
 	v, err := readJSON(data)
 	if err != nil || !envelope(v) {
 		return nil, false
@@ -152,7 +178,7 @@ func readEvent(d *declaration, data []byte, second bool) (*event, bool) {
 	if !ok || !dataShape(kind, e.data) || (kind == "submission" && !submissionRules(e.data)) {
 		return nil, false
 	}
-	if kind == "submission" && isGroup(e.data) && !second {
+	if kind == "submission" && (isGroup(e.data) && !f.second || namesItem(e.data) && !f.third) {
 		return nil, false
 	}
 	e.kind = kind

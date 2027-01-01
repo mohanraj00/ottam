@@ -218,6 +218,24 @@ A submission can have a group of changes (E-7 and A-17 to A-20 of the specificat
 - If the gate refuses the group, keep the text of the person in the form, show the present facts, and let the person decide. Do not send the edit again with a newer revision without the person.
 - The other form of a submission, with `proposals` and `confirms`, has no expected revision. An edit in that form can replace a newer value.
 
+## Keep a list of items
+
+A fact type of a `declaration/3` can have items, with `max_items` (A-27 to A-30). Use it when a person gives the same facts for more than one thing, for example for each borrower of one card.
+
+```json
+{"group": [
+   {"id": "p1", "item": "borrower.b7k2", "source": "user", "add": "yes"},
+   {"id": "p2", "field": "borrower.b7k2.birth_year", "source": "user", "expected_revision": "0", "value": "1990"}],
+ "checks": []}
+```
+
+- Give each item a new random ID. Do not use a position in the list, a name or a different value of the person.
+- Keep the ID in your page, and send each change with it. Then a page that is older cannot change a different item. A change of a removed item gets `item-removed`: show the present list, and let the person decide.
+- A removed ID does not come back. If the person adds the same thing again, give it a new ID. One type can have 1,024 IDs, active and removed together.
+- To remove an item only when its values did not change, put its fields into `checks`.
+- A removal is not an erase. To erase the values of an item, call `Withdraw` for each of its fields, for example `borrower.b7k2.birth_year`. This is also possible after the removal. The ID stays in the store.
+- `State` has the items in `items` and the removed IDs in `removed_items`. A need, a view and the context of a model call do not use items yet. The state does not say that the list is complete.
+
 ## Withdraw a value
 
 A person can take back a value that they gave. `Host.Withdraw` puts the withdrawal of one field in the queue. In its turn, the host erases each value of the field, each fact that was made from it, and each event and record that it reached (section 19). Check the person before this call. Do not call it from a script or for a model.
@@ -228,7 +246,7 @@ status, err := h.Withdraw(ctx, host.Withdrawal{ID: "w-2026-12-20-1", Field: "mem
 
 The ID is yours, with 55 bytes maximum. A second call with the same ID gives `duplicate`. The withdrawal is complete after its `Step`: `State` does not have the fact then. If the person gives the field again, it is a new value with the next revision.
 
-- Do not put a value of a user in an ID that you give, for example the ID of an event, of a proposal or of a timer (V-11). Ottam keeps the ID of an event after an erase, and it cannot find such a value.
+- Do not put a value of a user in an ID that you give, for example the ID of an event, of a proposal, of an item or of a timer (V-11). Ottam keeps the ID of an event after an erase, and it cannot find such a value.
 - `Replay` gives `erased` for an erased pass and `state-erased` for a pass with no state before it. It checks the store again from the withdrawal, with the result `start`.
 - `Commit` of your store can get many records to erase in one transaction. The number of the passes of the user is the limit.
 

@@ -18,7 +18,7 @@ func withdrawalEvent(v value) (field string, accepts, ok bool) {
 	data, _ := v.get("data")
 	accepts = isObject(data, "field", "unknown_sources") && data.text("unknown_sources") == "erase"
 	ok = envelope(v) && hasPrefix(v.text("id"), withdrawPrefix) && v.text("source") == "host" && v.text("type") == withdrawType &&
-		(accepts || isObject(data, "field")) && isString(data, "field") && isFieldPath(data.text("field"))
+		(accepts || isObject(data, "field")) && isString(data, "field") && isPath(data.text("field"))
 	return data.text("field"), accepts, ok
 }
 

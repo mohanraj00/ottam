@@ -45,7 +45,8 @@ type declaration struct {
 	graph     string
 	table     string
 	listLimit int
-	fields    map[string]*field
+	fields    map[string]*field    // Each field of a type with no items, by its path.
+	items     map[string]*itemType // The types with items, by their IDs (A-27).
 	needs     []needRule
 	tasks     []string          // The task IDs.
 	stepTask  map[string]string // The task of each step (D-7).
@@ -210,7 +211,14 @@ func declarationShape(top value) bool {
 		return false
 	}
 	for _, t := range top.list("fact_types") {
-		if !isObject(t, "id", "fields") || !isString(t, "id") || !isArray(t, "fields") || len(t.list("fields")) == 0 {
+		members := []string{"id", "fields"}
+		if _, has := t.get("max_items"); has && third {
+			members = append(members, "max_items")
+			if !isString(t, "max_items") {
+				return false
+			}
+		}
+		if !isObject(t, members...) || !isString(t, "id") || !isArray(t, "fields") || len(t.list("fields")) == 0 {
 			return false
 		}
 		for _, f := range t.list("fields") {
@@ -542,8 +550,11 @@ func duplicate(top value) *refusal {
 func inLimits(top value) bool {
 	total := 0
 	for _, t := range top.list("fact_types") {
-		n := len(t.list("fields"))
-		total += n
+		n, times := len(t.list("fields")), 1
+		if most, has := t.get("max_items"); has {
+			times, _ = count(most.str)
+		}
+		total += n * times
 		if n > maxTypeFields {
 			return false
 		}
@@ -654,12 +665,26 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	d := &declaration{version: top.text("version"), digest: digest(data), graph: top.text("graph"), table: top.text("table"),
 		listLimit: defaultListLimit, fields: map[string]*field{}, stepTask: map[string]string{}, events: map[string]eventType{}}
 	numbers := true
-	var fields []*field
+	var fields, itemFields []*field // itemFields has the fields of the types with items.
+	d.items = map[string]*itemType{}
 	for _, t := range top.list("fact_types") {
+		most, repeats := t.get("max_items")
+		typ := &itemType{fields: map[string]*field{}}
+		if repeats {
+			var ok bool
+			typ.max, ok = count(most.str)
+			numbers = numbers && ok
+			d.items[t.text("id")] = typ // Check 11 refuses a second type with this ID.
+		}
 		for _, f := range t.list("fields") {
 			item, ok := readField(t, f)
 			numbers = numbers && ok
-			fields = append(fields, item)
+			if repeats {
+				typ.fields[f.text("name")] = item
+				itemFields = append(itemFields, item)
+			} else {
+				fields = append(fields, item)
+			}
 		}
 	}
 	d.second, d.third = marker.str != firstForm, marker.str == thirdForm
@@ -702,7 +727,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		return nil, refuse("list-limit-out-of-range", in)
 	}
 	var id smallest
-	for _, f := range fields {
+	for _, f := range slices.Concat(fields, itemFields) {
 		if !rangeValid(f) {
 			id.add(f.path)
 		}
@@ -725,6 +750,14 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	}
 	if id.found {
 		return nil, refuseSubject("invalid-range", in, "passage", id.id)
+	}
+	for typ, t := range d.items {
+		if t.max < 1 || t.max > maxItems {
+			id.add(typ)
+		}
+	}
+	if id.found {
+		return nil, refuseSubject("invalid-range", in, "fact-type", id.id)
 	}
 	if f := duplicate(top); f != nil {
 		return nil, f

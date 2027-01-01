@@ -70,18 +70,27 @@ func (p *pass) admitGroup() bool {
 	// The field of each change (V-6).
 	fields := make([]set, 0, len(group))
 	for _, c := range group {
-		fields = append(fields, p.s.names.field(c.text("field")))
+		if path, has := c.get("field"); has {
+			fields = append(fields, p.s.names.field(path.str))
+		}
 	}
 	changes := union(fields...)
+	added, next := addedItems(group), p.changed(group, changes)
 	// Each check looks at the complete group. The first check that fails refuses it.
 	for _, code := range []func(value) string{
 		func(c value) string {
-			if p.d.fields[c.text("field")] == nil {
+			if _, change := c.get("item"); change {
+				return p.itemCode(c, next)
+			}
+			if p.d.field(c.text("field")) == nil {
 				return "unknown-field"
 			}
-			return ""
+			return p.s.pathCode(c.text("field"), added)
 		},
 		func(c value) string {
+			if _, change := c.get("item"); change {
+				return "" // An item has no revision.
+			}
 			if expected, _ := count(c.text("expected_revision")); expected != p.s.revision(c.text("field")) {
 				return "stale-edit"
 			}
@@ -89,11 +98,14 @@ func (p *pass) admitGroup() bool {
 		},
 		func(c value) string {
 			if offered, change := c.get("value"); change {
-				return p.gate(c.text("field"), offered.str, "user")
+				return p.gate(c.text("field"), offered.str, "user", added)
+			}
+			if _, item := c.get("item"); item {
+				return ""
 			}
 			_, remove := c.get("remove")
 			_, unknown := c.get("unknown")
-			f := p.d.fields[c.text("field")]
+			f := p.d.field(c.text("field"))
 			switch {
 			case (remove || unknown) && !slices.Contains(f.sources, "user"):
 				return "source-not-permitted"
@@ -121,16 +133,19 @@ func (p *pass) admitGroup() bool {
 			return false
 		}
 	}
-	next, before := p.changed(group, changes), arr()
+	before := arr()
 	from := union(changes, next.factSources(""))
 	for _, f := range p.s.facts {
-		if slices.ContainsFunc(group, func(c value) bool { return c.text("field") == f.field }) {
+		if slices.ContainsFunc(group, func(c value) bool { return c.text("field") == f.field || c.text("item") == scope(f.field) }) {
 			before.items = append(before.items, f.json())
 			from = union(from, f.from)
 		}
 	}
 	offered, _ := p.e.data.get("group")
 	input := obj("event", p.e.id, "group", offered, "before", before, "facts", next.factList(""))
+	if len(next.items) > 0 {
+		input = input.with("items", next.itemList())
+	}
 	out, ok := p.call(callGroup, callGroup, input, from, groupDecisionShape(group))
 	if p.halted {
 		return false
@@ -151,6 +166,12 @@ func (p *pass) admitGroup() bool {
 		return false
 	}
 	for _, c := range group {
+		if _, change := c.get("item"); change {
+			// An item has no value, so it has no set (A-30).
+			p.revised = true
+			p.admission = append(p.admission, p.changeEntry(c).with("result", str("admitted")))
+			continue
+		}
 		field := c.text("field")
 		revision := next.revision(field)
 		if revision != p.s.revision(field) {
@@ -167,11 +188,15 @@ func (p *pass) admitGroup() bool {
 		}
 		p.admission = append(p.admission, entry)
 	}
+	p.s.changeItems(group, p.e.id) // Also the open proposals of each removed item.
 	p.s.facts, p.s.removed, p.s.unknown = next.facts, next.removed, next.unknown
 	return true
 }
 
 func (p *pass) changeEntry(change value) value {
+	if address, has := change.get("item"); has {
+		return obj("event", p.e.id, "proposal", change.text("id"), "item", address)
+	}
 	return obj("event", p.e.id, "proposal", change.text("id"), "field", change.text("field"))
 }
 
@@ -190,15 +215,22 @@ func (p *pass) refuseGroup(group []value, codes []string, application map[string
 			entry = entry.with("application_code", str(own))
 		}
 		p.admission = append(p.admission, entry)
-		p.offers = append(p.offers, mark{field: c.text("field"), event: p.e.id, code: code, from: from})
+		if path, has := c.get("field"); has {
+			p.offers = append(p.offers, mark{field: path.str, event: p.e.id, code: code, from: from})
+		}
 	}
 }
 
 // changed gives a state with the facts after the group, by the rules of A-12, A-21 and A-25. It does not change the state of
 // the pass. Each new revision has the set changes until the decision (V-6).
 func (p *pass) changed(group []value, changes set) *state {
-	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed), unknown: slices.Clone(p.s.unknown)}
+	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed), unknown: slices.Clone(p.s.unknown),
+		items: slices.Clone(p.s.items), removedItems: slices.Clone(p.s.removedItems)}
+	next.changeItems(group, p.e.id)
 	for _, c := range group {
+		if _, change := c.get("item"); change {
+			continue
+		}
 		if _, remove := c.get("remove"); remove {
 			next.remove(c.text("field"), changes)
 			continue

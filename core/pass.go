@@ -208,11 +208,15 @@ func decisionShape(yes, no string) func(value) bool {
 	}
 }
 
-// gate does the checks 1 to 4 of A-5. It gives the code of the first check that fails.
-func (p *pass) gate(path, offered, source string) string {
-	f := p.d.fields[path]
+// gate does the checks 1 to 4 of A-5. It gives the code of the first check that fails. added has the items that the group
+// of the value adds.
+func (p *pass) gate(path, offered, source string, added []string) string {
+	f := p.d.field(path)
 	if f == nil {
 		return "unknown-field"
+	}
+	if code := p.s.pathCode(path, added); code != "" {
+		return code
 	}
 	if code := f.check(offered); code != "" {
 		return code
@@ -252,9 +256,9 @@ func (f *field) check(offered string) string {
 // decide makes the call decide (A-8). It gives the code of a refusal, the code of the application and the set of the
 // call (V-6). offer is the set of the offer.
 func (p *pass) decide(path, offered, source string, offer set) (string, string, set) {
-	factType, _, _ := splitPath(path)
-	from := union(offer, p.s.factSources(factType))
-	input := obj("field", path, "value", offered, "source", source, "event", p.e.id, "facts", p.s.factList(factType))
+	of := scope(path) // The fact type, or the item (A-8).
+	from := union(offer, p.s.factSources(of))
+	input := obj("field", path, "value", offered, "source", source, "event", p.e.id, "facts", p.s.factList(of))
 	out, ok := p.call(callDecide, callDecide, input, from, decisionShape("admit", "refuse"))
 	switch {
 	case !ok:
@@ -293,7 +297,7 @@ func (p *pass) admit() {
 	for _, item := range p.e.data.list("proposals") {
 		id, path, offered, source := item.text("id"), item.text("field"), item.text("value"), item.text("source")
 		entry := obj("event", p.e.id, "proposal", id, "field", path)
-		code, applicationCode, from := p.gate(path, offered, source), "", p.s.names.field(path)
+		code, applicationCode, from := p.gate(path, offered, source, nil), "", p.s.names.field(path)
 		if code == "" && source == "model" {
 			// A-7: the proposal of a model stays open until the user confirms it.
 			p.s.proposals = append(p.s.proposals, proposal{event: p.e.id, id: id, field: path, value: offered, source: source, from: from})
@@ -318,7 +322,7 @@ func (p *pass) admit() {
 		// A-9: the proposal closes when check 1 passes, also when a later check fails.
 		p.s.proposals = slices.DeleteFunc(p.s.proposals, named)
 		o := p.open[at]
-		code, applicationCode, from := p.gate(o.field, o.value, o.source), "", union(p.s.names.field(o.field), o.from)
+		code, applicationCode, from := p.gate(o.field, o.value, o.source, nil), "", union(p.s.names.field(o.field), o.from)
 		if code == "" {
 			if code, applicationCode, from = p.decide(o.field, o.value, "model", from); p.halted {
 				return
@@ -444,6 +448,9 @@ func (p *pass) script(at int) {
 		for _, u := range p.s.unknown {
 			from = union(from, u.from)
 		}
+	}
+	if len(p.s.items) > 0 {
+		input = input.with("items", p.s.itemList())
 	}
 	out, ok := p.call(callScript, t.task, input, from, p.scriptShape)
 	if p.halted {
@@ -880,7 +887,7 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	if !ok {
 		return nil, refuse("invalid-state", "state")
 	}
-	e, ok := readEvent(d, queued, f.second)
+	e, ok := readEvent(d, queued, f)
 	if !ok {
 		return nil, refuse("invalid-event", "event")
 	}
