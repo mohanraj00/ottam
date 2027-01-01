@@ -41,9 +41,9 @@ go run ./confirm
 
 `confirm/declaration.json` is an exact copy of the fixture `desk-3-repeated.declaration.json`. The two services are synthetic and operate in the process of the example. `confirm/expected.txt` comes from the specification, by hand.
 
-## The context of a model call
+## The context and the output of a model call
 
-The folder `context/` has a fourth program, also with the third form of the declaration. It shows the exact bytes that a model on the device would get for a reply. The program calls no model, and it shows the fixed text of the same plan. It also shows three refusals: a function that does not declare a text of the plan, a function with a remote model, and a plan that is not current.
+The folder `context/` has a fourth program, also with the third form of the declaration. It shows the exact bytes that a model on the device would get for a reply. The program calls no model, and it shows the fixed text of the same plan. It then checks two fixed outputs that take the place of a model: one has a slot for the branch, and one has the value and is refused. It also shows three refusals of a context: a function that does not declare a text of the plan, a function with a remote model, and a plan that is not current.
 
 ```sh
 go run ./context

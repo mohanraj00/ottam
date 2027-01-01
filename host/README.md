@@ -65,7 +65,7 @@ A declaration of the third form can have reply texts (section 23 of the specific
 
 If the second result of `Reply` is false, show nothing new. The member `reply` of the pass record gives the code. With `stale-reply`, read the state again and make a new plan. Each later event also ends a reply, for example a new message or a withdrawal.
 
-## Give a model its context
+## Give a model its context and check its output
 
 A declaration of the third form can have functions (section 25 of the specification). A function is one kind of model call. This form is for a model on the device of the person, and the host calls no model.
 
@@ -73,7 +73,15 @@ A declaration of the third form can have functions (section 25 of the specificat
 2. Call `Context` with the function, the current message and the text of each source that the plan needs. Screen the message first.
 3. Give `Data` of the result to the model with no change. Do not write it in a log, because it has values of the person.
 
-With `no-reply`, something changed after the plan: make a new plan. With `context-part-too-large`, the member `Part` names the part. Each refusal leaves the fixed text of `Reply` possible. This form does not check the text of the model, so show that text only as a proposal. A function with the route `remote` gets no context.
+With `no-reply`, something changed after the plan: make a new plan. With `context-part-too-large`, the member `Part` names the part. Each refusal leaves the fixed text of `Reply` possible. A function with the route `remote` gets no context.
+
+Then check the output of the model (section 26 of the specification):
+
+1. Call `ModelOutput` with the function, the `sequence` of the result of `Context` and the bytes that the model returned. Do this immediately before the page shows the text.
+2. With the status `ok`, show the parts and the card of the result together, as plain text.
+3. With a refusal, show the fixed text of `Reply`. Do not show a part of the output, and do not call the model again for that plan.
+
+The check finds a wrong form and not a wrong fact. Keep a text that must be exact out of each function.
 
 ## A new declaration
 

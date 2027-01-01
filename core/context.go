@@ -354,20 +354,9 @@ func (p passage) read(text string) (string, bool) {
 // names the function and has the current message, and sources has the text of each source that the call needs. Data of the result
 // has the context. The operation calls no model.
 func Context(declaration, graph, table, state, event, call, sources []byte) Result {
-	d, fault := checkFiles(declaration, graph, table)
+	d, s, e, fault := lastPass(declaration, graph, table, state, event)
 	if fault != nil {
 		return fault.result()
-	}
-	s, ok := readState(state, form{second: true, third: true})
-	if !ok {
-		return refuse("invalid-state", "state").result()
-	}
-	e, ok := readEvent(d, event, true)
-	if !ok {
-		return refuse("invalid-event", "event").result()
-	}
-	if e.sequence != s.sequence {
-		return refuse("out-of-order", "event").result()
 	}
 	if len(call) > maxBytes {
 		return refuse("file-too-large", "call").result()
@@ -383,13 +372,9 @@ func Context(declaration, graph, table, state, event, call, sources []byte) Resu
 	if !ok {
 		return refuse("invalid-context-sources", "sources").result()
 	}
-	at := slices.IndexFunc(d.functions, func(f function) bool { return f.id == c.text("function") })
-	if at < 0 {
-		return refuse("unknown-function", "call").result()
-	}
-	f := d.functions[at]
-	if f.route != routeDevice {
-		return refuse("context-disclosure", "call").result()
+	f, fault := d.deviceFunction(c.text("function"))
+	if fault != nil {
+		return fault.result()
 	}
 	chosen, fault := d.choose(f, s, e)
 	if fault != nil {
@@ -400,6 +385,18 @@ func Context(declaration, graph, table, state, event, call, sources []byte) Resu
 		return fault.result()
 	}
 	return f.encode(d, s, e, chosen, passages, c)
+}
+
+// deviceFunction gives the function of a call (CX-5, checks 8 and 9).
+func (d *declaration) deviceFunction(id string) (function, *refusal) {
+	at := slices.IndexFunc(d.functions, func(f function) bool { return f.id == id })
+	if at < 0 {
+		return function{}, refuse("unknown-function", "call")
+	}
+	if d.functions[at].route != routeDevice {
+		return function{}, refuse("context-disclosure", "call")
+	}
+	return d.functions[at], nil
 }
 
 // choose does the checks of CX-5 on the plan or on the list, and it gives the selection of CX-6.

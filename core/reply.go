@@ -292,23 +292,32 @@ func currentPlan(d *declaration, s *state, e *event) (parts []value, card *value
 	return parts, card, code == ""
 }
 
+// lastPass does the checks 1 to 4 of Z-6, which are also the first checks of CX-5 and MT-3.
+func lastPass(files, graph, table, held, last []byte) (*declaration, *state, *event, *refusal) {
+	d, fault := checkFiles(files, graph, table)
+	if fault != nil {
+		return nil, nil, nil, fault
+	}
+	s, ok := readState(held, form{second: true, third: true})
+	if !ok {
+		return nil, nil, nil, refuse("invalid-state", "state")
+	}
+	e, ok := readEvent(d, last, true)
+	if !ok {
+		return nil, nil, nil, refuse("invalid-event", "event")
+	}
+	if e.sequence != s.sequence {
+		return nil, nil, nil, refuse("out-of-order", "event")
+	}
+	return d, s, e, nil
+}
+
 // Reply does the operation reply (Z-6): the text of the last reply, while no later event exists. state is the state after the
 // last pass, and event is the event of that pass.
 func Reply(declaration, graph, table, state, event []byte) Result {
-	d, fault := checkFiles(declaration, graph, table)
+	d, s, e, fault := lastPass(declaration, graph, table, state, event)
 	if fault != nil {
 		return fault.result()
-	}
-	s, ok := readState(state, form{second: true, third: true})
-	if !ok {
-		return refuse("invalid-state", "state").result()
-	}
-	e, ok := readEvent(d, event, true)
-	if !ok {
-		return refuse("invalid-event", "event").result()
-	}
-	if e.sequence != s.sequence {
-		return refuse("out-of-order", "event").result()
 	}
 	parts, card, ok := currentPlan(d, s, e)
 	if !ok {

@@ -590,7 +590,7 @@
     "Z-9": {
       "duty": {
         "party": "application",
-        "text": "It MUST get the reply from the operation `reply` immediately before it shows it, and it MUST show the parts and the card of one result together.",
+        "text": "It MUST get the reply from the operation `reply`, or from `model-output` (MT-7), immediately before it shows it, and it MUST show the parts and the card of one result together.",
         "reason": "The page is code of the application. Ottam gives the text and the card of the current reply, and it does not see the page. The clause has five more duties: no score, no step that the person refused, plain text, no value in the ID of a text, and the acceptance of the texts by a person."
       }
     },
@@ -656,6 +656,26 @@
         "party": "application",
         "text": "It MUST call `context` immediately before the model, and it MUST give the model the bytes of `context` with no change and with no other text about the person.",
         "reason": "The application calls the model, and ottam does not see that call in this form. The clause has more duties: the screen of the message, no model outside the device, no context in a log, the acceptance by a person, and the text of a model as a proposal."
+      }
+    },
+    "MT-3": {
+      "tests": [
+        {"tier": "unit", "test": "core/output_test.go::TestOutputRefusal"},
+        {"tier": "vector", "test": "output-ok"}
+      ],
+      "fault": "A refusal has a part of the output. The test plants a word in each place of an output and searches for it in each refusal."
+    },
+    "MT-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/model_output_test.go::TestModelOutput"}
+      ],
+      "fault": "The operation changes the state of the user or adds a pass."
+    },
+    "MT-9": {
+      "duty": {
+        "party": "application",
+        "text": "After a refusal, it MUST NOT show a part of the output. It shows the result of `reply` for the same plan, if that plan is still current.",
+        "reason": "The application shows the text, and ottam does not see the page. The clause has more duties: the check immediately before the display, no second call for one plan, plain text, no intent from a selected step, no output in a log, and a comparison by a person."
       }
     }
   }

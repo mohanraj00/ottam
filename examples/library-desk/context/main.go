@@ -1,5 +1,5 @@
-// Command context shows the exact bytes that a model on the device would get for a reply of a library desk. The program calls no
-// model: it shows the fixed text of the same plan. It opens no network connection.
+// Command context shows the exact bytes that a model on the device would get for a reply of a library desk, and the check of the
+// output of a model. The program calls no model: fixed outputs take its place. It opens no network connection.
 //
 // Run it in the folder of the library desk, because it reads the graph file and the table file from there.
 package main
@@ -119,6 +119,41 @@ func (d desk) context(ctx context.Context, function, message string) error {
 	return nil
 }
 
+// Two outputs that take the place of a model. The second one has the value of the branch and not its slot.
+const (
+	goodOutput = `{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}, {"id": "branch-changed", "text": "The branch is now [member.branch].", "cites": []}]}`
+	badOutput  = `{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}, {"id": "branch-changed", "text": "The branch is now North.", "cites": []}]}`
+)
+
+// model shows the checked text of an output of a model, or the reason code of its refusal. sequence is the sequence of the context.
+// After a refusal, the application shows the fixed text (MT-9).
+func (d desk) model(ctx context.Context, sequence, output string) error {
+	r, err := d.h.ModelOutput(ctx, []byte(`{"function": "desk-writer", "sequence": "`+sequence+`"}`), []byte(output))
+	if err != nil {
+		return err
+	}
+	if r.Status != "ok" {
+		fmt.Fprintln(d.out, "  model text refused:", r.Reason)
+		return nil
+	}
+	var reply struct {
+		Parts []struct {
+			Text  string
+			Cites []struct{ Source, Version, Start, End string }
+		}
+	}
+	if err := json.Unmarshal(r.JSON(), &reply); err != nil {
+		return err
+	}
+	for _, part := range reply.Parts {
+		fmt.Fprintln(d.out, "  model text:", part.Text)
+		for _, c := range part.Cites {
+			fmt.Fprintf(d.out, "    from %s %s, bytes %s to %s\n", c.Source, c.Version, c.Start, c.End)
+		}
+	}
+	return nil
+}
+
 func run(ctx context.Context, out io.Writer) error {
 	graph, err := os.ReadFile("graph.json")
 	if err != nil {
@@ -168,12 +203,24 @@ func run(ctx context.Context, out io.Writer) error {
 	if err := d.show(ctx); err != nil {
 		return err
 	}
+	sequence, err := d.sequence(ctx)
+	if err != nil {
+		return err
+	}
+	for _, output := range []string{goodOutput, badOutput} {
+		if err := d.model(ctx, sequence, output); err != nil {
+			return err
+		}
+	}
 
-	fmt.Fprintln(out, "\nThe member changes the branch to West before the model call.")
+	fmt.Fprintln(out, "\nThe member changes the branch to West. A new context and the first output come too late.")
 	if err := d.say(ctx, "chat-2", "member.branch", "West"); err != nil {
 		return err
 	}
 	if err := d.context(ctx, "desk-writer", message); err != nil {
+		return err
+	}
+	if err := d.model(ctx, sequence, goodOutput); err != nil {
 		return err
 	}
 
