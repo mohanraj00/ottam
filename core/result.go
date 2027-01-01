@@ -1,4 +1,4 @@
-// Package core is the ottam core: the operations check, start, intake, pass, withdraw, replay, view, edit and reply of SPEC.md.
+// Package core is the ottam core: the operations check, start, intake, pass, withdraw, replay, view, edit, reply, context and screen of SPEC.md.
 //
 // Each operation is a pure function of its inputs. It gets the exact bytes of each input, and it
 // returns one result. It reads no clock, no random source, no environment, no file and no network
@@ -7,7 +7,7 @@ package core
 
 // Subject is the ID that a refusal names (X-3).
 type Subject struct {
-	Kind string // "fact-type", "field", "outcome", "step", "task", "event-type", "calculation", "service", "view" or "text".
+	Kind string // "fact-type", "field", "outcome", "step", "task", "event-type", "calculation", "service", "view", "text", "function", "passage" or "source".
 	ID   string
 }
 
@@ -32,7 +32,8 @@ type Result struct {
 	Erase  []int    // withdraw: the sequences that the store erases, in order (G-6).
 	Queued [][]byte // withdraw: the events that replace an affected event of the queue, in order (G-6).
 
-	Data []byte // edit: the data of the submission, as JSON (J-7).
+	Data []byte // edit: the data of the submission, as JSON (J-7). context: the context of the call, as JSON (CX-8).
+	Part string // context: only in a refusal with the reason context-part-too-large, the name of the part (CX-4).
 
 	Text string // screen: the text that passed the screen (I-11).
 

@@ -2,13 +2,13 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome and an optional screen for a free text.
+This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text and the context of a model call.
 
 ## 1. Conventions
 
 The keywords MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have the meaning that RFC 2119 gives.
 
-Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A clause ID never changes its meaning. If a clause goes out of this specification, no other clause gets its ID.
+Each clause has an ID: a prefix of one or two letters, a hyphen and a number, for example `D-3`. A clause ID never changes its meaning. If a clause goes out of this specification, no other clause gets its ID.
 
 | Prefix | Topic |
 |---|---|
@@ -38,6 +38,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `J` | Link between the facts and the UI |
 | `Z` | Plan of a reply |
 | `I` | Screen of a free text |
+| `CX` | Context of a model call |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -54,9 +55,9 @@ In this specification, these terms have one meaning:
 
 **X-2.** A result with the status `refused` is a refusal. A refusal MUST have exactly one reason code of X-6, in the member `reason`. A refusal MUST have the member `input`, which names the input that has the fault.
 
-**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service`, `view` and `text`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
+**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service`, `view`, `text`, `function`, `passage` and `source`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
 
-**X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it.
+**X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it. A refusal with the code `context-part-too-large` MUST have the member `part` (CX-4).
 
 **X-5.** An internal fault of an implementation is not a refusal. An implementation MUST NOT give a reason code of this specification to an internal fault.
 
@@ -64,23 +65,23 @@ In this specification, these terms have one meaning:
 
 | Reason code | A refusal has this code when | Subject | Clauses |
 |---|---|---|---|
-| `file-too-large` | A declaration, an activation record, an event, an edit or the rules of a screen have more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6, I-1 |
+| `file-too-large` | A declaration, an activation record, an event, an edit, the rules of a screen, a call for a context or its sources have more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6, I-1, CX-5 |
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
-| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2, C-2 |
+| `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3, C-2 |
 | `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines, or a proof has a kind or a period that Q-2 does not define, or a reply text has a kind that Z-1 does not define. | subject | D-4, D-5, D-7, D-8, M-1, Q-2, Z-1, C-2 |
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
-| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type. | subject | D-4, M-1, C-2 |
-| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, Z-1, C-2 |
+| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type, or `start` of a passage is not smaller than `end`. | subject | D-4, M-1, CX-3, C-2 |
+| `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3, C-2 |
 | `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service, a binding or a reply text names a field that no fact type of the declaration has. | subject | D-6, M-1, Q-3, J-1, Z-2, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has. | subject | D-6, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
 | `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -90,10 +91,15 @@ In this specification, these terms have one meaning:
 | `decision-not-possible` | A proof names a calculation whose result is not a choice between `met` and `not-met`. | subject | Q-14, C-2 |
 | `edit-not-possible` | A binding permits an edit of a field that does not permit the source `user`. | subject | J-1, C-2 |
 | `ask-not-possible` | A reply text asks for a field that its step does not need. | subject | Z-2, C-2 |
+| `unknown-reply-text` | A function names a reply text that the declaration does not have. | subject | CX-2, C-2 |
+| `unknown-source` | A passage names a source that the declaration does not have. | subject | CX-3, C-2 |
+| `unknown-passage` | A function names a passage that the declaration does not have. | subject | CX-2, C-2 |
+| `slot-not-declared` | A function names a reply text and does not name a field of a slot or of `ask` of that text. | subject | CX-2, C-2 |
+| `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
@@ -104,8 +110,8 @@ In this specification, these terms have one meaning:
 | `service-missing` | The application did not register a service of the declaration. | subject | Q-13 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
-| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6 |
-| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operation `reply`, it is not the sequence of the state. | | P-5, Z-6 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply` and `context`, it is not the sequence of the state. | | P-5, Z-6, CX-5 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
 | `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
@@ -117,7 +123,7 @@ In this specification, these terms have one meaning:
 | `invalid-edit` | The input `edit` does not have the shape of J-5. | | J-6 |
 | `unknown-binding` | An edit names a field that has no binding in its view. | subject | J-6 |
 | `binding-read-only` | An edit changes a field whose binding does not permit an edit. | subject | J-6 |
-| `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6 |
+| `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6, CX-5 |
 | `invalid-screen-rules` | The input `rules` does not have the shape of I-2. | | I-1 |
 | `invalid-screen-text` | A text for the screen is not valid UTF-8. | | I-1 |
 | `screen-text-too-large` | A text for the screen has more than 65,536 bytes. | | I-1 |
@@ -125,6 +131,17 @@ In this specification, these terms have one meaning:
 | `text-has-address` | The screen found an `@`. | | I-9, I-10 |
 | `text-has-number` | The screen found a number that the rules do not permit. | | I-9, I-10 |
 | `text-has-hidden-character` | The screen found a hidden character. | | I-9, I-10 |
+| `invalid-context-call` | The input `call` does not have the shape of CX-5. | | CX-5 |
+| `invalid-context-sources` | The input `sources` does not have the shape of CX-5. | | CX-5 |
+| `unknown-function` | The declaration does not have the function of the call. | | CX-5 |
+| `context-disclosure` | The function has the route `remote`, and this form has no disclosure gate. | | CX-5 |
+| `context-stopped` | The plan has no part, so the model has nothing to write. | | CX-5 |
+| `context-undeclared` | The plan has a reply text that the function does not declare. | subject | CX-5 |
+| `context-stale` | The ranked list is not current. | | CX-5 |
+| `context-step` | The state has no step for the function to select. | | CX-5 |
+| `context-passage` | The sources of the call are not exactly the sources that the context needs, a source does not have its digest, or a range is not a range of complete characters of its source. | | CX-5 |
+| `context-part-too-large` | A part of the context is above its limit. | | CX-4, CX-5 |
+| `context-too-large` | The context is above its limit. | | CX-4, CX-5 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -234,10 +251,10 @@ A listener is a task that reads each event of the type.
 
 **D-11.** The first form has only the parts of D-1. These parts are for a later form, and the first form refuses each one as an unknown part, with the code `unknown-part`:
 
-- the functions, the models, the prompts and the disclosure gate;
+- the models and the disclosure gate;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views` and `replies`, and the event kinds `reply` and `period` with the code `unknown-kind`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages` and `passage_sources`, and the event kinds `reply` and `period` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -318,19 +335,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
-| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1, Z-1). | `declaration` | `duplicate-id` |
+| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type of the declaration has each field of each need rule, of each calculation, of each service, of each binding and of each reply text. | `declaration` | `unknown-field` |
+| 17 | A fact type of the declaration has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -340,12 +357,17 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 24 | The result of each of these calculations is a choice between `met` and `not-met` (Q-14). | `declaration` | `decision-not-possible` |
 | 25 | Each field whose binding permits an edit permits the source `user` (J-1). | `declaration` | `edit-not-possible` |
 | 26 | Each field that a reply text asks for is a field that its step needs (Z-2). | `declaration` | `ask-not-possible` |
+| 27 | The declaration has each reply text that a function names (CX-2). | `declaration` | `unknown-reply-text` |
+| 28 | The declaration has the source of each passage (CX-3). | `declaration` | `unknown-source` |
+| 29 | The declaration has each passage that a function names (CX-2). | `declaration` | `unknown-passage` |
+| 30 | For each reply text of a function, `fields` has the field of each slot and the field of `ask` (CX-2). | `declaration` | `slot-not-declared` |
+| 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2). | `declaration` | `remote-identifier` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
-- Check 10: the field, with the kind `field`, or the calculation, with the kind `calculation`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, and `text` for two reply texts with one ID.
+- Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, or the passage, with the kind `passage`.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -353,8 +375,14 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 20: the outcome with no need rule, with the kind `outcome`.
 - Check 21: the step with no task, with the kind `step`.
 - Check 22: the unknown service ID, with the kind `service`.
-- Check 23: the field path, with the kind `field`.
-- Check 24: the reply text, with the kind `text`.
+- Check 23: the unknown calculation ID, with the kind `calculation`.
+- Check 24: the calculation, with the kind `calculation`.
+- Check 25: the field path, with the kind `field`.
+- Check 26: the reply text, with the kind `text`.
+- Check 27: the unknown ID of a reply text, with the kind `text`.
+- Check 28: the unknown source ID, with the kind `source`.
+- Check 29: the unknown passage ID, with the kind `passage`.
+- Checks 30 and 31: the field path, with the kind `field`.
 
 **C-3.** For check 15, the core MUST call the vazhi `check` operation with the graph bytes and the table bytes (vazhi C-5). If vazhi refuses, the refusal of ottam MUST have the input of the vazhi refusal, `graph` or `table`, and the member `vazhi`, which is the full result of vazhi. The core MUST NOT change that result.
 
@@ -379,6 +407,13 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 | Reply texts | 1024 |
 | Entries of `text` in a reply text | 32 |
 | Sum of the bytes of `words` in a reply text | 2,048 |
+| Functions | 64 |
+| Reply texts of a function | 256 |
+| Fields of a reply text of a function, and `fields` of a function that selects | 16 |
+| Passages of a reply text of a function | 3 |
+| Passages | 1024 |
+| Sources of passages | 256 |
+| The part `instructions` and the part `declaration` of a function, and each value of `limits` | The ceiling of CX-4 |
 | Sum of `max_length` of the text fields that the calculations and the services read | 1,048,576 |
 
 For the sum, a field counts one time for each calculation and for each service that reads it. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. The same is true for a `service` effect (Q-7). A path that no fact type has does not count. It fails check 17.
@@ -1470,7 +1505,7 @@ Note: A host must document which of the stages and which part of each stage it m
 
 An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved`, `decided` and `confirmed`. With the proof `confirmed`, an outcome can occur again, for example a new loan.
 
-**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the member `replies` (Z-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section, of section 22 and of section 23. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
+**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the members `replies` (Z-1), `functions`, `passages` and `passage_sources` (CX-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section and of the sections 22, 23 and 25. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
 
 **Q-2.** In the third form, a need rule MUST be an object with exactly three members: `outcome`, `fields` and `proof`. `proof` MUST be an object with the members of the row of its `kind`, and no other:
 
@@ -1907,4 +1942,124 @@ With the mode `refuse`, the result of the second text is a refusal, and the memb
 
 ```json
 {"status": "refused", "reason": "text-has-identifier", "input": "text"}
+```
+
+## 25. Context of a model call
+
+A model gets one text for each call: the context. In this section, the core makes the exact bytes of that text from the activated declaration, the state, the last event, the current message and the pinned sources. The core selects, and nothing else adds or removes a part. The core calls no model, and this form sends nothing.
+
+This form is for a model on the device. It gives no context to a function with the route `remote`, because the disclosure gate is for a later form. Earlier turns of a chat are also for a later form.
+
+**CX-1.** The third form MAY have the members `functions`, `passages` and `passage_sources`. Each one MUST be an array of objects: the functions (CX-2), the passages and the sources (CX-3). If the declaration does not have a member, it has no such object. Two objects of one array MUST NOT have the same ID.
+
+**CX-2.** A function is one kind of model call. It MUST be an object with these members and no other. There is no default.
+
+| Member | Value |
+|---|---|
+| `id` | An ID |
+| `use` | `reply`, to write the text of an accepted plan (Z-5), or `select`, to select one step of the ranked list |
+| `route` | `device` or `remote`: where the model runs |
+| `instructions` | The fixed instructions for the model, a string with 1 byte or more |
+| `limits` | An object. Each member has the name of a limit of CX-4 that a function can make smaller, and its value is a count. It can be empty. |
+| `texts` | Only for the use `reply`: an array of 1 or more texts |
+| `fields` | Only for the use `select`: an array of field paths. It can be empty. |
+
+An entry of `texts` MUST be an object with exactly three members: `id`, the ID of a reply text (Z-1), `fields`, an array of field paths, and `passages`, an array of passage IDs. The two arrays can be empty. They name what the model needs to write this text. `fields` MUST have the field of each slot and the field of `ask` of the reply text. A text MUST NOT be in one function two times, and a path or a passage MUST NOT be in one array two times.
+
+A function with the route `remote` MUST NOT name a field that is a direct identifier (D-5).
+
+**CX-3.** A source is a text that does not change, for example the opening hours of a library. It MUST be an object with exactly three members: `id`, an ID, `version`, an ID, and `digest`, the digest (N-6) of the bytes of the text in UTF-8. A passage is a part of one source. It MUST be an object with exactly four members: `id`, an ID, `source`, the ID of a source, `start` and `end`. `start` and `end` are counts of bytes. The passage includes the byte at `start` and excludes the byte at `end`, and `start` MUST be smaller than `end`.
+
+**CX-4.** Each limit counts the bytes of the part in the encoding of CX-7, and a part with exactly the limit is permitted. A function can declare a smaller value for the limits of this table with a name. It MUST NOT declare a larger one.
+
+| Limit | Name in `limits` | Ceiling |
+|---|---|---|
+| The part `instructions` | | 2,048 bytes |
+| The part `declaration` | | 2,048 bytes |
+| The part `fields` | `fields` | 2,048 bytes, and 16 fields |
+| The part `route` | `route` | 1,024 bytes |
+| The part `passages` | `passages` | 6,144 bytes, and 3 passages with 2,048 bytes each |
+| The part `history` | `history` | 4,096 bytes |
+| The full context | `context` | 16,384 bytes |
+
+The check of the declaration applies the first two limits. The other limits are checks of CX-5. A part above its limit MUST give the refusal `context-part-too-large` with the member `part`, the name of the first such part in the order of CX-7. The core MUST NOT make a part shorter, remove an entry or use a different text to hold a limit.
+
+**CX-5.** The operation `context` is a pure function of the inputs `declaration`, `graph`, `table`, `state`, `event`, `call` and `sources`. `state` is a state of a user, and `event` is the event of its last pass, with the envelope. `call` MUST be an object with exactly two members: `function`, the ID of a function, and `message`, an array with the current message of the person, a string with 1 byte or more, or an empty array. `sources` MUST be an array of objects with exactly the members `id`, the ID of a source, and `text`, its full text. Two objects MUST NOT have the same ID. The core MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks of C-2 pass. | The input of C-2 | The code of C-2 |
+| 2 | The state has the shape of P-6. It can be each state that `pass-3` accepts. | `state` | `invalid-state` |
+| 3 | The event has the shape of E-1 and the shape of its kind (E-6). | `event` | `invalid-event` |
+| 4 | The sequence of the event is the sequence of the state. | `event` | `out-of-order` |
+| 5 | `call` has 1,048,576 bytes maximum, and then `sources` has 1,048,576 bytes maximum. | `call` or `sources` | `file-too-large` |
+| 6 | `call` is JSON that N-1 permits, with its shape. | `call` | `invalid-context-call` |
+| 7 | `sources` is JSON that N-1 permits, with its shape. | `sources` | `invalid-context-sources` |
+| 8 | The declaration has the function. | `call` | `unknown-function` |
+| 9 | The function has the route `device`. | `call` | `context-disclosure` |
+| 10 | For `reply`: the event is an accepted plan that is current (Z-6, check 5). | `event` | `no-reply` |
+| 11 | For `reply`: the plan has a part. | `event` | `context-stopped` |
+| 12 | For `reply`: the function has each text of `parts` of the plan. The subject is the ID of the text, with the kind `text`. | `event` | `context-undeclared` |
+| 13 | For `select`: no `rank` effect of the state has a larger sequence than the effect of `router`, or than 0 if the state has no `router` (R-5). | `state` | `context-stale` |
+| 14 | For `select`: the state has `router`, and its `list` has a step. | `state` | `context-step` |
+| 15 | `sources` has each source of the selected passages and no other source, and each text has the digest of its source. | `sources` | `context-passage` |
+| 16 | For each selected passage, `end` is not larger than the number of the bytes of the text, and `start` and `end` are each at the start of a character or at the end of the text. | `declaration` | `context-passage` |
+| 17 | Each part is in its limits (CX-4). | `call` | `context-part-too-large` |
+| 18 | The full context is in its limit (CX-4). | `call` | `context-too-large` |
+
+Thus each rule of Z-4 also holds for the plan that a model gets: a request names a step of the current list with a score above 0, and it never asks for a field that has a fact.
+
+**CX-6.** The core MUST select these inputs, and no other, from the plan, the function and the state:
+
+- For `reply`, the fields and the passages of each text of `parts` in the entry of the function. The card of the plan is not selected: the application shows it with its fixed text.
+- For `select`, the fields of the function and the steps of `list` (R-7). No passage is selected.
+
+**CX-7.** The context MUST be one JSON object with these six members in this order. The first two are the same in each call of one function of one declaration.
+
+| Part | Value |
+|---|---|
+| `instructions` | The string `instructions` of the function |
+| `declaration` | For `reply`, an array with the ID of each text of the function, in the order of the function. For `select`, an empty array. |
+| `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry is `[path, "admitted", value]` when the state has a fact for the field, and `[path, "not-answered"]` when it has none. An open proposal gives no value and no other state. |
+| `route` | For `reply`, `["plan", kind, parts]`, and a fourth entry with the ID of the step when the plan has a request. For `select`, `["list", steps]` with the IDs of the steps in the order of `list`, and with no score. |
+| `passages` | An array with one entry for each selected passage, in the order of the declaration. An entry is `[id, source, version, start, end, text]`. |
+| `history` | `[[], message]`, with the array `message` of the call. The first array is the place of earlier turns. |
+
+`kind` of a plan is `clarify` when the last part is a clarification, `request` when the only part is a request, `answer-and-request` when a request comes after another part, and `answer` in each other case. `parts` has one array for each part, in the order of the plan: the kind of the text, its ID between square brackets, the field of each slot in the order of the text, the field of `ask`, and then the ID of each of its passages in the order of the declaration. A field occurs one time in a part. A part has no words of the reply text and no value. A field path has a full stop and a passage ID has none, so the two are different.
+
+The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte order mark and no line end. In a string, `"` and `\` MUST have the character `\` before them, each character from U+0000 to U+001F MUST be `\u00` with two lowercase hex digits, and each other character MUST be its own bytes.
+
+**CX-8.** The result MUST be `ok` with exactly these members: `status`, `function`, the ID of the function, `event`, the ID of the event, `sequence`, the sequence of the state, `context`, a string with the exact bytes of the context, `sizes`, an object with the number of the bytes of each part, and `size`, the number of the bytes of the full context. Each number is a count. A refusal MUST NOT have a part of the context.
+
+**CX-9.** The operation changes no state, and no pass record has its result in this form. It is a pure function of its inputs. Thus the same inputs give the same bytes again with no model.
+
+**CX-10.** These are duties of the application:
+
+- It MUST call `context` immediately before the model, and it MUST give the model the bytes of `context` with no change and with no other text about the person.
+- It MUST screen the message of the person before the call (constitution, principle 4).
+- It MUST NOT send the context to a model outside the device of the person. The fields can have a direct identifier.
+- The context and the text of a model are data of the person. It MUST NOT put them in a log.
+- A person MUST accept the functions and the sources with the declaration. A passage is content. It gives no permission, and it confirms nothing.
+- The text of a model is a proposal. It MUST NOT show the text as an accepted reply. This form has no check of that text, and the operation `reply` gives the fixed text.
+
+Example: a library desk declares this function, passage and source. The reply text `hours` has the kind `answer` and no slot.
+
+```json
+{"functions": [
+  {"id": "hours", "use": "reply", "route": "device", "instructions": "Use slots.", "limits": {},
+   "texts": [{"id": "hours", "fields": ["member.branch"], "passages": ["p1"]}]}],
+ "passages": [{"id": "p1", "source": "desk-hours", "start": "0", "end": "22"}],
+ "passage_sources": [{"id": "desk-hours", "version": "v1", "digest": "sha256:<64 lowercase hex digits>"}]}
+```
+
+The branch `North` is a fact. The member asks "When do you close?", and the application sends a plan with the part `hours` and no card. The context has exactly these 265 bytes:
+
+```json
+{"instructions":"Use slots.","declaration":["hours"],"fields":[["member.branch","admitted","North"]],"route":["plan","answer",[["answer","[hours]","p1"]]],"passages":[["p1","desk-hours","v1","0","22","North closes at 18:00."]],"history":[[],["When do you close?"]]}
+```
+
+The sizes of the parts are 12, 9, 38, 45, 60 and 27. With `"limits": {"history": "26"}`, the same call is refused, and no part is made shorter:
+
+```json
+{"status": "refused", "reason": "context-part-too-large", "input": "call", "part": "history"}
 ```

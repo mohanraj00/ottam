@@ -1,0 +1,12 @@
+The member writes: Use North. When do you close?
+  function desk-writer: 413 bytes
+  {"instructions":"Write one short text for each part.","declaration":["hours","branch-changed","which-book","title-request","renew-request"],"fields":[["member.branch","admitted","North"]],"route":["plan","answer",[["answer","[hours]","p1"],["correction","[branch-changed]","member.branch"]]],"passages":[["p1","desk-hours","v1","0","22","North closes at 18:00."]],"history":[[],["Use North. When do you close?"]]}
+  function hours: no context, context-undeclared
+  function hours-remote: no context, context-disclosure
+  fixed text: North closes at 18:00.
+  fixed text: I changed the branch to North.
+
+The member changes the branch to West before the model call.
+  function desk-writer: no context, no-reply
+
+Replay: 7 passes, each one equal

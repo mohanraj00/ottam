@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run import HERE, INPUTS, SetError, call_input, load_json, load_vectors, record_codes  # noqa: E402
 
-CLAUSE = re.compile(r'^\*\*([A-Z]-[0-9]+)\.\*\*', flags=re.MULTILINE)
+CLAUSE = re.compile(r'^\*\*([A-Z]{1,2}-[0-9]+)\.\*\*', flags=re.MULTILINE)
 # The tier vector names a vector of the set. The tier unit names a test function: <file>::<function>.
 TIERS = ('vector', 'unit')
 
@@ -51,7 +51,7 @@ def has_test(tier, test, vector_ids, base):
 def clause_texts(text):
     """Give the normative text of each clause, with one space for each group of white space. The text of a clause ends
     at the next clause or heading. A paragraph that starts with Example or Note is not normative (SPEC.md, section 1)."""
-    parts = re.split(r'^\*\*([A-Z]-[0-9]+)\.\*\*', text, flags=re.MULTILINE)
+    parts = re.split(r'^\*\*([A-Z]{1,2}-[0-9]+)\.\*\*', text, flags=re.MULTILINE)
     texts = {}
     for clause, body in zip(parts[1::2], parts[2::2]):
         paragraphs = re.split(r'\n[ \t]*\n', re.split(r'^#', body, flags=re.MULTILINE)[0])

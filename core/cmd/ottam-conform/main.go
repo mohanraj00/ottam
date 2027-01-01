@@ -32,7 +32,7 @@ type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
 	Key, After, Sourced, Calculations, Services, Last, View, Edit       *[]byte
-	Rules, Text                                                         *[]byte
+	Rules, Text, Call, Sources                                          *[]byte
 	Files, Events, Records, Keys, Queued, Starts                        *[][]byte
 	StartKeys                                                           *[][]byte `json:"start_keys"`
 }
@@ -65,7 +65,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text, c.Call, c.Sources}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	later := c.Queued != nil || c.Starts != nil || c.StartKeys != nil // Only for the operations of section 19.
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
@@ -132,6 +132,11 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.Reply(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event), nil
+	case "context":
+		if !exact(c.Declaration, c.Graph, c.Table, c.State, c.Event, c.Call, c.Sources) {
+			return core.Result{}, fault
+		}
+		return core.Context(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Call, *c.Sources), nil
 	case "screen":
 		if !exact(c.Rules, c.Text) {
 			return core.Result{}, fault
