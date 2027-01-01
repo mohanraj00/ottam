@@ -466,6 +466,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hours-chat",
+      "use": "reply",
+      "route": "device",
+      "instructions": "Use slots.",
+      "limits": {},
+      "texts": [
+        {
+          "id": "hours",
+          "fields": [
+            "member.branch"
+          ],
+          "passages": [
+            "p1"
+          ]
+        }
+      ],
+      "turns": "2"
+    },
+    {
+      "id": "step-chat",
+      "use": "select",
+      "route": "device",
+      "instructions": "Select one step.",
+      "limits": {},
+      "fields": [
+        "reservation.title",
+        "member.branch"
+      ],
+      "turns": "4"
     }
   ],
   "passages": [

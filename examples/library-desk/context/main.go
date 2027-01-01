@@ -102,8 +102,13 @@ const sources = `[{"id": "desk-hours", "text": "North closes at 18:00."}]`
 
 // context shows the context of one model call, or the reason code of its refusal. An application with a model on the device gives
 // the model exactly these bytes.
-func (d desk) context(ctx context.Context, function, message string) error {
-	call, err := json.Marshal(map[string]any{"function": function, "message": []string{message}})
+// chat is the ID of the chat for a function that gets earlier turns, or an empty string (section 28).
+func (d desk) context(ctx context.Context, function, message, chat string) error {
+	input := map[string]any{"function": function, "message": []string{message}}
+	if chat != "" {
+		input["chat"] = chat
+	}
+	call, err := json.Marshal(input)
 	if err != nil {
 		return err
 	}
@@ -155,10 +160,10 @@ func (d desk) model(ctx context.Context, sequence, output string) error {
 }
 
 // display asks ottam to release the output of the model, and it shows the released text (section 27). The pass record then says that
-// the text came from a model.
-func (d desk) display(ctx context.Context, id, after, output string) error {
+// the text came from a model. The message and the reply become a turn of the chat (section 28).
+func (d desk) display(ctx context.Context, id, after, output, message string) error {
 	err := d.send(ctx, id, "desk-display", map[string]any{"after": after, "parts": []string{"hours", "branch-changed"}, "card": []string{},
-		"function": []string{"desk-writer"}, "output": []json.RawMessage{json.RawMessage(output)}})
+		"function": []string{"desk-writer"}, "output": []json.RawMessage{json.RawMessage(output)}, "chat": []string{"desk-chat"}, "message": []string{message}})
 	if err != nil {
 		return err
 	}
@@ -226,7 +231,7 @@ func run(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	for _, function := range []string{"desk-writer", "hours", "hours-remote"} {
-		if err := d.context(ctx, function, message); err != nil {
+		if err := d.context(ctx, function, message, ""); err != nil {
 			return err
 		}
 	}
@@ -242,7 +247,20 @@ func run(ctx context.Context, out io.Writer) error {
 			return err
 		}
 	}
-	if err := d.display(ctx, "display-1", sequence, goodOutput); err != nil {
+	if err := d.display(ctx, "display-1", sequence, goodOutput, message); err != nil {
+		return err
+	}
+
+	const next = "And tomorrow?"
+	fmt.Fprintln(out, "\nThe member writes:", next)
+	after, err = d.sequence(ctx)
+	if err != nil {
+		return err
+	}
+	if err := d.plan(ctx, "reply-2", after, []string{"hours"}, []string{}); err != nil {
+		return err
+	}
+	if err := d.context(ctx, "hours-chat", next, "desk-chat"); err != nil {
 		return err
 	}
 
@@ -250,13 +268,13 @@ func run(ctx context.Context, out io.Writer) error {
 	if err := d.say(ctx, "chat-2", "member.branch", "West"); err != nil {
 		return err
 	}
-	if err := d.context(ctx, "desk-writer", message); err != nil {
+	if err := d.context(ctx, "desk-writer", message, ""); err != nil {
 		return err
 	}
 	if err := d.model(ctx, sequence, goodOutput); err != nil {
 		return err
 	}
-	if err := d.display(ctx, "display-2", sequence, goodOutput); err != nil {
+	if err := d.display(ctx, "display-2", sequence, goodOutput, message); err != nil {
 		return err
 	}
 

@@ -6,6 +6,6 @@
   "declaration": {"file": "fixtures/desk-3-display.declaration.json", "sha256": "c6a77b790f503dcbf7420d579ff4fa22679c6b6f39760aeebb2eaf60e2aac166"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
   "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
-  "event": {"json": {"id": "display-5", "source": "desk-app", "type": "desk-display", "data": {"after": "4", "parts": ["hours"], "card": [], "function": [], "output": []}}},
+  "event": {"json": {"id": "display-5", "source": "desk-app", "type": "desk-display", "data": {"after": "4", "parts": ["hours"], "card": [], "function": [], "output": [], "chat": [], "message": []}}},
   "expected": {"status": "ok", "kind": "display"}
 }

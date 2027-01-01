@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const displayEvent = `{"id": %q, "source": "desk-app", "type": "desk-display", "data": {"after": %q, "parts": ["branch-changed"], "card": [], "function": ["desk-writer"], "output": [{"parts": [{"id": "branch-changed", "text": "Planted: [member.branch].", "cites": []}]}]}}`
+const displayEvent = `{"id": %q, "source": "desk-app", "type": "desk-display", "data": {"after": %q, "parts": ["branch-changed"], "card": [], "function": ["desk-writer"], "output": [{"parts": [{"id": "branch-changed", "text": "Planted: [member.branch].", "cites": []}]}], "chat": ["chat-1"], "message": ["Typed."]}}`
 
 // Section 27 from end to end: the fixed text, the text of a model, a new fact before the display, and a withdrawal of a field that
 // never had a value. The expected texts are written by hand from DS-7.
@@ -57,7 +57,7 @@ func TestDisplay(t *testing.T) {
 	send(form, "none") // The events 1 and 2.
 	send(fmt.Sprintf(replyEvent, "reply-3", "2", `"branch-changed"`, ""), "none")
 	send(fmt.Sprintf(displayEvent, "display-4", "3"), "model: Planted: North.")
-	send(`{"id": "display-5", "source": "desk-app", "type": "desk-display", "data": {"after": "4", "parts": ["branch-changed"], "card": [], "function": [], "output": []}}`,
+	send(`{"id": "display-5", "source": "desk-app", "type": "desk-display", "data": {"after": "4", "parts": ["branch-changed"], "card": [], "function": [], "output": [], "chat": [], "message": []}}`,
 		"fixed: I changed the branch to North.")
 	for _, r := range contents(t, store).Records {
 		if r.Kind == KindPass && (bytes.Contains(r.Bytes, []byte("Planted")) || bytes.Contains(r.Bytes, []byte("The branch"))) {

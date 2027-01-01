@@ -44,7 +44,7 @@ check: check-conformance check-browser
 	$(GO) run -C examples/library-desk ./reply | cmp - examples/library-desk/reply/expected.txt
 	cmp examples/library-desk/confirm/declaration.json conformance/fixtures/desk-3-repeated.declaration.json
 	$(GO) run -C examples/library-desk ./confirm | cmp - examples/library-desk/confirm/expected.txt
-	cmp examples/library-desk/context/declaration.json conformance/fixtures/desk-3-display.declaration.json
+	cmp examples/library-desk/context/declaration.json conformance/fixtures/desk-3-chat.declaration.json
 	$(GO) run -C examples/library-desk ./context | cmp - examples/library-desk/context/expected.txt
 
 # The browser form of the host (host/browser/README.md). The check needs Node.js and Chrome or Chromium.

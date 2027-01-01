@@ -65,6 +65,7 @@ type state struct {
 	tasks         []instance
 	calcs         []calcState // In the byte order of their IDs (M-3).
 	proofs        []proof     // In the byte order of the outcomes, then of the services (Q-5).
+	turns         []turn      // The last turns of the chats, in the order of their sequences (HT-3).
 	removed       []input     // The next revision of each field whose fact a group removed (A-21).
 	hasCalcs      bool        // The state has the member calculations.
 	router        *router     // nil before the first rank result that vazhi accepted (R-8).
@@ -204,6 +205,10 @@ func readState(data []byte, f form) (*state, bool) {
 	proofs, hasProofs := v.get("proofs")
 	if hasProofs && sourced {
 		members = append(members, "proofs")
+	}
+	turns, hasTurns := v.get("turns")
+	if hasTurns && sourced {
+		members = append(members, "turns")
 	}
 	if sourced {
 		members = append(members, "sources")
@@ -349,7 +354,7 @@ func readState(data []byte, f form) (*state, bool) {
 			return nil, false
 		}
 	}
-	if !s.readProofs(proofs, hasProofs) {
+	if !s.readProofs(proofs, hasProofs) || (hasTurns && !s.readTurns(turns)) {
 		return nil, false
 	}
 	if hasRouter {
@@ -543,6 +548,13 @@ func (s *state) json() value {
 			proofs.items = append(proofs.items, e.json())
 		}
 		v = v.with("proofs", proofs)
+	}
+	if len(s.turns) > 0 {
+		turns := arr()
+		for _, t := range s.turns {
+			turns.items = append(turns.items, t.json())
+		}
+		v = v.with("turns", turns)
 	}
 	if len(s.removed) > 0 {
 		removed := arr()

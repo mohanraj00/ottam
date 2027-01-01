@@ -317,7 +317,7 @@ func plans(data value) bool { return dataShape("reply", data) || dataShape("disp
 // noPlan gives a reply or a display with no content: each array of its data is empty (G-6).
 func noPlan(v value) value {
 	data, _ := v.get("data")
-	for _, name := range []string{"parts", "card", "function", "output"} {
+	for _, name := range []string{"parts", "card", "function", "output", "chat", "message"} {
 		if _, has := data.get(name); has {
 			data = data.with(name, arr())
 		}
@@ -332,7 +332,7 @@ func LateSuggestion(state, event []byte) ([]byte, bool) {
 	data, _ := v.get("data")
 	if err == nil && envelope(v) && plans(data) {
 		s, ok := readState(state, form{second: true, third: true})
-		if after, _ := count(data.text("after")); !ok || after == s.sequence || len(data.list("parts"))+len(data.list("card"))+len(data.list("output")) == 0 {
+		if after, _ := count(data.text("after")); !ok || after == s.sequence || len(data.list("parts"))+len(data.list("card"))+len(data.list("output"))+len(data.list("message")) == 0 {
 			return nil, false
 		}
 		return noPlan(v).json(), true
@@ -380,6 +380,7 @@ func (p *pass) withdraw(field string) {
 	s.notifications = slices.DeleteFunc(s.notifications, func(n notification) bool { return gone(n.from) })
 	s.effects = slices.DeleteFunc(s.effects, func(e effect) bool { return gone(e.from) })
 	s.proofs = slices.DeleteFunc(s.proofs, func(e proof) bool { return gone(e.from) })
+	s.turns = nil // HT-7: each turn has the set all.
 	if s.router != nil && gone(s.router.from) {
 		s.router = nil
 	}

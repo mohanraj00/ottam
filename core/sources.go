@@ -339,8 +339,8 @@ func (p *pass) eventSources() set {
 		}
 		from = union(sets...)
 	case "reply", "display":
-		if len(p.e.data.list("output")) > 0 {
-			return unknown // A model can write words of the message of the person.
+		if len(p.e.data.list("output"))+len(p.e.data.list("message"))+len(p.s.turns) > 0 {
+			return unknown // The words of a person and of a model can tell each field (HT-7).
 		}
 		// The application can read the full state before it makes the plan.
 		var sets []set

@@ -44,6 +44,7 @@ type function struct {
 	texts                        []functionText // Only for the use reply.
 	fields                       []string       // Only for the use select.
 	limits                       map[string]int
+	turns                        int // The largest number of earlier turns (HT-1). 0 for a function with no such member.
 }
 
 // functionText is a reply text that a function can use, with the fields and the passages that the model needs for it.
@@ -79,7 +80,14 @@ func functionShape(f value) bool {
 	if f.text("use") == useReply {
 		needs = "texts"
 	}
-	if !isObject(f, "id", "use", "route", "instructions", "limits", needs) || !isString(f, "id") || !isString(f, "use") || !isString(f, "route") ||
+	members := []string{"id", "use", "route", "instructions", "limits", needs}
+	if turns, has := f.get("turns"); has {
+		if turns.kind != kindString || !slices.Contains([]string{"1", "2", "3", "4"}, turns.str) || f.text("route") == routeRemote {
+			return false
+		}
+		members = append(members, "turns")
+	}
+	if !isObject(f, members...) || !isString(f, "id") || !isString(f, "use") || !isString(f, "route") ||
 		!isString(f, "instructions") || f.text("instructions") == "" {
 		return false
 	}
@@ -150,6 +158,9 @@ func (d *declaration) readFunctions(top value) bool {
 		}
 		for name, ceiling := range ceilings {
 			f.limits[name] = ceiling
+		}
+		if _, has := item.get("turns"); has {
+			f.turns = number(item.text("turns"))
 		}
 		limits, _ := item.get("limits")
 		for _, m := range limits.members {
@@ -320,7 +331,14 @@ func (f function) selectReply(plan []replyText, order []passage) (selection, str
 // callShape tells if v is the input call of context (CX-5).
 func callShape(v value) bool {
 	message, _ := v.get("message")
-	return isObject(v, "function", "message") && isIDMember(v, "function") && allStrings(message) && len(message.items) <= 1 &&
+	members := []string{"function", "message"}
+	if _, has := v.get("chat"); has {
+		if !isIDMember(v, "chat") {
+			return false
+		}
+		members = append(members, "chat")
+	}
+	return isObject(v, members...) && isIDMember(v, "function") && allStrings(message) && len(message.items) <= 1 &&
 		!slices.ContainsFunc(message.items, func(m value) bool { return m.str == "" })
 }
 
@@ -375,6 +393,9 @@ func Context(declaration, graph, table, state, event, call, sources []byte) Resu
 	f, fault := d.deviceFunction(c.text("function"))
 	if fault != nil {
 		return fault.result()
+	}
+	if _, has := c.get("chat"); has != (f.turns > 0) {
+		return refuse("invalid-context-call", "call").result()
 	}
 	chosen, fault := d.choose(f, s, e)
 	if fault != nil {
@@ -486,8 +507,11 @@ func (d *declaration) fieldsPart(wanted []string, s *state) value {
 // encode checks the limits of CX-4 and gives the result of CX-8.
 func (f function) encode(d *declaration, s *state, e *event, chosen selection, passages, call value) Result {
 	message, _ := call.get("message")
-	history := arr(arr())
-	history.items = append(history.items, message)
+	turns := arr()
+	for _, t := range s.turnsFor(f, call.text("chat")) {
+		turns.items = append(turns.items, arr(str(t.message), strs(t.reply)))
+	}
+	history := arr(turns, message)
 	fields := d.fieldsPart(chosen.fields, s)
 	out, sizes := obj(), obj()
 	for _, part := range []struct {
