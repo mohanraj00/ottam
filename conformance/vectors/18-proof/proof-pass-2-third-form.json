@@ -1,0 +1,19 @@
+{
+  "id": "proof-pass-2-third-form",
+  "clauses": ["Q-1"],
+  "title": "The operation pass-2 refuses a declaration of the third form.",
+  "operation": "pass-2",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "event": {"json": {"id": "form-1", "source": "desk-app", "type": "member-form", "time": "2027-01-02T09:01:00Z", "sequence": "1", "data": {"proposals": [], "confirms": []}}},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "pass-2-calculation-first-form",
+  "expected": {
+    "status": "refused",
+    "reason": "unknown-format",
+    "input": "declaration"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "start-proof-ok",
+  "clauses": ["Q-13"],
+  "title": "The application registered the two services. A name that the declaration does not have changes nothing.",
+  "operation": "start",
+  "activation": {"json": {"ottam": "activation/1", "version": "1", "declaration": "sha256:7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c"}},
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "scripts": {"json": ["renew", "reserve", "collect"]},
+  "services": {"json": ["collections", "extra", "renewals"]},
+  "expected": {
+    "status": "ok",
+    "version": "1",
+    "digest": "sha256:7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c"
+  }
+}

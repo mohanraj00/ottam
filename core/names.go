@@ -29,6 +29,9 @@ func isWord(s string, sep byte) bool {
 // isID tells if s is an ID (N-2).
 func isID(s string) bool { return isWord(s, '-') }
 
+// IsID tells if s is an ID (N-2). A host uses it to check the answer of a service (Q-8).
+func IsID(s string) bool { return isID(s) }
+
 // isFieldName tells if s is a field name (N-3).
 func isFieldName(s string) bool { return isWord(s, '_') }
 

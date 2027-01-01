@@ -64,6 +64,28 @@
     };
   }
 
+  // One function for each call of a service. A service gives an object or a promise of an object: {status, key, reference, code},
+  // each one a string. An exception, a rejected promise or a different form is no answer, and it gives undefined. The host then
+  // records an unknown result. This function never throws, and its promise is never rejected.
+  function serviceCaller(services, fault) {
+    return async function (name, text) {
+      try {
+        const answer = await services.get(name)(JSON.parse(text));
+        if (answer === null || typeof answer !== 'object') {
+          throw new TypeError('the service must give an object');
+        }
+        const entries = Object.entries(answer);
+        if (entries.some(([key, value]) => !['status', 'key', 'reference', 'code'].includes(key) || typeof value !== 'string')) {
+          throw new TypeError('the answer can have only the strings status, key, reference and code');
+        }
+        return JSON.stringify(Object.fromEntries(entries));
+      } catch (error) {
+        fault('service ' + name, error);
+        return undefined;
+      }
+    };
+  }
+
   // The clock gives the milliseconds since 1970, as Date.now does. A clock with a fault gives undefined, and the program then
   // closes the host: it must not use a default time.
   function clockCaller(clock, fault) {
@@ -165,6 +187,8 @@
       calculations.set(id, callable('run of the calculation ' + id, item.run));
       return {id, digest: String(item.digest)};
     });
+    const services = new Map(Object.entries(config.services || {}));
+    services.forEach((service, id) => callable('the service ' + id, service));
     callable('decide', config.decide);
     callable('authorize', config.authorize);
     for (const name of ['decideGroup', 'clock', 'onFault']) {
@@ -190,6 +214,8 @@
       group: config.decideGroup !== undefined,
       scripts: [...scripts.keys()],
       calculations: registered,
+      services: [...services.keys()],
+      serve: serviceCaller(services, fault),
       clock: config.clock === undefined ? undefined : clockCaller(config.clock, fault),
       call: caller({...config}, scripts, calculations, fault),
     };

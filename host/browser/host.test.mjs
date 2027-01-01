@@ -183,3 +183,61 @@ test('a text with each kind of character keeps its value', async () => {
 test('load starts the program one time', async () => {
   assert.equal(load(wasm), load(wasm));
 });
+
+// The library desk with a service. Each expected status comes from Q-5 and Q-8.
+function serviceDesk(renewals, changes) {
+  const declaration = read('conformance/fixtures/desk-3.declaration.json');
+  const unused = () => { throw new Error('not used'); };
+  return desk({declaration, activation: activation(declaration, '1'), services: {renewals, collections: unused},
+    scripts: {renew: (input) => ({...active(), status: input.event.type === 'effect-result' ? 'completed' : 'active'}), reserve: active, collect: active}, ...changes});
+}
+
+const proof = async (host) => (await host.state()).proofs.map((entry) => [entry.status, entry.key, entry.reference]);
+
+test('a service answers later, and an event that comes during the wait goes into the queue after the answer', async () => {
+  let settle;
+  const requests = [];
+  const host = await start(serviceDesk((request) => { requests.push(request); return new Promise((done) => { settle = done; }); }));
+  await send(host, member('form-1'));
+  await host.submit(action('act-3', 'renew-loan'));
+  const running = host.run();
+  while (settle === undefined) {
+    await new Promise((next) => setTimeout(next, 1));
+  }
+  const later = host.submit(form('form-4', [proposal('p1', 'member.branch', 'South')]));
+  assert.deepEqual([requests[0].service, requests[0].inputs.map((entry) => entry.value)], ['renewals', ['LIB0042']]);
+  settle({status: 'confirmed', key: requests[0].key, reference: 'r-204'});
+  await running;
+  assert.equal((await later).status, 'queued');
+  await host.run();
+  assert.equal((await host.state()).facts[0].value, 'South');
+  assert.deepEqual(await proof(host), [['proved', 'e3-1', 'r-204']]);
+  assert.equal(requests.length, 1);
+  const records = await host.records();
+  await allEqual(host, records.length);
+});
+
+test('a service with a fault gives an unknown result, and the next action uses the same key', async () => {
+  const faults = [
+    () => { throw new Error('no connection'); }, async () => { throw new Error('no connection'); }, () => undefined,
+    (request) => ({status: 'confirmed', key: request.key, reference: 204}), (request) => ({status: 'confirmed', key: request.key, reference: 'r-204', note: 'n'}),
+  ];
+  for (const fault of faults) {
+    const [names, keys] = [[], []];
+    let answer = fault;
+    const host = await start(serviceDesk((request) => { keys.push(request.key); return answer(request); }, {onFault: (name) => names.push(name)}));
+    await send(host, member('form-1'));
+    await send(host, action('act-3', 'renew-loan'));
+    assert.deepEqual(await proof(host), [['uncertain', 'e3-1', undefined]]);
+    assert.deepEqual(names, ['service renewals']);
+    answer = (request) => ({status: 'confirmed', key: request.key, reference: 'r-204'});
+    await send(host, action('act-9', 'renew-loan'));
+    assert.deepEqual([await proof(host), keys], [[['proved', 'e3-1', 'r-204']], ['e3-1', 'e3-1']]);
+  }
+});
+
+test('a service that is not registered refuses the start, and a service must be a function', async () => {
+  const config = serviceDesk(() => ({status: 'unknown'}));
+  await assert.rejects(start({...config, services: {renewals: config.services.renewals}}), (error) => error instanceof Refused && error.reason === 'service-missing');
+  await assert.rejects(start({...config, services: {...config.services, renewals: 'r'}}), TypeError);
+});

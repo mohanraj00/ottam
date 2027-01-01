@@ -13,7 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 # The inputs of each operation. README.md gives the clauses.
 INPUTS = {'check': ['declaration', 'graph', 'table'],
-          'start': ['activation', 'declaration', 'graph', 'table', 'scripts', 'calculations'],
+          'start': ['activation', 'declaration', 'graph', 'table', 'scripts', 'calculations', 'services'],
           'intake': ['declaration', 'graph', 'table', 'event'],
           'pass': ['declaration', 'graph', 'table', 'state', 'event', 'calls'],
           'pass-2': ['declaration', 'graph', 'table', 'state', 'event', 'calls', 'key'],
@@ -23,8 +23,9 @@ INPUTS = {'check': ['declaration', 'graph', 'table'],
           'withdraw': ['declaration', 'graph', 'table', 'state', 'event', 'records', 'queued', 'key'],
           'replay-3': ['files', 'events', 'records', 'after', 'sourced', 'keys'],
           'replay-4': ['files', 'last', 'events', 'records', 'keys', 'starts', 'start_keys']}
-# H-2: a start with no activation record has no input activation. H-6: a start can have no input calculations.
-OPTIONAL = {'start': {'activation', 'calculations'}}
+# H-2: a start with no activation record has no input activation. H-6 and Q-13: a start can have no input calculations
+# and no input services.
+OPTIONAL = {'start': {'activation', 'calculations', 'services'}}
 # Y-2, Y-11, G-4 and G-9: these inputs are arrays of inputs.
 LISTS = {'files', 'events', 'records', 'keys', 'queued', 'starts', 'start_keys'}
 FORMS = ['file', 'text', 'base64', 'json', 'parts']

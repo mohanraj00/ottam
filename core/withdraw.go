@@ -155,7 +155,7 @@ func (r startRecord) tagged(key []byte) bool {
 // Withdraw does the operation withdraw (G-4 to G-8). records has each pass record and each start record of the store, and
 // queued has each event of the queue after the withdrawal event, each in the order of the sequences.
 func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queued [][]byte, key []byte) Result {
-	d, fault := checkForm(declaration, graph, table, true)
+	d, fault := checkFiles(declaration, graph, table)
 	if fault != nil {
 		return fault.result()
 	}
@@ -350,6 +350,7 @@ func (p *pass) withdraw(field string) {
 	s.timers = slices.DeleteFunc(s.timers, func(t timer) bool { return gone(t.from) })
 	s.notifications = slices.DeleteFunc(s.notifications, func(n notification) bool { return gone(n.from) })
 	s.effects = slices.DeleteFunc(s.effects, func(e effect) bool { return gone(e.from) })
+	s.proofs = slices.DeleteFunc(s.proofs, func(e proof) bool { return gone(e.from) })
 	if s.router != nil && gone(s.router.from) {
 		s.router = nil
 	}

@@ -92,7 +92,7 @@ func config(v js.Value, store host.Store) host.Config {
 		}
 	}
 	c := host.Config{Activation: file(v.Get("activation")), Declaration: file(v.Get("declaration")), Graph: file(v.Get("graph")), Table: file(v.Get("table")),
-		Decide: registered("decide", ""), Authorize: registered("authorize", ""), Scripts: map[string]host.Call{}, Calculations: map[string]host.Calculation{}, Store: store, Clock: time.Now}
+		Decide: registered("decide", ""), Authorize: registered("authorize", ""), Scripts: map[string]host.Call{}, Calculations: map[string]host.Calculation{}, Services: map[string]host.Service{}, Store: store, Clock: time.Now}
 	if v.Get("group").Bool() {
 		c.DecideGroup = registered("decideGroup", "")
 	}
@@ -110,11 +110,36 @@ func config(v js.Value, store host.Store) host.Config {
 			return "", errors.New("the calculation gave no text")
 		}}
 	}
+	for i := range v.Get("services").Length() {
+		name := v.Get("services").Index(i).String()
+		c.Services[name] = func(request []byte) (host.Answer, error) {
+			return answer(v.Get("serve").Invoke(name, string(request)))
+		}
+	}
 	if clock := v.Get("clock"); clock.Type() == js.TypeFunction {
 		// Float panics for a value that is not a number, and ottam.js gives no number for a clock with a fault.
 		c.Clock = func() time.Time { return time.UnixMilli(int64(clock.Invoke().Float())) }
 	}
 	return c
+}
+
+// answer waits for the promise of a service. ottam.js settles it with a JSON text, or with undefined for no answer. Each call of
+// a service is in the goroutine of an operation, so the event loop of the browser continues during the wait.
+func answer(promise js.Value) (host.Answer, error) {
+	got := make(chan js.Value, 1)
+	settled := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		got <- args[0]
+		return nil
+	})
+	defer settled.Release()
+	promise.Call("then", settled)
+	out := <-got
+	if out.Type() != js.TypeString {
+		return host.Answer{}, errors.New("the service gave no answer")
+	}
+	var a host.Answer
+	err := json.Unmarshal([]byte(out.String()), &a)
+	return a, err
 }
 
 func text(v any) (string, error) {

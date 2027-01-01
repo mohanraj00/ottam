@@ -93,6 +93,9 @@ func (s *state) places() (lists map[string][]*set, results []*set, marks [][]*se
 	for i := range s.removed {
 		lists["removed"] = append(lists["removed"], &s.removed[i].from)
 	}
+	for i := range s.proofs {
+		lists["proofs"] = append(lists["proofs"], &s.proofs[i].from)
+	}
 	for i := range s.calcs {
 		c, of := &s.calcs[i], []*set{}
 		for j := range c.marks {
@@ -171,6 +174,9 @@ func (s *state) sources() value {
 	if len(s.removed) > 0 {
 		v = v.with("removed", list(lists["removed"]))
 	}
+	if len(s.proofs) > 0 {
+		v = v.with("proofs", list(lists["proofs"]))
+	}
 	if s.hasCalcs {
 		out := arr()
 		for i, one := range results {
@@ -190,6 +196,9 @@ func (s *state) readSources(v value) bool {
 	members := append([]string{"fields"}, sourceLists...)
 	if len(s.removed) > 0 {
 		members = append(members, "removed")
+	}
+	if len(s.proofs) > 0 {
+		members = append(members, "proofs")
 	}
 	if s.hasCalcs {
 		members = append(members, "calculations")
@@ -366,7 +375,12 @@ func (p *pass) metSources() set {
 	}
 	met, sets := p.met(), []set{}
 	for _, rule := range p.d.needs {
-		if slices.Contains(met, rule.outcome) {
+		if !slices.Contains(met, rule.outcome) {
+			continue
+		}
+		if e := p.s.proofOf(rule.outcome, rule.service); e != nil {
+			sets = append(sets, e.from) // Q-12
+		} else {
 			for _, path := range rule.fields {
 				sets = append(sets, of[path])
 			}
@@ -385,6 +399,11 @@ func (p *pass) recordSources() value {
 		sets = append(sets, c.from)
 		for _, m := range c.marks {
 			sets = append(sets, m.from)
+		}
+	}
+	for _, rule := range p.d.needs {
+		if e := p.s.proofOf(rule.outcome, rule.service); e != nil {
+			sets = append(sets, e.from)
 		}
 	}
 	from := union(sets...)

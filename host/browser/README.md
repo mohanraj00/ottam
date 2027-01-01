@@ -48,6 +48,7 @@ const state = await host.state();
 
 - `decideGroup`: the decision on a group (A-18).
 - `calculations`: an object with the member `{digest, run}` for the ID of each local calculation (M-5). `run` gives a string.
+- `services`: an object with one function for the ID of each service of a `declaration/3` (Q-8). A service gets the request and gives `{status, key, reference}`, `{status, key, code}` or `{status: 'unknown'}`, or a promise of it. It is the one call that can give a promise.
 - `clock`: a function that gives the milliseconds since 1970. Without it, the host uses the clock of the browser.
 - `onFault(name, error)`: gets each exception of a call of the application. The record of the pass does not have it. Do not put it in a log, because its text can have data of a user.
 
@@ -70,7 +71,9 @@ Each method of a host gives a promise:
 
 - A refusal of the core that stops an operation throws `ottamBrowser.Refused`, with `operation`, `reason`, `input`, `subject` and `result`.
 - Each other fault throws `ottamBrowser.HostError`. It is not a refusal.
-- Each call of the application gets an object and gives an object, and it is synchronous. An exception, a promise or a value that is not an object is no output. The core then refuses the value, the action or the output of the script with the code of the specification. It never admits a value.
+- A service with an exception, a rejected promise or a wrong form gives an unknown result. The host does not send the request again by itself.
+- `run` and `step` wait for a service, and each other method of the same host waits for them, for example `submit` and `state`. Other hosts and the page continue. The host sets no time limit, so the service must always settle its promise, with a short limit of its own. The network call of a service is a call of the application, and its content security policy must permit it.
+- Each other call of the application gets an object and gives an object, and it is synchronous. An exception, a promise or a value that is not an object is no output. The core then refuses the value, the action or the output of the script with the code of the specification. It never admits a value.
 - A clock that gives no integer closes its host, because the host must not use a default time. The other hosts of the page continue.
 
 ## Tests

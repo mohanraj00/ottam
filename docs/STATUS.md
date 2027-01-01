@@ -1,6 +1,6 @@
 # Status
 
-2026-12-30. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The newest release is `v0.3.0`. The [release notes](releases/v0.3.0.md) give its content, its compatibility with the earlier releases and its limits.
+2027-01-01. The repository has the governance files, the project standard, the first specification, its conformance vectors, the Go core, the host for one process and the library desk example. The newest release is `v0.3.0`. The [release notes](releases/v0.3.0.md) give its content, its compatibility with the earlier releases and its limits.
 
 ## Specification
 
@@ -17,13 +17,14 @@
 - the effects after a stop of the host and the completed effects in the state (#65, #62);
 - the second form of the declaration, `declaration/2`, and the local calculations (#67);
 - the operations `pass-3` and `replay-3`, which keep the sources of each item of the state and of each pass record (section 18, #14);
-- the withdrawal of a value, with the start record and the operation `replay-4` (section 19, #14).
+- the withdrawal of a value, with the start record and the operation `replay-4` (section 19, #14);
+- the third form of the declaration, `declaration/3`, with the proofs `saved` and `confirmed` of an outcome (section 21, #50). It is not released. The proof of a decision function and a period that occurs again are not in it.
 
 ## Conformance vectors
 
-[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources and the withdrawal. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
+[conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal and the proof of an outcome. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 205 clauses, only vectors cite 136, 64 have a test entry, and 3 are exceptions for a later form. 11 clauses have a duty of the application, and 2 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 218 clauses, only vectors cite 144, 69 have a test entry, and 3 are exceptions for a later form. 13 clauses have a duty of the application, and 2 of them have no other rule.
 
 ## Core
 
@@ -32,6 +33,8 @@ The [requirement map](../conformance/README.md#requirement-map) has an entry for
 The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
 
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
+
+The core has the proof of an outcome (Q-1 to Q-13, #50). `core.StartServices` also takes the services of the application.
 
 The module has two commands:
 
@@ -51,7 +54,7 @@ The module has two commands:
 - The store contract is the interface `Store` with the role `Writer`. A store keeps records of each kind in the same way, one host at a time is the writer, and a write of `sent` does not write the state again (P-15 to P-18, section 17, #73, #78). `Memory` keeps the records of one user in memory. A test runs two hosts with one store and stops the first one at each point. The package [storetest](../host/README.md) has the contract tests, and each store can run them (#63).
 - `Copy` copies a user from one store to an empty store with the interface `CopyStore`, compares each record and replays each pass from the target (section 16, #64).
 
-After a stop, the first `Step` of the new writer gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A test stops the host at each write, before it and after it, and then stops the second process at each write.
+After a stop, the first `Step` of the new writer gives a result to each effect that is `sent` and has no result event (F-9, #65). A `rank` call occurs again. A delivery never occurs again: its result is `unknown`. A call of a service never occurs again by itself (Q-8): its result is `unknown`, and a new action of the person uses the same key. A test stops the host at each write, before it and after it, and then stops the second process at each write.
 
 The host has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 
@@ -73,7 +76,7 @@ After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this r
 
 ## Next
 
-- Stage 2: the store on a device, the link, and the measurement of the browser host on a phone (#14).
+- Stage 2: the views in `declaration/3`, the store on a device, and the measurement of the browser host on a phone (#14). The rest of #50 is also in this stage.
 
 ## Not yet done
 
