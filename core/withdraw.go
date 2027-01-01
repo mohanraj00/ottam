@@ -26,7 +26,8 @@ func withdrawalEvent(v value) (field string, accepts, ok bool) {
 // (G-4, check 8).
 func (s *state) unknownSources(field string) bool {
 	return slices.ContainsFunc(s.facts, func(f fact) bool { return f.from.all && f.field != field }) ||
-		slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.from.all && o.field != field })
+		slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.from.all && o.field != field }) ||
+		slices.ContainsFunc(s.unknown, func(u unknownAnswer) bool { return u.from.all && u.field != field })
 }
 
 // CheckWithdrawal does the checks 2 and 8 of G-4 with a withdrawal event. The host does it before it puts the event in the
@@ -372,8 +373,14 @@ func (p *pass) withdraw(field string) {
 			s.removed = append(s.removed, input{field: f.field, revision: f.revision + 1})
 		}
 	}
+	for _, u := range s.unknown {
+		if gone(u.from) {
+			s.removed = append(s.removed, input{field: u.field, revision: u.revision + 1})
+		}
+	}
 	slices.SortFunc(s.removed, func(a, b input) int { return compare(a.field, b.field) })
 	s.facts = slices.DeleteFunc(s.facts, func(f fact) bool { return gone(f.from) })
+	s.unknown = slices.DeleteFunc(s.unknown, func(u unknownAnswer) bool { return gone(u.from) })
 	s.proposals = slices.DeleteFunc(s.proposals, func(o proposal) bool { return gone(o.from) })
 	s.tasks = slices.DeleteFunc(s.tasks, func(t instance) bool { return gone(t.from) })
 	s.timers = slices.DeleteFunc(s.timers, func(t timer) bool { return gone(t.from) })

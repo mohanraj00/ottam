@@ -1,0 +1,12 @@
+{
+  "id": "intake-unknown-model",
+  "clauses": ["E-7", "A-23"],
+  "title": "A model says that the person does not know the branch.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk-3-unknown.declaration.json", "sha256": "89bd92d9acf9257bfb9dc55a56d6dacb8a5f8d6aaf206b0121b352c5d3413a92"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "form-2", "source": "desk-app", "type": "member-form", "data": {"group": [{"id": "p1", "field": "member.branch", "source": "model", "expected_revision": "1", "unknown": "yes"}], "checks": []}}},
+  "pair": "intake-unknown-ok",
+  "expected": {"status": "refused", "reason": "invalid-event", "input": "event"}
+}

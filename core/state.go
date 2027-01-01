@@ -63,14 +63,15 @@ type state struct {
 	facts         []fact
 	proposals     []proposal
 	tasks         []instance
-	calcs         []calcState // In the byte order of their IDs (M-3).
-	proofs        []proof     // In the byte order of the outcomes, then of the services (Q-5).
-	turns         []turn      // The last turns of the chats, in the order of their sequences (HT-3).
-	removed       []input     // The next revision of each field whose fact a group removed (A-21).
-	hasCalcs      bool        // The state has the member calculations.
-	router        *router     // nil before the first rank result that vazhi accepted (R-8).
-	names         *names      // The positions of the paths in the sets of the state.
-	sourced       bool        // The state has the marker state/2 and the member sources (V-2).
+	calcs         []calcState     // In the byte order of their IDs (M-3).
+	proofs        []proof         // In the byte order of the outcomes, then of the services (Q-5).
+	turns         []turn          // The last turns of the chats, in the order of their sequences (HT-3).
+	removed       []input         // The next revision of each field whose fact a group removed (A-21).
+	unknown       []unknownAnswer // The fields with the answer "I do not know" (A-25).
+	hasCalcs      bool            // The state has the member calculations.
+	router        *router         // nil before the first rank result that vazhi accepted (R-8).
+	names         *names          // The positions of the paths in the sets of the state.
+	sourced       bool            // The state has the marker state/2 and the member sources (V-2).
 }
 
 // numbered reads an ID of F-3 or K-2: the letter, the sequence of the event, "-" and a number from 1.
@@ -201,6 +202,10 @@ func readState(data []byte, f form) (*state, bool) {
 	removed, hasRemoved := v.get("removed")
 	if hasRemoved && second {
 		members = append(members, "removed")
+	}
+	unknown, hasUnknown := v.get("unknown_answers")
+	if hasUnknown && sourced {
+		members = append(members, "unknown_answers")
 	}
 	proofs, hasProofs := v.get("proofs")
 	if hasProofs && sourced {
@@ -349,6 +354,9 @@ func readState(data []byte, f form) (*state, bool) {
 			return nil, false
 		}
 	}
+	if hasUnknown && !s.readUnknown(unknown) {
+		return nil, false
+	}
 	if hasCalcs {
 		if s.hasCalcs = true; !s.readCalcs(calcs) {
 			return nil, false
@@ -376,6 +384,34 @@ func readState(data []byte, f form) (*state, bool) {
 	// V-4: an earlier state has no sources, so the sources of each entry are not known.
 	s.each(func(from *set) { *from = set{all: true} })
 	return s, true
+}
+
+// readUnknown reads the member unknown_answers (A-25), after facts and removed.
+func (s *state) readUnknown(v value) bool {
+	if v.kind != kindArray || len(v.items) == 0 {
+		return false
+	}
+	var keys []string
+	for _, item := range v.items {
+		field := item.text("field")
+		revision, ok := count(item.text("revision"))
+		if !isObject(item, "field", "revision", "event") || !isString(item, "field") || !isFieldPath(field) ||
+			!isString(item, "revision") || !ok || revision < 1 || !isIDMember(item, "event") || s.revision(field) > 0 {
+			return false
+		}
+		s.unknown = append(s.unknown, unknownAnswer{field: field, revision: revision, event: item.text("event")})
+		keys = append(keys, field)
+	}
+	return inOrder(keys)
+}
+
+// unknownList gives the member unknown_answers (A-25).
+func (s *state) unknownList() value {
+	out := arr()
+	for _, u := range s.unknown {
+		out.items = append(out.items, obj("field", u.field, "revision", countText(u.revision), "event", u.event))
+	}
+	return out
 }
 
 // maxTimerID is the limit of the ID of a timer (T-1).
@@ -427,9 +463,8 @@ func (s *state) set(f fact) (int, bool) {
 	at, held := slices.BinarySearchFunc(s.facts, f.field, func(h fact, field string) int { return compare(h.field, field) })
 	switch {
 	case !held:
-		// A-21: a field whose fact went out has an earlier revision.
-		f.revision = s.revision(f.field) + 1
-		s.removed = slices.DeleteFunc(s.removed, func(r input) bool { return r.field == f.field })
+		// A-21, A-25: a field whose fact went out, or that has an unknown answer, has an earlier revision.
+		f.revision = s.take(f.field)
 		s.facts = slices.Insert(s.facts, at, f)
 	case s.facts[at].value == f.value:
 		return s.facts[at].revision, false
@@ -562,6 +597,9 @@ func (s *state) json() value {
 			removed.items = append(removed.items, obj("field", r.field, "revision", countText(r.revision)))
 		}
 		v = v.with("removed", removed)
+	}
+	if len(s.unknown) > 0 {
+		v = v.with("unknown_answers", s.unknownList())
 	}
 	if s.sourced {
 		v = v.with("ottam", str("state/2")).with("sources", s.sources())
