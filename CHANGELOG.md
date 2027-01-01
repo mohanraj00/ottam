@@ -9,6 +9,7 @@ Each release has an entry. The newest entry is first.
   - An accepted action for such a step makes one effect of the new kind `service`. During the wait, a second action gets the new code `proof-pending`, and the step is not in the ranked list. The host never sends a request again by itself. After a lost answer, a new action of the person uses the same key.
   - New member `Config.Services` of the host with the types `host.Service` and `host.Answer`. New functions `core.StartServices`, `core.StartServicesJSON` and `core.IsID`. New codes of a refusal: `unknown-service`, `invalid-services` and `service-missing`.
   - Only `pass-3` accepts the form. The state can have the new member `proofs`, and `v0.3.0` refuses such a state. A declaration of an earlier form gives the same results as before.
+  - The host checks a stored state with a `pending` effect before it starts a call (F-5). A state that is not valid, or a service effect that does not agree with the declaration, stops the loop with `invalid-state`. New function `core.CheckPending`.
 - The form `declaration/3` also has the member `views`: the link between the facts and the UI (section 22, #14). The member is mandatory, and it can be an empty array.
   - A view has bindings. A binding names one field and says if the person can edit it in that view.
   - The new operation `view` gives the values of a view from the state: the fact with its revision, and the open proposals of a model. It gives no value of a field that the view does not have.
