@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // Start does the operation start (H-2, H-3, H-5). A nil activation is a start with no activation
 // record. scripts has the names of the scripts that the application registered.
 func Start(activation, declaration, graph, table []byte, scripts []string) Result {
@@ -14,8 +16,13 @@ type Registration struct {
 
 // StartRegistered does the operation start with the calculations that the application registered (H-6).
 func StartRegistered(activation, declaration, graph, table []byte, scripts []string, calculations []Registration) Result {
+	return StartServices(activation, declaration, graph, table, scripts, calculations, nil)
+}
+
+// StartServices does the operation start with the calculations and the services that the application registered (H-6, Q-13).
+func StartServices(activation, declaration, graph, table []byte, scripts []string, calculations []Registration, services []string) Result {
 	return start(activation, declaration, graph, table, func() ([]string, bool) { return scripts, true },
-		func() ([]Registration, bool) { return calculations, true })
+		func() ([]Registration, bool) { return calculations, true }, func() ([]string, bool) { return services, true })
 }
 
 // StartJSON does the operation start in its JSON form: scripts is a JSON text, the array of the names (H-5).
@@ -26,13 +33,22 @@ func StartJSON(activation, declaration, graph, table, scripts []byte) Result {
 // StartRegisteredJSON does the operation start in its JSON form with the input calculations: a JSON text, the
 // array of the registered calculations (H-6).
 func StartRegisteredJSON(activation, declaration, graph, table, scripts, calculations []byte) Result {
-	return start(activation, declaration, graph, table, func() ([]string, bool) {
-		names, err := readJSON(scripts)
-		if err != nil || !allStrings(names) {
-			return nil, false
+	return StartServicesJSON(activation, declaration, graph, table, scripts, calculations, []byte("[]"))
+}
+
+// StartServicesJSON does the operation start in its JSON form with the input services: a JSON text, the array of the names
+// of the registered services (Q-13).
+func StartServicesJSON(activation, declaration, graph, table, scripts, calculations, services []byte) Result {
+	names := func(data []byte) func() ([]string, bool) {
+		return func() ([]string, bool) {
+			list, err := readJSON(data)
+			if err != nil || !allStrings(list) {
+				return nil, false
+			}
+			return texts(list), true
 		}
-		return texts(names), true
-	}, func() ([]Registration, bool) {
+	}
+	return start(activation, declaration, graph, table, names(scripts), func() ([]Registration, bool) {
 		list, err := readJSON(calculations)
 		if err != nil || list.kind != kindArray {
 			return nil, false
@@ -45,12 +61,12 @@ func StartRegisteredJSON(activation, declaration, graph, table, scripts, calcula
 			out = append(out, Registration{ID: item.text("id"), Digest: item.text("digest")})
 		}
 		return out, true
-	})
+	}, names(services))
 }
 
-// start reads the names of the scripts with open after the checks of H-3, and then the calculations with
-// registrations (H-6).
-func start(activation, declaration, graph, table []byte, open func() ([]string, bool), registrations func() ([]Registration, bool)) Result {
+// start reads the names of the scripts with open after the checks of H-3, then the calculations with registrations
+// (H-6), and then the names of the services with offered (Q-13).
+func start(activation, declaration, graph, table []byte, open func() ([]string, bool), registrations func() ([]Registration, bool), offered func() ([]string, bool)) Result {
 	if activation == nil {
 		return refuse("activation-missing", "activation").result()
 	}
@@ -112,6 +128,18 @@ func start(activation, declaration, graph, table []byte, open func() ([]string, 
 	}
 	if mismatch.found {
 		return refuseSubject("calculation-mismatch", "calculations", "calculation", mismatch.id).result()
+	}
+	services, ok := offered()
+	if !ok {
+		return refuse("invalid-services", "services").result()
+	}
+	for id := range d.services {
+		if !slices.Contains(services, id) {
+			absent.add(id)
+		}
+	}
+	if absent.found {
+		return refuseSubject("service-missing", "services", "service", absent.id).result()
 	}
 	return Result{Status: "ok", Version: d.version, Digest: d.digest, json: obj("status", "ok", "version", d.version, "digest", d.digest)}
 }

@@ -32,6 +32,18 @@ After the activation of a new declaration, the first pass starts each calculatio
 
 `CheckCalculations` runs each calculation with a current result again and names each one with a different value. A replay does not call a calculation.
 
+## Services that prove an outcome
+
+A declaration of the third form says which proof each outcome needs (section 21 of the specification). For the proof `confirmed`, give each service in `Config.Services`. The host calls it after an accepted action for the step, and its answer is a `host.Answer` with the status `confirmed`, `refused` or `unknown`.
+
+- The request has a `key`. For one key, do the work one time maximum, and give the same answer again for a later request with that key.
+- If the service has more than one user, use the key together with its own name of the store of that user. A key is unique only in one store.
+- End each wait with a time limit. The loop of the user waits for the call.
+- Put no value of a user in `Reference` or in `Code`.
+- Send no data of a user through a network connection. The disclosure gate is for a later form.
+
+The member `proofs` of the state gives the status. With `waiting`, the person cannot repeat the action. With `uncertain`, tell the person that the result is not known. The host sends nothing again by itself. If the person does the action again, the request has the same key. A script that keeps its task `active` after the result blocks that action, so end the task.
+
 ## A new declaration
 
 A pass record names the digest of its declaration. If a store has passes of an earlier declaration, give the files of that declaration in `Config.Earlier`. Only `Replay` reads them. Without these files, the replay gives `inputs-unavailable` for each such pass and for each later pass. Thus keep the files of each declaration that you activated.

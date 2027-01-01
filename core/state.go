@@ -22,7 +22,7 @@ type effect struct {
 	declaration string
 	state       string
 	event       string
-	task        string // Only for the kind deliver (F-2).
+	task        string // Only for the kinds deliver and service (F-2).
 	reason      string // Only for the state failed (F-2).
 	sequence    int    // The sequence of the event of its pass, from the ID (F-3).
 	from        set
@@ -64,6 +64,7 @@ type state struct {
 	proposals     []proposal
 	tasks         []instance
 	calcs         []calcState // In the byte order of their IDs (M-3).
+	proofs        []proof     // In the byte order of the outcomes, then of the services (Q-5).
 	removed       []input     // The next revision of each field whose fact a group removed (A-21).
 	hasCalcs      bool        // The state has the member calculations.
 	router        *router     // nil before the first rank result that vazhi accepted (R-8).
@@ -114,8 +115,18 @@ func bodyShape(v value) bool {
 	return true
 }
 
-// requestShape tells if the request of an effect has the form of its kind (R-2, T-4).
-func requestShape(kind string, request value) bool {
+// inputsShape tells if v is the array inputs of a request: 1 or more facts with their revisions and values (M-4, Q-7).
+func inputsShape(v value) bool {
+	return v.kind == kindArray && len(v.items) > 0 && !slices.ContainsFunc(v.items, func(v value) bool {
+		_, ok := count(v.text("revision"))
+		return !isObject(v, "field", "revision", "value") || !isString(v, "field") || !isFieldPath(v.text("field")) ||
+			!isString(v, "revision") || !ok || !isString(v, "value")
+	})
+}
+
+// requestShape tells if the request of an effect has the form of its kind (R-2, T-4, M-4, Q-7, Q-10). Only a rank request
+// of a state/2 can have the member unavailable.
+func requestShape(kind string, request value, sourced bool) bool {
 	if kind == "deliver" {
 		body, _ := request.get("body")
 		return isObject(request, "notification", "body") && isIDMember(request, "notification") && bodyShape(body)
@@ -123,17 +134,25 @@ func requestShape(kind string, request value) bool {
 	if kind == "calculate" {
 		inputs, _ := request.get("inputs")
 		return isObject(request, "calculation", "digest", "inputs") && isIDMember(request, "calculation") && isString(request, "digest") &&
-			isDigest(request.text("digest")) && inputs.kind == kindArray && len(inputs.items) > 0 &&
-			!slices.ContainsFunc(inputs.items, func(v value) bool {
-				_, ok := count(v.text("revision"))
-				return !isObject(v, "field", "revision", "value") || !isString(v, "field") || !isFieldPath(v.text("field")) ||
-					!isString(v, "revision") || !ok || !isString(v, "value")
-			})
+			isDigest(request.text("digest")) && inputsShape(inputs)
+	}
+	if kind == "service" {
+		inputs, _ := request.get("inputs")
+		_, key := numbered(request.text("key"), 'e')
+		return isObject(request, "service", "outcome", "period", "key", "inputs") && isIDMember(request, "service") && isIDMember(request, "outcome") &&
+			isString(request, "period") && request.text("period") == periodOnce && isIDMember(request, "key") && key && inputsShape(inputs)
 	}
 	inner, _ := request.get("request")
 	inState, _ := inner.get("state")
+	members := []string{"state", "policy"}
+	if steps, has := inner.get("unavailable"); has && sourced {
+		if !allStrings(steps) || len(steps.items) == 0 || !inOrder(texts(steps)) || slices.ContainsFunc(texts(steps), func(id string) bool { return !isID(id) }) {
+			return false
+		}
+		members = append(members, "unavailable")
+	}
 	return isObject(request, "graph", "table", "request") && isString(request, "graph") && isDigest(request.text("graph")) &&
-		isString(request, "table") && isDigest(request.text("table")) && isObject(inner, "state", "policy") && vazhiState(inState) &&
+		isString(request, "table") && isDigest(request.text("table")) && isObject(inner, members...) && vazhiState(inState) &&
 		isString(inner, "policy") && (inner.text("policy") == "best" || inner.text("policy") == "listed")
 }
 
@@ -182,6 +201,10 @@ func readState(data []byte, f form) (*state, bool) {
 	if hasRemoved && second {
 		members = append(members, "removed")
 	}
+	proofs, hasProofs := v.get("proofs")
+	if hasProofs && sourced {
+		members = append(members, "proofs")
+	}
 	if sourced {
 		members = append(members, "sources")
 	}
@@ -224,7 +247,8 @@ func readState(data []byte, f form) (*state, bool) {
 			event: e.text("event"), task: e.text("task"), reason: e.text("reason")}
 		item.request, _ = e.get("request")
 		members := []string{"id", "kind", "request", "declaration", "state", "event"}
-		if item.kind == "deliver" {
+		asked := item.kind == "deliver" || item.kind == "service" // F-2: an instance of a task asked for it.
+		if asked {
 			members = append(members, "task")
 		}
 		if item.state == "failed" {
@@ -240,9 +264,9 @@ func readState(data []byte, f form) (*state, bool) {
 		}
 		var valid bool
 		item.sequence, valid = numbered(item.id, 'e')
-		if !valid || !isID(item.id) || (item.kind != "rank" && item.kind != "deliver" && !(item.kind == "calculate" && second)) || !requestShape(item.kind, item.request) ||
+		if !valid || !isID(item.id) || (item.kind != "rank" && item.kind != "deliver" && !(item.kind == "calculate" && second) && !(item.kind == "service" && sourced)) || !requestShape(item.kind, item.request, sourced) ||
 			!isDigest(item.declaration) || !effectStates[item.state] || !isID(item.event) ||
-			(item.kind == "deliver" && !isID(item.task)) || (item.state == "failed" && !isID(item.reason)) {
+			(asked && !isID(item.task)) || (item.state == "failed" && !isID(item.reason)) {
 			return nil, false
 		}
 		s.effects = append(s.effects, item)
@@ -325,6 +349,9 @@ func readState(data []byte, f form) (*state, bool) {
 			return nil, false
 		}
 	}
+	if !s.readProofs(proofs, hasProofs) {
+		return nil, false
+	}
 	if hasRouter {
 		r := &router{effect: held.text("effect")}
 		r.state, _ = held.get("state")
@@ -364,7 +391,7 @@ func (f fact) json() value {
 
 func (e effect) json() value {
 	v := obj("id", e.id, "kind", e.kind, "request", e.request, "declaration", e.declaration, "state", e.state, "event", e.event)
-	if e.kind == "deliver" {
+	if e.kind == "deliver" || e.kind == "service" {
 		v = v.with("task", str(e.task))
 	}
 	if e.state == "failed" {
@@ -470,6 +497,7 @@ func (s *state) sort() {
 		return compare(a.id, b.id)
 	})
 	slices.SortFunc(s.tasks, func(a, b instance) int { return compare(a.id, b.id) })
+	slices.SortFunc(s.proofs, func(a, b proof) int { return compare(a.pair(), b.pair()) })
 }
 
 // compare gives the byte order of two strings (N-2, vazhi N-6).
@@ -508,6 +536,13 @@ func (s *state) json() value {
 	}
 	if s.hasCalcs {
 		v = v.with("calculations", calcList(s.calcs, true))
+	}
+	if len(s.proofs) > 0 {
+		proofs := arr()
+		for _, e := range s.proofs {
+			proofs.items = append(proofs.items, e.json())
+		}
+		v = v.with("proofs", proofs)
 	}
 	if len(s.removed) > 0 {
 		removed := arr()

@@ -4,7 +4,13 @@ Each release has an entry. The newest entry is first.
 
 ## Unreleased
 
-- The set has 473 conformance vectors. The new ones show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change (#81).
+- New form of the declaration, `declaration/3`, with the proof of each outcome (section 21, #50). This form is not complete before the release: the views of #14 also go in it.
+  - Each need rule has the member `proof`. With `saved`, the admitted facts meet the outcome, as before. With `confirmed`, only the answer of a service of the application meets it. A statement of the person gives the status `reported`, and the step stays in the list.
+  - An accepted action for such a step makes one effect of the new kind `service`. During the wait, a second action gets the new code `proof-pending`, and the step is not in the ranked list. The host never sends a request again by itself. After a lost answer, a new action of the person uses the same key.
+  - New member `Config.Services` of the host with the types `host.Service` and `host.Answer`. New functions `core.StartServices`, `core.StartServicesJSON` and `core.IsID`. New codes of a refusal: `unknown-service`, `invalid-services` and `service-missing`.
+  - Only `pass-3` accepts the form. The state can have the new member `proofs`, and `v0.3.0` refuses such a state. A declaration of an earlier form gives the same results as before.
+- The set has 545 conformance vectors. 72 of them show the proof of an outcome. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 
 ## v0.3.0
 

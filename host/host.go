@@ -42,6 +42,9 @@ type Config struct {
 	// calculation as its name (H-6, M-5).
 	Calculations map[string]Calculation
 
+	// Services has each service of the declaration, with the ID of the service as its name (Q-3, Q-13).
+	Services map[string]Service
+
 	// Earlier has the files of each earlier declaration of the store, with its graph and its table, in each
 	// order. Only Replay reads them: it finds each file by its digest (Y-2, Y-3). A pass whose files are not
 	// here gets the result inputs-unavailable, and each later pass also (Y-8).
@@ -70,6 +73,49 @@ func (c Calculation) result(request []byte) []byte {
 	result, err := encode(map[string]string{"value": text})
 	if err != nil {
 		return failed
+	}
+	return result
+}
+
+// Service does the work of one request (Q-7), and it tells if the work is done (Q-8). The duties of Q-8 apply to it: for one
+// key it does the work one time maximum, it ends its wait with a time limit, and it sends no data of a user through a
+// network connection. An error is an unknown result. The host never writes the text of the error to the store.
+type Service func(request []byte) (Answer, error)
+
+// Answer is the answer of a service (Q-8). Each text that is not empty is an ID.
+type Answer struct {
+	Status    string // "confirmed", "refused" or "unknown".
+	Key       string // The key of the request that the answer is for. Not with the status unknown.
+	Reference string // The reference of the work. Only with the status confirmed.
+	Code      string // The reason of the service. Only with the status refused.
+}
+
+// unknownAnswer is the result when it is not known if the service did the work (Q-8).
+func unknownAnswer() []byte { return []byte(`{"service":"unknown"}`) }
+
+// result gives the result of the service for a request. An answer with a wrong form is an unknown result (Q-8).
+func (s Service) result(request []byte) []byte {
+	a, err := s(bytes.Clone(request))
+	if err != nil {
+		return unknownAnswer()
+	}
+	members := map[string]string{"service": a.Status, "key": a.Key}
+	switch {
+	case a.Status == "confirmed" && a.Code == "":
+		members["reference"] = a.Reference
+	case a.Status == "refused" && a.Reference == "":
+		members["code"] = a.Code
+	default:
+		return unknownAnswer()
+	}
+	for _, text := range members {
+		if !core.IsID(text) {
+			return unknownAnswer()
+		}
+	}
+	result, err := encode(members)
+	if err != nil {
+		return unknownAnswer()
 	}
 	return result
 }
@@ -152,7 +198,7 @@ func Start(ctx context.Context, c Config) (*Host, error) {
 	// after the start cannot change the declaration that the activation record names (H-2).
 	c.Activation, c.Declaration = bytes.Clone(c.Activation), bytes.Clone(c.Declaration)
 	c.Graph, c.Table, c.Earlier = bytes.Clone(c.Graph), bytes.Clone(c.Table), copyAll(c.Earlier)
-	c.Scripts, c.Calculations = maps.Clone(c.Scripts), maps.Clone(c.Calculations)
+	c.Scripts, c.Calculations, c.Services = maps.Clone(c.Scripts), maps.Clone(c.Calculations), maps.Clone(c.Services)
 	scripts := make([]string, 0, len(c.Scripts))
 	for name, script := range c.Scripts {
 		if script != nil {
@@ -165,7 +211,13 @@ func Start(ctx context.Context, c Config) (*Host, error) {
 			registered = append(registered, core.Registration{ID: id, Digest: calculation.Digest})
 		}
 	}
-	r := core.StartRegistered(c.Activation, c.Declaration, c.Graph, c.Table, scripts, registered)
+	services := make([]string, 0, len(c.Services))
+	for name, service := range c.Services {
+		if service != nil {
+			services = append(services, name)
+		}
+	}
+	r := core.StartServices(c.Activation, c.Declaration, c.Graph, c.Table, scripts, registered, services)
 	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
 	}
@@ -529,13 +581,24 @@ func (h *Host) call(r record) (call func() []byte, delivery []byte, err error) {
 		}
 		calculation := h.c.Calculations[id]
 		call = func() []byte { return calculation.result(r.request) }
+	case "service":
+		// A service of an earlier declaration can have no registration now. Then no call occurs (F-10).
+		var name string
+		if err := member(r.request, "service", &name); err != nil {
+			return nil, nil, err
+		}
+		service := h.c.Services[name]
+		call = func() []byte { return service.result(r.request) }
 	default:
 		return nil, nil, errors.New("ottam: the state has an effect of a kind that the host does not know")
 	}
 	if r.declaration != h.digest {
 		result := `{"call":"none"}`
-		if r.kind == "deliver" {
+		switch r.kind {
+		case "deliver":
 			result = `{"delivery":"unknown"}`
+		case "service":
+			return unknownAnswer, nil, nil // Q-8
 		}
 		return func() []byte { return []byte(result) }, nil, nil
 	}
@@ -562,7 +625,7 @@ func (h *Host) putResult(ctx context.Context, effect string, result []byte) erro
 }
 
 // recoverSent gives a result to each effect that is sent and has no result event in the store (F-9). A
-// rank call occurs again. A delivery does not occur again: its result is unknown. If the store has the
+// rank call occurs again. A delivery and a call of a service do not occur again: their result is unknown. If the store has the
 // result event of an effect, the queue does not take the second one (E-5), and nothing changes.
 func (h *Host) recoverSent(ctx context.Context, state []byte) error {
 	_, _, records, err := effectRecords(state)
@@ -579,6 +642,9 @@ func (h *Host) recoverSent(ctx context.Context, state []byte) error {
 		}
 		if delivery != nil {
 			call = func() []byte { return []byte(`{"delivery":"unknown"}`) }
+		}
+		if r.kind == "service" {
+			call = unknownAnswer // The service possibly did the work, so only a person asks again (Q-6, Q-8).
 		}
 		if err := h.putResult(ctx, r.id, call()); err != nil {
 			return err

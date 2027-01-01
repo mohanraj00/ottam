@@ -263,13 +263,15 @@
       "tests": [
         {"tier": "unit", "test": "host/recovery_test.go::TestStopAtEachWrite"},
         {"tier": "unit", "test": "host/recovery_test.go::TestPanicInCall"},
-        {"tier": "unit", "test": "host/calculation_test.go::TestCalculationStopAtEachWrite"}
+        {"tier": "unit", "test": "host/calculation_test.go::TestCalculationStopAtEachWrite"},
+        {"tier": "unit", "test": "host/proof_test.go::TestProofStopAtEachWrite"}
       ],
       "fault": "The host does not search the effects that are sent when it gets the role. Then a delivery has no result after a stop, the state keeps its notification, and the check of the state in TestStopAtEachWrite fails."
     },
     "F-10": {
       "tests": [
-        {"tier": "unit", "test": "host/recovery_test.go::TestRecoveryAfterChangedDeclaration"}
+        {"tier": "unit", "test": "host/recovery_test.go::TestRecoveryAfterChangedDeclaration"},
+        {"tier": "unit", "test": "host/proof_test.go::TestProofAfterChangedDeclaration"}
       ],
       "fault": "The host does the rank call of an effect of an earlier declaration. Then the replaced call in TestRecoveryAfterChangedDeclaration reports a fault."
     },
@@ -366,6 +368,57 @@
         "text": "The calculation MUST be a pure function of the request: it reads no clock, no random source, no file and no network, it calls no model, and it changes nothing.",
         "reason": "A calculation is code of the application. Ottam sees its result and not what it reads. The operation CheckCalculations finds only a result that is different from its test case."
       }
+    },
+    "Q-6": {
+      "tests": [
+        {"tier": "unit", "test": "host/proof_test.go::TestProof"},
+        {"tier": "vector", "test": "proof-action-accepted"},
+        {"tier": "vector", "test": "proof-action-pending"}
+      ],
+      "fault": "The pass makes an effect for an action while the outcome waits. Then the service has two calls and not one in TestProof, and the comparison fails."
+    },
+    "Q-7": {
+      "tests": [
+        {"tier": "unit", "test": "host/proof_test.go::TestProofAfterUnknown"},
+        {"tier": "vector", "test": "proof-retry-same-key"}
+      ],
+      "fault": "The pass gives a new key to an action for an outcome with the status uncertain. Then the service has two renewals and not one in TestProofAfterUnknown, and the comparison fails."
+    },
+    "Q-8": {
+      "tests": [
+        {"tier": "unit", "test": "host/proof_test.go::TestServiceResult"},
+        {"tier": "unit", "test": "host/proof_test.go::TestProofStopAtEachWrite"},
+        {"tier": "unit", "test": "host/proof_test.go::TestProofAfterChangedDeclaration"},
+        {"tier": "unit", "test": "host/proof_test.go::TestProofAfterUnknown"}
+      ],
+      "fault": "The host calls the service again for an effect that is sent and has no result. Then the service has two calls after one action in TestProofStopAtEachWrite, and the check of the calls fails.",
+      "duty": {
+        "party": "application",
+        "text": "For one key, a service MUST do the work one time maximum, and it MUST give the same answer to each later request with that key.",
+        "reason": "A service is code of the application. Ottam sees its answer and not its work. The clause has four more duties of the service: the key together with its own name of the store, the time limit, no value of a user in a reference or in a code, and no network connection with data of a user."
+      }
+    },
+    "Q-12": {
+      "tests": [
+        {"tier": "vector", "test": "withdraw-proof-affected"},
+        {"tier": "vector", "test": "withdraw-proof-stays"},
+        {"tier": "vector", "test": "proof-retry-sources"},
+        {"tier": "vector", "test": "proof-proved-sources"},
+        {"tier": "vector", "test": "proof-result-refused-sources"}
+      ],
+      "fault": "The withdrawal keeps the entry of a service that got the value. The expected state in withdraw-proof-affected has no member proofs, and the comparison of the results fails.",
+      "duty": {
+        "party": "application",
+        "text": "An application that offers a withdrawal MUST tell the person this limit before the withdrawal, together with the limits of G-12.",
+        "reason": "Ottam cannot see the text that an application shows to a person."
+      }
+    },
+    "Q-13": {
+      "tests": [
+        {"tier": "vector", "test": "start-proof-missing"},
+        {"tier": "unit", "test": "host/proof_test.go::TestStartWithServices"}
+      ],
+      "fault": "The host starts the loop when a service of the declaration is absent. Then the start gives no refusal in TestStartWithServices, and the test fails."
     },
     "M-8": {
       "tests": [

@@ -1,0 +1,19 @@
+{
+  "id": "proof-state-empty",
+  "clauses": ["Q-5"],
+  "title": "The member proofs is only there when there is an entry.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3.declaration.json", "sha256": "7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [{"id": "e4-2", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed", "unavailable": ["renew-loan"]}}, "declaration": "sha256:7fb6fdc2f4e26fec3d23a47ad7f3a5a613f489f4d68c9273addac86bd628550c", "state": "sent", "event": "act-4"}], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [{"id": "t4-1", "task": "renew", "status": "active", "event": "act-4"}], "calculations": [], "proofs": [], "sources": {"fields": ["member.branch", "member.card_number"], "facts": ["8", "4"], "proposals": [], "tasks": ["c"], "timers": [], "notifications": [], "effects": ["c"], "proofs": [], "calculations": []}}},
+  "event": {"json": {"id": "act-5", "source": "desk-app", "type": "desk-action", "time": "2027-01-02T09:05:00Z", "sequence": "5", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}},
+  "calls": {"json": [{"output": {"decision": "allow"}}]},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "proof-action-pending",
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-state",
+    "input": "state"
+  }
+}

@@ -18,6 +18,7 @@ type field struct {
 type needRule struct {
 	outcome string
 	fields  []string
+	service string // Only with the proof confirmed (Q-2).
 }
 
 type eventType struct {
@@ -45,9 +46,12 @@ type declaration struct {
 	tasks     []string          // The task IDs.
 	stepTask  map[string]string // The task of each step (D-7).
 	events    map[string]eventType
-	second    bool          // The declaration has the second form (D-1).
+	second    bool          // The declaration has the second form or the third form (D-1, Q-1).
+	third     bool          // The declaration has the third form (Q-1).
 	calcs     []calculation // In the byte order of their IDs.
-	warnings  value         // The array warnings of the vazhi check (C-5).
+	services  map[string]service
+	stepMeets map[string]string // The outcome that each step meets. Only in the third form.
+	warnings  value             // The array warnings of the vazhi check (C-5).
 }
 
 var topParts = map[string]bool{"ottam": true, "version": true, "graph": true, "table": true,
@@ -67,7 +71,9 @@ const (
 	maxListeners      = 64
 	maxCalculations   = 64
 	maxCalcFields     = 64
-	maxCalcText       = 1 << 20
+	maxCalcText       = 1 << 20 // Also for the services.
+	maxServices       = 64
+	maxServiceFields  = 64
 	maxChoiceValues   = 256
 	maxChoiceBytes    = 256
 	maxTextLength     = 65536
@@ -161,6 +167,7 @@ func fieldShape(f value) bool {
 
 // declarationShape is check 5 of C-2 (D-1 to D-9).
 func declarationShape(top value) bool {
+	third := top.text("ottam") == thirdForm
 	if !onlyText(top) {
 		return false
 	}
@@ -185,7 +192,14 @@ func declarationShape(top value) bool {
 	}
 	for _, n := range top.list("needs") {
 		fields, _ := n.get("fields")
-		if !isObject(n, "outcome", "fields") || !isString(n, "outcome") || !allStrings(fields) || len(fields.items) == 0 {
+		members := []string{"outcome", "fields"}
+		if third {
+			members = append(members, "proof")
+		}
+		if !isObject(n, members...) || !isString(n, "outcome") || !allStrings(fields) {
+			return false
+		}
+		if (third && !proofShape(n)) || (!third && len(fields.items) == 0) {
 			return false
 		}
 	}
@@ -204,8 +218,17 @@ func declarationShape(top value) bool {
 			return false
 		}
 	}
-	if top.text("ottam") == secondForm && !isArray(top, "calculations") {
+	if top.text("ottam") != firstForm && !isArray(top, "calculations") {
 		return false
+	}
+	if third && !isArray(top, "services") {
+		return false
+	}
+	for _, s := range top.list("services") {
+		fields, _ := s.get("fields")
+		if !isObject(s, "id", "fields") || !isString(s, "id") || !allStrings(fields) || len(fields.items) == 0 {
+			return false
+		}
 	}
 	for _, c := range top.list("calculations") {
 		fields, _ := c.get("fields")
@@ -254,8 +277,12 @@ func declarationIDs(top value) bool {
 				return false
 			}
 		}
+		// Check 7 gives the code of an unknown kind, so this check reads only the service of a known kind.
+		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed && !isID(p.text("service")) {
+			return false
+		}
 	}
-	for _, c := range top.list("calculations") {
+	for _, c := range slices.Concat(top.list("calculations"), top.list("services")) {
 		if !isID(c.text("id")) || slices.ContainsFunc(c.list("fields"), func(path value) bool { return !isFieldPath(path.str) }) {
 			return false
 		}
@@ -320,6 +347,14 @@ func unknownKind(top value) *refusal {
 	if id.found {
 		return refuseSubject("unknown-kind", "declaration", "calculation", id.id)
 	}
+	for _, n := range top.list("needs") {
+		if top.text("ottam") == thirdForm && !proofKnown(n) {
+			id.add(n.text("outcome"))
+		}
+	}
+	if id.found {
+		return refuseSubject("unknown-kind", "declaration", "outcome", id.id)
+	}
 	return nil
 }
 
@@ -381,7 +416,7 @@ func twice(items []string, id *smallest) {
 
 // duplicate is check 11 of C-2. The kinds have the order of the list after C-2 (C-6).
 func duplicate(top value) *refusal {
-	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs []string
+	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs, serviceIDs []string
 	var fields, tasks smallest
 	for _, t := range top.list("fact_types") {
 		typeIDs = append(typeIDs, t.text("id"))
@@ -408,8 +443,13 @@ func duplicate(top value) *refusal {
 		calcIDs = append(calcIDs, c.text("id"))
 		twice(texts(value{items: c.list("fields")}), &fields)
 	}
-	var first, outcome, step, eventType, calc smallest
+	for _, s := range top.list("services") {
+		serviceIDs = append(serviceIDs, s.text("id"))
+		twice(texts(value{items: s.list("fields")}), &fields)
+	}
+	var first, outcome, step, eventType, calc, served smallest
 	twice(calcIDs, &calc)
+	twice(serviceIDs, &served)
 	twice(typeIDs, &first)
 	twice(outcomes, &outcome)
 	twice(steps, &step)
@@ -417,7 +457,7 @@ func duplicate(top value) *refusal {
 	for _, found := range []struct {
 		kind string
 		id   smallest
-	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}} {
+	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}, {"service", served}} {
 		if found.id.found {
 			return refuseSubject("duplicate-id", "declaration", found.kind, found.id.id)
 		}
@@ -450,13 +490,18 @@ func inLimits(top value) bool {
 			return false
 		}
 	}
-	return len(top.list("calculations")) <= maxCalculations && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
+	for _, s := range top.list("services") {
+		if len(s.list("fields")) > maxServiceFields {
+			return false
+		}
+	}
+	return len(top.list("calculations")) <= maxCalculations && len(top.list("services")) <= maxServices && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
 		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
 }
 
-// calcTextInLimit is the limit of C-4 for the text that the calculations read. A field counts one time for
-// each calculation that reads it.
-func (d *declaration) calcTextInLimit(fields []*field) bool {
+// textInLimit is the limit of C-4 for the text that the calculations and the services read. A field counts one time for
+// each calculation and each service that reads it.
+func (d *declaration) textInLimit(fields []*field) bool {
 	length := map[string]int{}
 	for _, f := range fields {
 		length[f.path] = f.maxLength
@@ -467,36 +512,43 @@ func (d *declaration) calcTextInLimit(fields []*field) bool {
 			total += length[path]
 		}
 	}
+	for _, s := range d.services {
+		for _, path := range s.fields {
+			total += length[path]
+		}
+	}
 	return total <= maxCalcText
 }
 
-// graphIDs gives the outcome IDs and the step IDs of a graph that vazhi accepted.
-func graphIDs(graph []byte) (map[string]bool, map[string]bool) {
-	outcomes, steps := map[string]bool{}, map[string]bool{}
+// graphIDs gives the outcome IDs of a graph that vazhi accepted, and the outcome that each step meets.
+func graphIDs(graph []byte) (map[string]bool, map[string]string) {
+	outcomes, steps := map[string]bool{}, map[string]string{}
 	top, _ := readJSON(graph)
 	for _, o := range top.list("outcomes") {
 		outcomes[o.text("id")] = true
 	}
 	for _, s := range top.list("steps") {
-		steps[s.text("id")] = true
+		steps[s.text("id")] = s.text("meets")
 	}
 	return outcomes, steps
 }
 
-// The markers of the two forms of a declaration (D-1).
+// The markers of the three forms of a declaration (D-1).
 const (
 	firstForm  = "declaration/1"
 	secondForm = "declaration/2"
+	thirdForm  = "declaration/3"
 )
 
 // checkFiles does the checks of C-2 in their order. Each check reads the full input before the next
 // check starts.
 func checkFiles(data, graph, table []byte) (*declaration, *refusal) {
-	return checkForm(data, graph, table, true)
+	return checkForm(data, graph, table, form{second: true, third: true})
 }
 
-// checkForm does the checks of C-2. If second is false, it refuses the second form, as the operation pass does (M-1).
-func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) {
+// checkForm does the checks of C-2. The operation pass refuses the second form and the third form, and pass-2 refuses the third
+// form (M-1, Q-1).
+func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	const in = "declaration"
 	if len(data) > maxBytes {
 		return nil, refuse("file-too-large", in)
@@ -506,11 +558,11 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 		return nil, refuse("invalid-json", in)
 	}
 	marker, _ := top.get("ottam")
-	if top.kind != kindObject || marker.kind != kindString || (marker.str != firstForm && (marker.str != secondForm || !second)) {
+	if top.kind != kindObject || marker.kind != kindString || (marker.str != firstForm && !(marker.str == secondForm && f.second) && !(marker.str == thirdForm && f.third)) {
 		return nil, refuse("unknown-format", in)
 	}
 	for _, m := range top.members {
-		if !topParts[m.name] && (m.name != "calculations" || marker.str != secondForm) {
+		if !topParts[m.name] && !(m.name == "calculations" && marker.str != firstForm) && !(m.name == "services" && marker.str == thirdForm) {
 			return nil, refuse("unknown-part", in)
 		}
 	}
@@ -534,7 +586,7 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 			fields = append(fields, item)
 		}
 	}
-	d.second = marker.str == secondForm
+	d.second, d.third = marker.str != firstForm, marker.str == thirdForm
 	for _, item := range top.list("calculations") {
 		typed, _ := item.get("result")
 		result, ok := readType(typed)
@@ -544,6 +596,14 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 		d.calcs = append(d.calcs, c)
 	}
 	slices.SortStableFunc(d.calcs, func(a, b calculation) int { return compare(a.id, b.id) })
+	d.services = map[string]service{}
+	for _, item := range top.list("services") {
+		s := service{id: item.text("id"), fields: texts(value{items: item.list("fields")})}
+		slices.Sort(s.fields)
+		if _, held := d.services[s.id]; !held { // Check 11 refuses a second service with this ID.
+			d.services[s.id] = s
+		}
+	}
 	policies, _ := top.get("policies")
 	if limit, ok := policies.get("list_limit"); ok {
 		n, valid := count(limit.str)
@@ -576,7 +636,7 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 	if f := duplicate(top); f != nil {
 		return nil, f
 	}
-	if !inLimits(top) || !d.calcTextInLimit(fields) {
+	if !inLimits(top) || !d.textInLimit(fields) {
 		return nil, refuse("too-many-items", in)
 	}
 	if digest(graph) != d.graph {
@@ -594,10 +654,19 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 		d.fields[f.path] = f
 	}
 	outcomes, steps := graphIDs(graph)
-	var unknownOutcome, unknownField, unknownStep, unknownTask smallest
+	if d.third {
+		d.stepMeets = steps
+	}
+	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService smallest
 	ruled := map[string]bool{}
 	for _, n := range top.list("needs") {
 		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
+		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed {
+			rule.service = p.text("service")
+			if _, has := d.services[rule.service]; !has {
+				unknownService.add(rule.service)
+			}
+		}
 		d.needs = append(d.needs, rule)
 		ruled[rule.outcome] = true
 		if !outcomes[rule.outcome] {
@@ -616,12 +685,19 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 			}
 		}
 	}
+	for _, s := range d.services {
+		for _, path := range s.fields {
+			if d.fields[path] == nil {
+				unknownField.add(path)
+			}
+		}
+	}
 	known := map[string]bool{}
 	for _, t := range top.list("tasks") {
 		d.tasks = append(d.tasks, t.text("id"))
 		d.stepTask[t.text("step")] = t.text("id")
 		known[t.text("id")] = true
-		if !steps[t.text("step")] {
+		if _, has := steps[t.text("step")]; !has {
 			unknownStep.add(t.text("step"))
 		}
 	}
@@ -649,7 +725,7 @@ func checkForm(data, graph, table []byte, second bool) (*declaration, *refusal) 
 		reason, kind string
 		id           smallest
 	}{{"unknown-outcome", "outcome", unknownOutcome}, {"unknown-field", "field", unknownField}, {"unknown-step", "step", unknownStep},
-		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}} {
+		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

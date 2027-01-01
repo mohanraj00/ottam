@@ -149,6 +149,7 @@ type pass struct {
 	made        []effect
 	started     int
 	revised     bool
+	proved      bool // The pass changed an entry of proofs (Q-10).
 	codes       []string
 	admission   []value
 	failures    []value // The entries of checks that failed (L-6).
@@ -324,7 +325,7 @@ func (p *pass) admit() {
 	}
 }
 
-// met gives the outcomes of the needs with the status met, in byte order (S-1, S-2).
+// met gives the outcomes of the needs with the status met, in byte order (S-1, S-2, Q-4).
 func (p *pass) met() []string {
 	have := map[string]bool{}
 	for _, f := range p.s.facts {
@@ -332,6 +333,12 @@ func (p *pass) met() []string {
 	}
 	out := []string{}
 	for _, rule := range p.d.needs {
+		if rule.service != "" {
+			if status, _ := p.proofStatus(rule); status == "proved" {
+				out = append(out, rule.outcome)
+			}
+			continue
+		}
 		if !slices.ContainsFunc(rule.fields, func(path string) bool { return !have[path] }) {
 			out = append(out, rule.outcome)
 		}
@@ -343,9 +350,14 @@ func (p *pass) met() []string {
 // vazhiState gives the vazhi state of S-3.
 func (p *pass) vazhiState() value { return obj("met", strs(p.met()), "ruled_out", arr()) }
 
+// nextEffect gives the ID of the next effect of the pass (F-3).
+func (p *pass) nextEffect() string {
+	return "e" + countText(p.e.sequence) + "-" + countText(len(p.made)+1)
+}
+
 // effect writes one effect record with the state pending (F-2, F-3, F-4).
 func (p *pass) effect(e effect) {
-	e.id = "e" + countText(p.e.sequence) + "-" + countText(len(p.made)+1)
+	e.id = p.nextEffect()
 	e.declaration, e.state, e.event, e.sequence = p.d.digest, "pending", p.e.id, p.e.sequence
 	p.made = append(p.made, e)
 	p.s.effects = append(p.s.effects, e)
@@ -458,14 +470,20 @@ func (p *pass) act() (string, bool) {
 	case out.text("decision") == "deny":
 		result = refused("actor-refused").with("application_code", str(out.text("code")))
 	default:
+		rule, confirmed := p.stepRule(step)
 		if routed := routerAct(p.graph, p.table, obj("state", p.vazhiState(), "step", step)); !routed.ok {
 			result = refused("vazhi-refused").with("vazhi", routed.full)
+		} else if code := p.serviceCheck(rule, confirmed); code != "" {
+			result = refused(code)
 		} else if task = p.d.stepTask[step]; p.active(task) >= 0 {
 			result, task = refused("task-active"), ""
 		} else {
 			at := p.start(task)
 			result = obj("step", step, "result", "accepted", "instance", p.s.tasks[at].id)
 			p.action = &result
+			if confirmed {
+				p.serve(rule, p.s.tasks[at].id)
+			}
 			p.script(at)
 			return task, true
 		}
@@ -527,6 +545,9 @@ func noCall(result value) bool { return isObject(result, "call") && result.text(
 // resultShape is check 4 of F-7: the shape of the result of an effect of this kind (T-5, T-8, R-4, R-9, F-11, M-6).
 func (p *pass) resultShape(e *effect, result value) bool {
 	kind, second := e.kind, p.form.second
+	if kind == "service" {
+		return serviceResult(result)
+	}
 	if second && kind != "deliver" && noCall(result) {
 		return true
 	}
@@ -560,8 +581,8 @@ func (p *pass) removeNotification(id string) {
 }
 
 // receiptAgrees is the check of R-9: the receipt of a rank result with the status ok is pending, and it
-// agrees with the request of the effect and with the list of the result.
-func receiptAgrees(request, result value) bool {
+// agrees with the request of the effect and with the list of the result. For the third form, unavailable also agrees (Q-10).
+func receiptAgrees(request, result value, third bool) bool {
 	if result.text("status") != "ok" {
 		return true
 	}
@@ -570,6 +591,15 @@ func receiptAgrees(request, result value) bool {
 		return false
 	}
 	inner, _ := request.get("request")
+	if third {
+		want, has := inner.get("unavailable")
+		if !has {
+			want = arr()
+		}
+		if got, _ := receipt.get("unavailable"); !same(got, want) {
+			return false
+		}
+	}
 	return sameMember(receipt, request, "graph") && sameMember(receipt, request, "table") &&
 		sameMember(receipt, inner, "state") && sameMember(receipt, inner, "policy") && sameMember(receipt, result, "list")
 }
@@ -591,12 +621,16 @@ func (p *pass) result() {
 	switch {
 	case e.declaration != p.d.digest:
 		code = "declaration-changed"
-	case !p.resultShape(e, result), e.kind == "rank" && !receiptAgrees(e.request, result):
+	case !p.resultShape(e, result), e.kind == "rank" && !receiptAgrees(e.request, result, p.d.third):
 		code = "invalid-result"
 	case e.kind == "rank" && p.newerRank(e.sequence):
 		code = "superseded"
 	case e.kind == "calculate" && p.waiting(e.id) == nil:
 		code = "superseded"
+	}
+	if e.kind == "service" {
+		p.served(at, result, code)
+		return
 	}
 	if code != "" {
 		e.state, e.reason = "failed", code
@@ -653,9 +687,18 @@ func (p *pass) result() {
 		e.state, e.reason = "failed", "delivery-unknown"
 		p.codes = append(p.codes, e.reason)
 	}
-	task := e.task
 	p.removeNotification(e.request.text("notification"))
-	to := slices.IndexFunc(p.s.tasks, func(t instance) bool { return t.id == task && t.status == "active" })
+	p.answer(e.task)
+}
+
+// instance gives the position of the active instance with this ID, or -1.
+func (p *pass) instance(id string) int {
+	return slices.IndexFunc(p.s.tasks, func(t instance) bool { return t.id == id && t.status == "active" })
+}
+
+// answer gives a result event to the instance that asked for the effect (K-6).
+func (p *pass) answer(id string) {
+	to := p.instance(id)
 	if to < 0 {
 		p.codes = append(p.codes, "task-not-active")
 		return
@@ -670,8 +713,13 @@ func (p *pass) rank(cause set) {
 	if p.d.listLimit == 1 {
 		policy = "best"
 	}
-	p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table,
-		"request", obj("state", p.vazhiState(), "policy", policy)), from: union(cause, p.metSources())})
+	request := obj("state", p.vazhiState(), "policy", policy)
+	steps, from := p.waitingSteps()
+	if len(steps) > 0 {
+		request = request.with("unavailable", strs(steps))
+	}
+	p.effect(effect{kind: "rank", request: obj("graph", p.d.graph, "table", p.d.table, "request", request),
+		from: union(cause, p.metSources(), from)})
 }
 
 // run does the pass of the event by its kind.
@@ -706,6 +754,9 @@ func (p *pass) run() {
 		}
 	case "result":
 		p.result()
+	}
+	if p.proved && !p.halted {
+		p.rank(p.event) // Q-10: after the effects of the script calls.
 	}
 }
 
@@ -756,6 +807,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	if p.d.second {
 		r = r.with("calculations", calcList(p.s.calcs, false))
 	}
+	if p.d.third {
+		r = r.with("proofs", p.recordProofs())
+	}
 	if p.failures != nil {
 		r = r.with("check_failures", arr(p.failures...))
 	}
@@ -776,7 +830,7 @@ type transition struct {
 // runPass does the checks of P-5 and then the pass. open gives the caller after check 4. In the JSON
 // form of pass, it does check 5. f selects pass, pass-2 or pass-3.
 func runPass(declaration, graph, table, held, queued []byte, open func() (caller, int, bool), replay bool, f form) (*transition, *refusal) {
-	d, fault := checkForm(declaration, graph, table, f.second)
+	d, fault := checkForm(declaration, graph, table, f)
 	if fault != nil {
 		return nil, fault
 	}
