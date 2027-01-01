@@ -1,0 +1,20 @@
+{
+  "id": "reply-no-list",
+  "clauses": ["Z-4"],
+  "title": "The state has no member router, because no list exists.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-replies.declaration.json", "sha256": "1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "loan.fine", "value": "0", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "4", "2"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "event": {"json": {"id": "reply-5", "source": "desk-app", "type": "desk-reply", "time": "2027-01-02T09:05:00Z", "sequence": "5", "data": {"after": "4", "parts": [], "card": ["title-reason"]}}},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "reply-accepted",
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "5", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "loan.fine", "value": "0", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "4", "2"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}},
+    "effects": [],
+    "record": {"ottam": "record/3", "event": {"id": "reply-5", "type": "desk-reply", "sequence": "5"}, "event_tag": "hmac-sha256:8894e879f490996fd01e47209feceb313d1993a627a355371613b5218c9cd2a1", "declaration": {"version": "1", "digest": "sha256:1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54"}, "reads": [{"field": "loan.fine", "revision": "1"}, {"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "loan.fine", "revision": "1"}, {"field": "member.branch", "revision": "1"}, {"field": "member.card_number", "revision": "1"}], "needs": ["member-known"], "codes": [], "calculations": [], "from": ["loan.fine", "member.branch", "member.card_number"], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "reply": {"parts": [], "card": ["title-reason"], "result": "refused", "code": "not-in-list"}}
+  }
+}

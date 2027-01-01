@@ -275,6 +275,10 @@ func (p *pass) replaced(field string, queued [][]byte, time string) ([]value, bo
 		}
 		e := &event{full: v}
 		e.data, _ = v.get("data")
+		if dataShape("reply", e.data) {
+			out = append(out, noPlan(v)) // The application made the plan from a state before the withdrawal.
+			continue
+		}
 		for _, kind := range []string{"suggestion", "timer", "result"} {
 			if dataShape(kind, e.data) {
 				e.kind = kind
@@ -303,11 +307,24 @@ func noStep(v value) value {
 	return v.with("data", data.with("suggested", arr()))
 }
 
+// noPlan gives a reply with no part and no card (G-6).
+func noPlan(v value) value {
+	data, _ := v.get("data")
+	return v.with("data", data.with("parts", arr()).with("card", arr()))
+}
+
 // LateSuggestion gives the event that the host uses in place of a suggestion for a rank effect that the state does not
-// have (G-8). The second result is false for each other event.
+// have, and in place of a reply whose plan is stale (G-8). The second result is false for each other event.
 func LateSuggestion(state, event []byte) ([]byte, bool) {
 	v, err := readJSON(event)
 	data, _ := v.get("data")
+	if err == nil && envelope(v) && dataShape("reply", data) {
+		s, ok := readState(state, form{second: true, third: true})
+		if after, _ := count(data.text("after")); !ok || after == s.sequence || len(data.list("parts"))+len(data.list("card")) == 0 {
+			return nil, false
+		}
+		return noPlan(v).json(), true
+	}
 	if err != nil || !envelope(v) || !dataShape("suggestion", data) || len(data.list("suggested")) == 0 {
 		return nil, false
 	}

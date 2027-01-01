@@ -14,7 +14,13 @@ Each release has an entry. The newest entry is first.
   - The new operation `view` gives the values of a view from the state: the fact with its revision, and the open proposals of a model. It gives no value of a field that the view does not have.
   - The new operation `edit` changes an edit of a person into a group of changes for the admission gate. It refuses a field with no binding and a field that the person cannot edit there. The gate decides, as for each other group.
   - New functions `core.View` and `core.Edit`, and new methods `Host.View` and `Host.SubmitEdit`. New codes of a refusal: `edit-not-possible`, `unknown-view`, `invalid-edit`, `unknown-binding` and `binding-read-only`.
-- The set has 592 conformance vectors. 72 of them show the proof of an outcome, and 47 show the link. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- The form `declaration/3` can have the member `replies`: the fixed texts of a reply (section 23, #55). No model writes or selects a text.
+  - A reply text has words and slots. Ottam fills a slot with the value of a fact, and a text that tells a saved or changed value must have a slot.
+  - The new event kind `reply` gives the plan of one reply: the IDs of its texts, and one card maximum with a step of the ranked list. The pass checks the plan. It has one question maximum, and the pass record has the new member `reply`.
+  - The new operation `reply` gives the text and the card of the last reply, and only until the next event.
+  - New function `core.Reply` and new method `Host.Reply`. New codes of a refusal: `ask-not-possible` and `no-reply`. New codes of a pass record: `stale-reply`, `unknown-text`, `invalid-reply-plan`, `missing-reply-value`, `score-not-positive`, `field-known` and `reply-too-long`.
+- The example `examples/library-desk/reply/` shows three replies with fixed text.
+- The set has 673 conformance vectors. 72 of them show the proof of an outcome, 47 show the link, and 81 show the plan of a reply. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 
 ## v0.3.0

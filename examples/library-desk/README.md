@@ -16,4 +16,14 @@ go run .
 
 The four data files are exact copies of the `desk` fixtures in `conformance/fixtures/`, and `make check` compares them. `make check` also runs the example and compares its output with `expected.txt`.
 
+## Replies with fixed text
+
+The folder `reply/` has a second program, with the third form of the declaration. It shows a reply with a card, a request for one field, and a plan that is stale because the member changed a value. Run it from this folder:
+
+```sh
+go run ./reply
+```
+
+`reply/declaration.json` is an exact copy of the fixture `desk-3-replies.declaration.json`. The third form is not released.
+
 Each name and each number is synthetic. The example calls no model, and it opens no network connection.

@@ -156,6 +156,7 @@ type pass struct {
 	offers      []mark  // The results of the admission that change a mark (M-7).
 	action      *value
 	suggestion  *value
+	planned     *value // The member reply of the record (Z-5).
 	ranked      *value
 	vazhiReason string
 }
@@ -748,6 +749,10 @@ func (p *pass) run() {
 		if p.suggest() {
 			p.listen("")
 		}
+	case "reply":
+		if p.reply() {
+			p.listen("")
+		}
 	case "timer":
 		if p.timer() {
 			p.listen("")
@@ -809,6 +814,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	}
 	if p.d.third {
 		r = r.with("proofs", p.recordProofs())
+	}
+	if p.planned != nil {
+		r = r.with("reply", *p.planned)
 	}
 	if p.failures != nil {
 		r = r.with("check_failures", arr(p.failures...))

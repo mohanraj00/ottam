@@ -522,6 +522,38 @@ func (h *Host) View(ctx context.Context, view string) (core.Result, error) {
 	return core.View(h.c.Declaration, h.c.Graph, h.c.Table, state, view), nil
 }
 
+// Reply gives the text of the last reply, while no later event has a pass (Z-6). The JSON of the result has the members of Z-7.
+// The second result is false when there is no such reply: the last event is not a reply, or its plan was refused. Call it
+// immediately before the page shows the reply.
+func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
+	if err := h.turn.lock(ctx); err != nil {
+		return core.Result{}, false, err
+	}
+	defer h.turn.unlock()
+	state, err := h.state(ctx)
+	if err != nil {
+		return core.Result{}, false, err
+	}
+	var last string
+	if err := member(state, "sequence", &last); err != nil {
+		return core.Result{}, false, err
+	}
+	sequence, err := strconv.Atoi(last)
+	if err != nil {
+		return core.Result{}, false, err
+	}
+	// The store has no event before the first pass and after a withdrawal.
+	event, ok, err := h.c.Store.Get(ctx, Ref{KindEvent, sequence, 1})
+	if err != nil || !ok {
+		return core.Result{}, false, err
+	}
+	r := core.Reply(h.c.Declaration, h.c.Graph, h.c.Table, state, event)
+	if r.Status != "ok" && r.Reason != "no-reply" {
+		return r, false, &Refusal{Operation: "reply", Result: r}
+	}
+	return r, r.Status == "ok", nil
+}
+
 // Edit is an edit of a person in one view.
 type Edit struct {
 	ID, Source, Type string // The members of the event. Type is an event type of the kind submission.
@@ -787,7 +819,8 @@ func (h *Host) Step(ctx context.Context) (bool, error) {
 		}
 		return true, h.effects(ctx, next)
 	}
-	// G-8: a suggestion can name a list that a withdrawal erased. The pass then gets the event with no step.
+	// G-8: a suggestion can name a list that a withdrawal erased, and a stale reply can have a text that tells an erased value. The
+	// pass then gets the event with no step or with no plan.
 	late, replaced := core.LateSuggestion(state, event)
 	if replaced {
 		event = late

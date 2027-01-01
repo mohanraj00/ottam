@@ -19,13 +19,14 @@
 - the operations `pass-3` and `replay-3`, which keep the sources of each item of the state and of each pass record (section 18, #14);
 - the withdrawal of a value, with the start record and the operation `replay-4` (section 19, #14);
 - the third form of the declaration, `declaration/3`, with the proofs `saved` and `confirmed` of an outcome (section 21, #50). It is not released. The proof of a decision function and a period that occurs again are not in it;
-- the views and the bindings of `declaration/3`, with the operations `view` and `edit` (section 22, #14).
+- the views and the bindings of `declaration/3`, with the operations `view` and `edit` (section 22, #14);
+- the plan of a reply with fixed text, with the event kind `reply` and the operation `reply` (section 23, #55). It has no model.
 
 ## Conformance vectors
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal and the proof of an outcome. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 226 clauses, only vectors cite 151, 69 have a test entry, and 3 are exceptions for a later form. 14 clauses have a duty of the application, and 3 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 235 clauses, only vectors cite 159, 69 have a test entry, and 3 are exceptions for a later form. 15 clauses have a duty of the application, and 4 of them have no other rule.
 
 ## Core
 
@@ -38,6 +39,8 @@ The core also has the sources (V-1 to V-10, #14). Each item of the state and eac
 The core has the proof of an outcome (Q-1 to Q-13, #50). `core.StartServices` also takes the services of the application.
 
 The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View` gives the values of a declared view, and `core.Edit` changes an edit into a group for the admission gate. `Host.View` and `Host.SubmitEdit` use them. No example with components of a UI exists.
+
+The core has the plan of a reply (Z-1 to Z-9, #55). The application sends a plan of text IDs, and the pass checks it. `core.Reply` and `Host.Reply` give the text and the card until the next event. The example `examples/library-desk/reply/` shows it. A model that selects a text, passages and citations are not in this form.
 
 The module has two commands:
 
