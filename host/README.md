@@ -81,6 +81,13 @@ Then check the output of the model (section 26 of the specification):
 2. With the status `ok`, show the parts and the card of the result together, as plain text.
 3. With a refusal, show the fixed text of `Reply`. Do not show a part of the output, and do not call the model again for that plan.
 
+To keep a record of the text that you show, use a display (section 27 of the specification):
+
+1. Send an event of a type with the kind `display`. `after` is the `sequence` of the result of `Reply` or of `ModelOutput`. For the text of a model, add the function and its output.
+2. After `Run`, call `Display`, and show its result immediately. If the second result is false, show nothing and make a new plan.
+
+The store keeps the output of the model in that event. Each withdrawal erases it.
+
 The check finds a wrong form and not a wrong fact. Keep a text that must be exact out of each function.
 
 ## A new declaration

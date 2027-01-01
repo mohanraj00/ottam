@@ -526,6 +526,11 @@ func (h *Host) View(ctx context.Context, view string) (core.Result, error) {
 // The second result is false when there is no such reply: the last event is not a reply, or its plan was refused. Call it
 // immediately before the page shows the reply.
 func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
+	return h.released(ctx, "reply", "no-reply", core.Reply)
+}
+
+// released does an operation that gives the text of the last event. none is the reason code for an event with no such text.
+func (h *Host) released(ctx context.Context, name, none string, operation func(declaration, graph, table, state, event []byte) core.Result) (core.Result, bool, error) {
 	if err := h.turn.lock(ctx); err != nil {
 		return core.Result{}, false, err
 	}
@@ -538,11 +543,18 @@ func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
 	if err != nil || !ok {
 		return core.Result{}, false, err
 	}
-	r := core.Reply(h.c.Declaration, h.c.Graph, h.c.Table, state, event)
-	if r.Status != "ok" && r.Reason != "no-reply" {
-		return r, false, &Refusal{Operation: "reply", Result: r}
+	r := operation(h.c.Declaration, h.c.Graph, h.c.Table, state, event)
+	if r.Status != "ok" && r.Reason != none {
+		return r, false, &Refusal{Operation: name, Result: r}
 	}
 	return r, r.Status == "ok", nil
+}
+
+// Display gives the text of the last display, while no later event has a pass (DS-6). The JSON of the result has the members of DS-7.
+// The second result is false when there is no such display: the last event is not a display, or ottam refused it. Call it
+// immediately before the page shows the text.
+func (h *Host) Display(ctx context.Context) (core.Result, bool, error) {
+	return h.released(ctx, "display", "no-display", core.Display)
 }
 
 // Context gives the context of one model call from the last event and its state (CX-5). call is a JSON object with the function and
@@ -879,7 +891,7 @@ func (h *Host) Step(ctx context.Context) (bool, error) {
 		}
 		return true, h.effects(ctx, next)
 	}
-	// G-8: a suggestion can name a list that a withdrawal erased, and a stale reply can have a text that tells an erased value. The
+	// G-8: a suggestion can name a list that a withdrawal erased, and a stale reply or display can have a text that tells an erased value. The
 	// pass then gets the event with no step or with no plan.
 	late, replaced := core.LateSuggestion(state, event)
 	if replaced {

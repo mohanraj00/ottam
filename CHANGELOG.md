@@ -41,9 +41,14 @@ Each release has an entry. The newest entry is first.
   - For a function that selects, the step must be in the current list.
   - It finds a wrong form and not a wrong fact.
   - New function `core.ModelOutput` and new method `Host.ModelOutput`. New codes of a refusal: `invalid-output-call`, `output-stale`, `invalid-output`, `output-parts`, `output-slot`, `output-question`, `output-citation`, `output-too-large` and `output-step`.
-- The example `examples/library-desk/context/` shows the context of a reply next to its fixed text, and the check of two outputs.
+- The new event kind `display` of `declaration/3` asks ottam to release one reply (section 27, #58). An application does not have to use it.
+  - The pass checks the plan and the output of the model again. Its record has the new member `display`: the fixed text or the text of a model, the function, the selected fields and passages, and the citations. It has no text and no value. A replay does the checks again with no model.
+  - The sources of a text of a model are `all`, so each withdrawal erases it. A display that waits at a withdrawal, or that is for an earlier state, loses its text.
+  - The new operation `display` gives the released text until the next event. New function `core.Display` and new method `Host.Display`. New code of a refusal: `no-display`. New code of a pass record: `nothing-to-show`.
+  - `v0.3.0` cannot read a store with such a record.
+- The example `examples/library-desk/context/` shows the context of a reply next to its fixed text, the check of two outputs and two displays.
 - The list of the subjects after C-2 had a wrong kind for the checks 23 and 24 and no line for the checks 25 and 26. The text now agrees with the vectors, and no result changes.
-- The set has 1,025 conformance vectors. 73 of them show the proof of an outcome, 33 show the proof `decided`, 25 show a new period, 49 show the link, 81 show the plan of a reply, 75 show the screen of a text, 123 show the context of a model call, and 93 show the output of a model. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- The set has 1,080 conformance vectors. 73 of them show the proof of an outcome, 33 show the proof `decided`, 25 show a new period, 49 show the link, 81 show the plan of a reply, 75 show the screen of a text, 123 show the context of a model call, 93 show the output of a model, and 55 show the display of a reply. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 - New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
 - `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).

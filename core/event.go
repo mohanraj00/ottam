@@ -48,6 +48,8 @@ func dataShape(kind string, data value) bool {
 		return len(suggested.items) == 0 || isID(suggested.items[0].str)
 	case "reply":
 		return planShape(data)
+	case "display":
+		return displayShape(data)
 	case "period":
 		return isObject(data, "outcome", "proof") && isIDMember(data, "outcome") && isIDMember(data, "proof")
 	case "timer":

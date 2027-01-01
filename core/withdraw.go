@@ -275,7 +275,7 @@ func (p *pass) replaced(field string, queued [][]byte, time string) ([]value, bo
 		}
 		e := &event{full: v}
 		e.data, _ = v.get("data")
-		if dataShape("reply", e.data) {
+		if plans(e.data) {
 			out = append(out, noPlan(v)) // The application made the plan from a state before the withdrawal.
 			continue
 		}
@@ -311,20 +311,28 @@ func noStep(v value) value {
 	return v.with("data", data.with("suggested", arr()))
 }
 
-// noPlan gives a reply with no part and no card (G-6).
+// plans tells if data is the data of a reply or of a display. Each one has a plan (G-6).
+func plans(data value) bool { return dataShape("reply", data) || dataShape("display", data) }
+
+// noPlan gives a reply or a display with no content: each array of its data is empty (G-6).
 func noPlan(v value) value {
 	data, _ := v.get("data")
-	return v.with("data", data.with("parts", arr()).with("card", arr()))
+	for _, name := range []string{"parts", "card", "function", "output"} {
+		if _, has := data.get(name); has {
+			data = data.with(name, arr())
+		}
+	}
+	return v.with("data", data)
 }
 
 // LateSuggestion gives the event that the host uses in place of a suggestion for a rank effect that the state does not
-// have, and in place of a reply whose plan is stale (G-8). The second result is false for each other event.
+// have, and in place of a reply or a display whose plan is stale (G-8). The second result is false for each other event.
 func LateSuggestion(state, event []byte) ([]byte, bool) {
 	v, err := readJSON(event)
 	data, _ := v.get("data")
-	if err == nil && envelope(v) && dataShape("reply", data) {
+	if err == nil && envelope(v) && plans(data) {
 		s, ok := readState(state, form{second: true, third: true})
-		if after, _ := count(data.text("after")); !ok || after == s.sequence || len(data.list("parts"))+len(data.list("card")) == 0 {
+		if after, _ := count(data.text("after")); !ok || after == s.sequence || len(data.list("parts"))+len(data.list("card"))+len(data.list("output")) == 0 {
 			return nil, false
 		}
 		return noPlan(v).json(), true

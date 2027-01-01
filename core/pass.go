@@ -159,6 +159,7 @@ type pass struct {
 	action      *value
 	suggestion  *value
 	planned     *value // The member reply of the record (Z-5).
+	displayed   *value // The member display of the record (DS-5).
 	ranked      *value
 	vazhiReason string
 }
@@ -763,6 +764,10 @@ func (p *pass) run() {
 		if p.reply() {
 			p.listen("")
 		}
+	case "display":
+		if p.display() {
+			p.listen("")
+		}
 	case "period":
 		if p.newPeriod() {
 			p.listen("")
@@ -834,6 +839,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	}
 	if p.planned != nil {
 		r = r.with("reply", *p.planned)
+	}
+	if p.displayed != nil {
+		r = r.with("display", *p.displayed)
 	}
 	if p.failures != nil {
 		r = r.with("check_failures", arr(p.failures...))

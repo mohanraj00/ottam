@@ -1,4 +1,4 @@
-// Package core is the ottam core: the operations check, start, intake, pass, withdraw, replay, view, edit, reply, context, model-output and screen of SPEC.md.
+// Package core is the ottam core: the operations check, start, intake, pass, withdraw, replay, view, edit, reply, context, model-output, display and screen of SPEC.md.
 //
 // Each operation is a pure function of its inputs. It gets the exact bytes of each input, and it
 // returns one result. It reads no clock, no random source, no environment, no file and no network

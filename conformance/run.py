@@ -17,6 +17,7 @@ INPUTS = {'check': ['declaration', 'graph', 'table'],
           'intake': ['declaration', 'graph', 'table', 'event'],
           'view': ['declaration', 'graph', 'table', 'state', 'view'],
           'reply': ['declaration', 'graph', 'table', 'state', 'event'],
+          'display': ['declaration', 'graph', 'table', 'state', 'event'],
           'edit': ['declaration', 'graph', 'table', 'edit'],
           'context': ['declaration', 'graph', 'table', 'state', 'event', 'call', 'sources'],
           'model-output': ['declaration', 'graph', 'table', 'state', 'event', 'call', 'output'],
@@ -132,7 +133,7 @@ def record_codes(expected):
     if not isinstance(record, dict):
         return []
     codes = [entry.get('code') for entry in record.get('admission', []) if isinstance(entry, dict)]
-    codes += [record[name].get('code') for name in ('action', 'suggestion', 'period', 'reply') if isinstance(record.get(name), dict)]
+    codes += [record[name].get('code') for name in ('action', 'suggestion', 'period', 'reply', 'display') if isinstance(record.get(name), dict)]
     codes += record.get('codes', []) if isinstance(record.get('codes'), list) else []
     return [code for code in codes if code is not None]
 

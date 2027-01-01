@@ -359,7 +359,7 @@ func unknownKind(top value) *refusal {
 		return refuseSubject("unknown-kind", "declaration", "task", id.id)
 	}
 	for _, e := range top.list("events") {
-		if !eventKinds[e.text("kind")] && !((e.text("kind") == "reply" || e.text("kind") == "period") && top.text("ottam") == thirdForm) {
+		if !eventKinds[e.text("kind")] && !(slices.Contains([]string{"reply", "display", "period"}, e.text("kind")) && top.text("ottam") == thirdForm) {
 			id.add(e.text("type"))
 		}
 	}
