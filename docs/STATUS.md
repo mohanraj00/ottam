@@ -31,13 +31,15 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 271 clauses, only vectors cite 185, 76 have a test entry, and 3 are exceptions for a later form. 18 clauses have a duty of the application, and 7 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 293 clauses, only vectors cite 200, 80 have a test entry, and 3 are exceptions for a later form. 21 clauses have a duty of the application, and 10 of them have no other rule.
 
 ## Core
 
 [core/](../core) is the Go module of the core (#11). It has the operations `check`, `start`, `intake`, `screen`, `context`, `model-output`, `display`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3` and `replay-4`. `core.Pass` takes the application as Go code, and `core.PassJSON` takes the input `calls` of P-8. `core.StartJSON` takes the input `scripts` of H-5 as a JSON text. `core.StartRegistered` also takes the calculations of the application (H-6). The one dependency of the module is the vazhi core `v0.2.0`, and `core/router.go` is the one file that calls it.
 
 The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
+
+The person can answer "I do not know" in a group (A-23 to A-25, #56). The field must permit it. The answer is not a fact, and the need is not met. These parts of #56 are not done: the items that repeat, and one form of a decimal. No example shows the answer.
 
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 
@@ -57,7 +59,7 @@ The core has the display of a reply (DS-1 to DS-9, #58). The application asks ot
 
 The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A turn is a message of the person and the released reply with its slots. A function can get 1 to 4 turns of one chat. A turn that used an earlier value of a field does not go to the model, and each withdrawal removes all turns. Ottam does not know which values the words of a message tell.
 
-These parts of #58 are not done: the states of a field for "I do not know" (#56), for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
+These parts of #58 are not done: the states of a field for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 
 The module has two commands:
 

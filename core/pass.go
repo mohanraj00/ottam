@@ -436,6 +436,12 @@ func (p *pass) script(at int) {
 	t := p.s.tasks[at]
 	input := obj("task", t.task, "instance", t.json(), "facts", p.s.factList(""), "event", p.e.full)
 	from := union(p.event, t.from, p.s.factSources(""))
+	if len(p.s.unknown) > 0 {
+		input = input.with("unknown_answers", p.s.unknownList())
+		for _, u := range p.s.unknown {
+			from = union(from, u.from)
+		}
+	}
 	out, ok := p.call(callScript, t.task, input, from, p.scriptShape)
 	if p.halted {
 		return

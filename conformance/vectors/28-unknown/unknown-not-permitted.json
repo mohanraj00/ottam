@@ -1,0 +1,15 @@
+{
+  "id": "unknown-not-permitted",
+  "clauses": ["A-17", "A-24"],
+  "title": "The card number has no member allow_unknown.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-unknown.declaration.json", "sha256": "89bd92d9acf9257bfb9dc55a56d6dacb8a5f8d6aaf206b0121b352c5d3413a92"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [{"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": ["member.card_number"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"group\":[{\"id\":\"p1\",\"field\":\"member.card_number\",\"source\":\"user\",\"expected_revision\":\"1\",\"unknown\":\"yes\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "unknown-after-fact",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "2", "facts": [{"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "sources": {"fields": ["member.card_number"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:3736f6f62e5d02d21467d130a1c7b5bf4ec8d67c61a1efbaa1b4dbef00ff7815", "declaration": {"version": "1", "digest": "sha256:89bd92d9acf9257bfb9dc55a56d6dacb8a5f8d6aaf206b0121b352c5d3413a92"}, "reads": [{"field": "member.card_number", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "member.card_number", "revision": "1"}], "needs": [], "codes": [], "calculations": [], "from": ["member.card_number"], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "form-2", "proposal": "p1", "field": "member.card_number", "result": "refused", "code": "unknown-not-permitted"}]}}
+}

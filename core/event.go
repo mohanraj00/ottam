@@ -88,7 +88,8 @@ func groupShape(data value) bool {
 	for _, c := range data.list("group") {
 		value := isObject(c, "id", "field", "source", "expected_revision", "value") && isString(c, "value")
 		remove := isObject(c, "id", "field", "source", "expected_revision", "remove") && isString(c, "remove") && c.text("remove") == "yes"
-		if !(value || remove) || !isIDMember(c, "id") || !known(c) || !isString(c, "source") || c.text("source") != "user" {
+		unknown := isObject(c, "id", "field", "source", "expected_revision", "unknown") && isString(c, "unknown") && c.text("unknown") == "yes"
+		if !(value || remove || unknown) || !isIDMember(c, "id") || !known(c) || !isString(c, "source") || c.text("source") != "user" {
 			return false
 		}
 		ids, fields = append(ids, c.text("id")), append(fields, c.text("field"))

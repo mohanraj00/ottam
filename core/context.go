@@ -496,6 +496,9 @@ func (d *declaration) fieldsPart(wanted []string, s *state) value {
 			continue
 		}
 		entry := []string{path, "not-answered"}
+		if s.unknownAt(path) >= 0 {
+			entry[1] = "does-not-know"
+		}
 		if slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.field == path }) {
 			entry[1] = "awaiting-decision"
 		}

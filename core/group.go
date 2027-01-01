@@ -2,9 +2,18 @@ package core
 
 import "slices"
 
-// A group of changes: the gate admits all changes or none (SPEC.md, A-17 to A-21).
+// A group of changes: the gate admits all changes or none (SPEC.md, A-17 to A-21), and the answer "I do not know"
+// (A-23 to A-25).
 
-// revision gives the revision of a field in the state, and 0 for a field that never had a fact (A-17).
+// unknownAnswer says that the person does not know the value of a field (A-25).
+type unknownAnswer struct {
+	field    string
+	revision int
+	event    string
+	from     set
+}
+
+// revision gives the revision of a field in the state, and 0 for a field with no fact and no earlier answer (A-17).
 func (s *state) revision(field string) int {
 	if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == field }); at >= 0 {
 		return s.facts[at].revision
@@ -12,17 +21,44 @@ func (s *state) revision(field string) int {
 	if at := slices.IndexFunc(s.removed, func(r input) bool { return r.field == field }); at >= 0 {
 		return s.removed[at].revision
 	}
+	if at := s.unknownAt(field); at >= 0 {
+		return s.unknown[at].revision
+	}
 	return 0
+}
+
+// unknownAt gives the position of the unknown answer of a field, or -1.
+func (s *state) unknownAt(field string) int {
+	return slices.IndexFunc(s.unknown, func(u unknownAnswer) bool { return u.field == field })
 }
 
 func (s *state) hasFact(field string) bool {
 	return slices.ContainsFunc(s.facts, func(f fact) bool { return f.field == field })
 }
 
-// remove takes the fact of a field out of the state and keeps its next revision (A-21).
-func (s *state) remove(field string, from set) {
+// take takes the fact, the entry of removed and the unknown answer of a field out of the state. It gives the next
+// revision of the field.
+func (s *state) take(field string) int {
 	revision := s.revision(field) + 1
 	s.facts = slices.DeleteFunc(s.facts, func(f fact) bool { return f.field == field })
+	s.removed = slices.DeleteFunc(s.removed, func(r input) bool { return r.field == field })
+	s.unknown = slices.DeleteFunc(s.unknown, func(u unknownAnswer) bool { return u.field == field })
+	return revision
+}
+
+// doesNotKnow writes the unknown answer of a field (A-25, step 1).
+func (s *state) doesNotKnow(field, event string, from set) {
+	if s.unknownAt(field) >= 0 {
+		return
+	}
+	revision := s.take(field)
+	at, _ := slices.BinarySearchFunc(s.unknown, field, func(u unknownAnswer, field string) int { return compare(u.field, field) })
+	s.unknown = slices.Insert(s.unknown, at, unknownAnswer{field: field, revision: revision, event: event, from: from})
+}
+
+// remove takes the fact or the unknown answer of a field out of the state and keeps its next revision (A-21).
+func (s *state) remove(field string, from set) {
+	revision := s.take(field)
 	at, _ := slices.BinarySearchFunc(s.removed, field, func(r input, field string) int { return compare(r.field, field) })
 	s.removed = slices.Insert(s.removed, at, input{field: field, revision: revision, from: from})
 }
@@ -55,13 +91,16 @@ func (p *pass) admitGroup() bool {
 			if offered, change := c.get("value"); change {
 				return p.gate(c.text("field"), offered.str, "user")
 			}
-			if _, remove := c.get("remove"); remove {
-				if !slices.Contains(p.d.fields[c.text("field")].sources, "user") {
-					return "source-not-permitted"
-				}
-				if !p.s.hasFact(c.text("field")) {
-					return "fact-missing"
-				}
+			_, remove := c.get("remove")
+			_, unknown := c.get("unknown")
+			f := p.d.fields[c.text("field")]
+			switch {
+			case (remove || unknown) && !slices.Contains(f.sources, "user"):
+				return "source-not-permitted"
+			case remove && !p.s.hasFact(c.text("field")) && p.s.unknownAt(c.text("field")) < 0:
+				return "fact-missing"
+			case unknown && !f.allowUnknown:
+				return "unknown-not-permitted"
 			}
 			return "" // An entry of checks has no value.
 		},
@@ -115,14 +154,20 @@ func (p *pass) admitGroup() bool {
 		field := c.text("field")
 		revision := next.revision(field)
 		if revision != p.s.revision(field) {
-			// V-7: the new revision, or the new entry of removed, has the set of the call.
+			// V-7: the new revision, or the new entry of removed or of unknown_answers, has the set of the call.
 			p.revised, p.caused = true, from
 			next.source(field, from)
 		}
 		p.offers = append(p.offers, mark{field: field, event: p.e.id})
-		p.admission = append(p.admission, p.changeEntry(c).with("result", str("admitted")).with("revision", str(countText(revision))))
+		entry := p.changeEntry(c).with("result", str("admitted")).with("revision", str(countText(revision)))
+		if _, unknown := c.get("unknown"); unknown {
+			entry = entry.with("answer", str("unknown"))
+			// A-25, step 2: the answer is also the decision on each open proposal of the field.
+			p.s.proposals = slices.DeleteFunc(p.s.proposals, func(o proposal) bool { return o.field == field })
+		}
+		p.admission = append(p.admission, entry)
 	}
-	p.s.facts, p.s.removed = next.facts, next.removed
+	p.s.facts, p.s.removed, p.s.unknown = next.facts, next.removed, next.unknown
 	return true
 }
 
@@ -149,13 +194,17 @@ func (p *pass) refuseGroup(group []value, codes []string, application map[string
 	}
 }
 
-// changed gives a state with the facts after the group, by the rules of A-12 and A-21. It does not change the state of
+// changed gives a state with the facts after the group, by the rules of A-12, A-21 and A-25. It does not change the state of
 // the pass. Each new revision has the set changes until the decision (V-6).
 func (p *pass) changed(group []value, changes set) *state {
-	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed)}
+	next := &state{facts: slices.Clone(p.s.facts), removed: slices.Clone(p.s.removed), unknown: slices.Clone(p.s.unknown)}
 	for _, c := range group {
 		if _, remove := c.get("remove"); remove {
 			next.remove(c.text("field"), changes)
+			continue
+		}
+		if _, unknown := c.get("unknown"); unknown {
+			next.doesNotKnow(c.text("field"), p.e.id, changes)
 			continue
 		}
 		next.set(fact{field: c.text("field"), value: c.text("value"), source: "user", event: p.e.id, from: changes})
@@ -163,7 +212,7 @@ func (p *pass) changed(group []value, changes set) *state {
 	return next
 }
 
-// source gives the fact of a field, or its entry of removed, a new set.
+// source gives the fact of a field, or its entry of removed or of unknown_answers, a new set.
 func (s *state) source(field string, from set) {
 	for i := range s.facts {
 		if s.facts[i].field == field {
@@ -174,6 +223,9 @@ func (s *state) source(field string, from set) {
 		if s.removed[i].field == field {
 			s.removed[i].from = from
 		}
+	}
+	if at := s.unknownAt(field); at >= 0 {
+		s.unknown[at].from = from
 	}
 }
 

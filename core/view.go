@@ -70,6 +70,9 @@ func View(declaration, graph, table, state []byte, name string) Result {
 		if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == b.field }); at >= 0 {
 			item = item.with("value", str(s.facts[at].value)).with("source", str(s.facts[at].source))
 		}
+		if s.unknownAt(b.field) >= 0 {
+			item = item.with("answer", str("unknown"))
+		}
 		open := arr()
 		for _, p := range s.proposals {
 			if p.field == b.field {

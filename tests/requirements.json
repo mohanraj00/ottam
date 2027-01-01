@@ -328,6 +328,13 @@
       ],
       "fault": "The core removes no earlier proposal. Then the state has 150 open proposals after 150 rounds, and its size grows."
     },
+    "A-23": {
+      "duty": {
+        "party": "application",
+        "text": "An application MUST NOT store this answer as a value, for example as the text `unknown`, in a field that permits the answer.",
+        "reason": "Ottam cannot know that a text of the person has the meaning of this answer."
+      }
+    },
     "K-7": {
       "tests": [
         {"tier": "unit", "test": "host/entry_end_test.go::TestStateSizeOfEndedEntries"},

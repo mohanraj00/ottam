@@ -93,6 +93,9 @@ func (s *state) places() (lists map[string][]*set, results []*set, marks [][]*se
 	for i := range s.removed {
 		lists["removed"] = append(lists["removed"], &s.removed[i].from)
 	}
+	for i := range s.unknown {
+		lists["unknown_answers"] = append(lists["unknown_answers"], &s.unknown[i].from)
+	}
 	for i := range s.proofs {
 		lists["proofs"] = append(lists["proofs"], &s.proofs[i].from)
 	}
@@ -174,6 +177,9 @@ func (s *state) sources() value {
 	if len(s.removed) > 0 {
 		v = v.with("removed", list(lists["removed"]))
 	}
+	if len(s.unknown) > 0 {
+		v = v.with("unknown_answers", list(lists["unknown_answers"]))
+	}
 	if len(s.proofs) > 0 {
 		v = v.with("proofs", list(lists["proofs"]))
 	}
@@ -196,6 +202,9 @@ func (s *state) readSources(v value) bool {
 	members := append([]string{"fields"}, sourceLists...)
 	if len(s.removed) > 0 {
 		members = append(members, "removed")
+	}
+	if len(s.unknown) > 0 {
+		members = append(members, "unknown_answers")
 	}
 	if len(s.proofs) > 0 {
 		members = append(members, "proofs")
@@ -285,7 +294,7 @@ func (s *state) readSources(v value) bool {
 			}
 		}
 	}
-	// V-4: a fact and an open proposal have their own field as a source.
+	// V-4: a fact, an open proposal and an unknown answer have their own field as a source.
 	own := func(from set, field string) bool {
 		at, ok := s.names.at[field]
 		return from.all || (ok && from.has(at))
@@ -297,6 +306,11 @@ func (s *state) readSources(v value) bool {
 	}
 	for _, o := range s.proposals {
 		if !own(o.from, o.field) {
+			return false
+		}
+	}
+	for _, u := range s.unknown {
+		if !own(u.from, u.field) {
 			return false
 		}
 	}
