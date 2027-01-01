@@ -85,6 +85,8 @@ In this specification, these terms have one meaning:
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
 | `missing-task` | A step of the graph has no task. | subject | D-7, C-2 |
 | `unknown-service` | A proof names a service that the declaration does not have. | subject | Q-2, C-2 |
+| `unknown-calculation` | A proof names a calculation that the declaration does not have. | subject | Q-14, C-2 |
+| `decision-not-possible` | A proof names a calculation whose result is not a choice between `met` and `not-met`. | subject | Q-14, C-2 |
 | `edit-not-possible` | A binding permits an edit of a field that does not permit the source `user`. | subject | J-1, C-2 |
 | `ask-not-possible` | A reply text asks for a field that its step does not need. | subject | Z-2, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
@@ -323,8 +325,10 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
 | 21 | Each step of the graph has a task. | `declaration` | `missing-task` |
 | 22 | The declaration has the service of each proof of the kind `confirmed` (Q-2). | `declaration` | `unknown-service` |
-| 23 | Each field whose binding permits an edit permits the source `user` (J-1). | `declaration` | `edit-not-possible` |
-| 24 | Each field that a reply text asks for is a field that its step needs (Z-2). | `declaration` | `ask-not-possible` |
+| 23 | The declaration has the calculation of each proof of the kind `decided` (Q-14). | `declaration` | `unknown-calculation` |
+| 24 | The result of each of these calculations is a choice between `met` and `not-met` (Q-14). | `declaration` | `decision-not-possible` |
+| 25 | Each field whose binding permits an edit permits the source `user` (J-1). | `declaration` | `edit-not-possible` |
+| 26 | Each field that a reply text asks for is a field that its step needs (Z-2). | `declaration` | `ask-not-possible` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
@@ -776,11 +780,11 @@ Example: a submission has the branch `Moon` and the card number `LIB0042`, each 
 
 ### Needs
 
-**S-1.** The status of a need is `met` or `not-met`. A need is the outcome of a need rule (D-6). A need is `met` when the state has an admitted fact for each field of its rule. In each other case, it is `not-met`. For a need with the proof `confirmed`, Q-4 replaces this rule. A need has no partial status. A task holds partial progress.
+**S-1.** The status of a need is `met` or `not-met`. A need is the outcome of a need rule (D-6). A need is `met` when the state has an admitted fact for each field of its rule. In each other case, it is `not-met`. For a need with the proof `confirmed`, Q-4 replaces this rule, and for a need with the proof `decided`, Q-14 replaces it. A need has no partial status. A task holds partial progress.
 
-**S-2.** The core MUST calculate the status of each need from the facts of the state, in each pass that reads it. It MUST NOT keep a status from an earlier pass.
+**S-2.** The core MUST calculate the status of each need from the facts of the state, in each pass that reads it. It MUST NOT keep a status from an earlier pass. A proof entry (Q-5) and a calculation entry (M-3) are not a status: the core reads them, and it calculates the status again.
 
-**S-3.** The vazhi state of a user is the object of vazhi S-1. Its member `met` MUST be the outcomes of the needs with the status `met`, in byte order. Its member `ruled_out` MUST be an empty array in the first form. Only admitted facts and the proof entries of Q-5 change the vazhi state.
+**S-3.** The vazhi state of a user is the object of vazhi S-1. Its member `met` MUST be the outcomes of the needs with the status `met`, in byte order. Its member `ruled_out` MUST be an empty array in the first form. Only admitted facts, the proof entries of Q-5 and the decisions of Q-14 change the vazhi state.
 
 ### Tasks
 
@@ -1056,7 +1060,7 @@ A local calculation is deterministic code of the application that uses the facts
 
 **M-1.** The member `calculations` of the second form MUST be an array of calculations. It can be empty. A calculation MUST be an object with exactly four members: `id`, an ID, `digest`, `fields`, an array of 1 or more field paths, and `result`, an object with exactly the members `type` and `range` of D-4. `digest` names the implementation: the program of the calculation and its fixed data. It has the form of N-6. The application selects the bytes that the digest names. Ottam cannot check that the registered code has that digest. A change of the implementation is a change of the digest, and thus a new declaration. Two calculations MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times. The operations `pass` and `replay` have no calculations: `pass` MUST refuse a declaration of the second form with `unknown-format` (C-2, check 3).
 
-**M-2.** A calculation reads only the admitted facts of its `fields`. Its result MUST NOT become a fact, meet a need, change the vazhi state or start a task.
+**M-2.** A calculation reads only the admitted facts of its `fields`. Its result MUST NOT become a fact, meet a need, change the vazhi state or start a task. There is one exception: the result of a calculation that a proof of the kind `decided` names can meet the need of that proof (Q-14).
 
 **M-3.** The state has the member `calculations` after each `pass-2` with a declaration of the second form: one entry for each calculation of that declaration, in the byte order of the IDs. After a `pass-2` with a declaration of the first form, the state MUST NOT have it. An entry MUST be an object with these members, and no other:
 
@@ -1449,7 +1453,7 @@ Note: A host must document which of the stages and which part of each stage it m
 
 ## 21. Proof of an outcome
 
-An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved` and `confirmed`. The proof of a decision function and a period that occurs again are for a later form.
+An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved`, `decided` and `confirmed`. A period that occurs again is for a later form.
 
 **Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the member `replies` (Z-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section, of section 22 and of section 23. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
 
@@ -1458,9 +1462,10 @@ An admitted fact is a statement of the person. It proves that the person gave a 
 | Kind | Members | The outcome is met when | `fields` of the rule |
 |---|---|---|---|
 | `saved` | `kind`, `period` | The state has an admitted fact for each field of the rule (S-1). | 1 or more |
+| `decided` | `kind`, `period`, `calculation` | A calculation of the application gave the decision `met` for the current facts (Q-14). | None. The calculation has its own fields. |
 | `confirmed` | `kind`, `period`, `service` | A service confirmed the work (Q-4). | 0 or more. They are the statement of the person. |
 
-`period` MUST be the string `once`: one proof is sufficient for all time. `service` MUST be the ID of a service of Q-3. There is no default: a rule with no proof and a proof with no period are refused with `invalid-shape`. A different `kind` or `period` is refused with `unknown-kind`. For an unknown kind, the shape check reads only that `kind` and `period` are strings.
+`period` MUST be the string `once`: one proof is sufficient for all time. `service` MUST be the ID of a service of Q-3, and `calculation` MUST be the ID of a calculation of M-1. There is no default: a rule with no proof and a proof with no period are refused with `invalid-shape`. A different `kind` or `period` is refused with `unknown-kind`. For an unknown kind, the shape check reads only that `kind` and `period` are strings.
 
 **Q-3.** `services` MUST be an array of services. It can be empty. A service MUST be an object with exactly two members: `id`, an ID, and `fields`, an array of 1 or more field paths: the facts that the service gets. Two services MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times.
 
@@ -1537,7 +1542,7 @@ The state has the entry with the status `waiting` for each `service` effect that
 
 **Q-10.** A pass that changes an entry of `proofs` MUST make one effect of the kind `rank` (R-2), after the effects of its script calls and before the effects of M-4. In a pass with a declaration of the third form, a vazhi `rank` request MUST also have the member `unavailable` when the list of this rule is not empty: the ID of each step that meets an outcome with the status `waiting`, in byte order. Thus the ranked list has no step that Q-6 refuses for that reason. With the status `uncertain`, the step is in the request as each other step. For R-9, `unavailable` of the receipt MUST be equal to this member, or be an empty array when the request does not have it.
 
-**Q-11.** The record of a pass with a declaration of the third form MUST have the member `proofs`: an array with one object for each need rule with the proof `confirmed`, in the byte order of the outcomes. It gives the values after the pass. An object MUST have the members `outcome` and `status` (Q-4). With the status `proved`, `waiting` or `uncertain`, it also has the other members of the entry (Q-5). No other record has this member. Its place in the order of Y-7 is directly after `calculations`. An outcome with the proof `saved` needs no object: `needs` names it, and `facts` has the revisions.
+**Q-11.** The record of a pass with a declaration of the third form MUST have the member `proofs`: an array with one object for each need rule with the proof `confirmed` or `decided`, in the byte order of the outcomes. It gives the values after the pass. For the proof `decided`, an object MUST have exactly the members `outcome`, `calculation` and `status` (Q-14). For the proof `confirmed`, it MUST have the members `outcome` and `status` (Q-4). With the status `proved`, `waiting` or `uncertain`, it also has the other members of the entry (Q-5). No other record has this member. Its place in the order of Y-7 is directly after `calculations`. An outcome with the proof `saved` needs no object: `needs` names it, and `facts` has the revisions.
 
 **Q-12.** The sources of section 18 have these additions:
 
@@ -1552,11 +1557,38 @@ A withdrawal of a value that a service got thus removes the proof and the key. T
 
 **Q-13.** The operation `start` also takes `services`, the array of the names of the services that the application registered. In the JSON form of `start`, it is a JSON text that N-1 permits, and its top value is an array of strings. A start with no input `services` has an empty array. After the checks of H-6, the core MUST check this shape. If `services` does not have it, the start is refused with `invalid-services`. Then `services` MUST have the ID of each service of the declaration. If one is absent, the start is refused with `service-missing` and a subject of the kind `service`: the smallest absent ID in byte order. Each refusal has the input `services`. After a refusal, the host MUST NOT start the loop.
 
+**Q-14.** A proof of the kind `decided` names a calculation of M-1. That calculation MUST have a result of the type `choice`, and its `range` MUST have exactly the two values `met` and `not-met`, in one of the two orders. The need rule MUST have an empty array `fields`, because the calculation has the one list of the fields. Two rules can name the same calculation. An outcome with this proof has the status `proved` when its calculation entry obeys each of these conditions, and the status `open` in each other case:
+
+- `status` is `current`, and `value` is `met`;
+- `declaration` is the digest of the declaration of the pass;
+- the fields and the revisions of `inputs` are the fields and the revisions of the current facts of the calculation.
+
+The need is `met` only with the status `proved`. Thus a change or a removal of an input opens the outcome in the same pass, before the new decision is there. A missing fact, a failed calculation and a calculation that waits never meet the need. A new activation opens the outcome until the calculation gives its decision again. A proposal, a mark of M-7 and a statement of the person do not change the status.
+
+The decision says that the facts are sufficient for the outcome. It does not say that a service did some work: for that, the owner uses the proof `confirmed`. An action for a step of an outcome with the proof `decided` makes no effect of the kind `service`, and its step is not in `unavailable` of Q-10.
+
+**Q-15.** A calculation that a proof of the kind `decided` names is a decision calculation. A pass MUST make one effect of the kind `rank` (R-2), after its script calls and before the effects of M-4, when it has not made one and one of these conditions is true:
+
+- The pass gave the entry of a decision calculation the status `current` or `failed` (M-6).
+- M-4 selects a decision calculation in the pass. For this condition, the core looks at the selection of M-4 before it makes the `rank` effect.
+
+Thus each decision gives a new ranked list, also when it does not change `met`. The presence of the effect then tells nothing about the decision. A result that M-6 discards makes no such effect.
+
+**Q-16.** The sources of section 18 have these additions for the proof `decided`:
+
+- The set of an outcome with this proof is the set `result` of its calculation entry. A rule of section 18 that takes the sets of the outcomes that are met MUST also take this set when the outcome is not met, because the absence of the outcome tells the decision.
+- The set of the `rank` effect of Q-15 also has the set of the event.
+- The set of a `service` effect also has the set `result` of the entry of each decision calculation, because vazhi accepted the action with these decisions. The entry of `proofs` gets the set of the effect (Q-12).
+
+A withdrawal of a value that the calculation read removes the decision (G-5), so the outcome is open in the new state. The `rank` effect of the withdrawal does not have it in `met`. The withdrawal also removes each entry of `proofs` that has this value in its set. The limit at the end of Q-12 applies.
+
 Example: at the library desk, the outcome `loan-renewed` has the field `loan.renewed_until` and the proof `{"kind": "confirmed", "period": "once", "service": "renewals"}`. The member writes "I renewed my book until 2027-01-20", and the application offers that date. The fact is admitted, the status is `reported`, and the step `renew-loan` stays in the list.
 
 The member then selects `renew-loan` in the event with the sequence 4. The pass makes the effect `e4-1` with the key `e4-1`. The status is `waiting`, and the list has no step `renew-loan`. A second press gets `proof-pending`. The service answers `{"service": "confirmed", "key": "e4-1", "reference": "r-204"}`. The status is `proved`, and `loan-renewed` is met.
 
 Example: the process of the host stops during the call. After the start, the result is `{"service": "unknown"}`, and the status is `uncertain`. The host sends nothing. The member presses the step again in the event with the sequence 9. The new effect `e9-1` has the key `e4-1`. The service did the work before, so it answers with the reference `r-204` and does not renew the loan a second time.
+
+Example: the library desk decides if a person is a member. The outcome `member-known` has an empty array `fields` and the proof `{"kind": "decided", "period": "once", "calculation": "membership"}`. The calculation `membership` reads the card number and the branch. The person gives the two values in the event with the sequence 1. The pass makes the rank effect `e1-1` with an empty `met` and the effect `e1-2` for the calculation. The result `met` comes in the event with the sequence 2. Now the outcome is met, and the pass makes the rank effect `e2-1`. Later the person corrects the branch. The outcome is open again in that pass, until the calculation gives its new decision.
 
 ## 22. Link between the facts and the UI
 
@@ -1668,7 +1700,7 @@ The ranked list says which steps are best. It does not say what the person sees 
 | `request` | A part: the question or the offer for the step of the card |
 | `reason` | The card: why the step is useful to the person |
 
-**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, or `field`, a field path. An entry with `field` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that is a fact. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, or a field of the service of that rule.
+**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, or `field`, a field path. An entry with `field` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that is a fact. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, a field of the service of that rule, or a field of the calculation of that rule.
 
 **Z-3.** An event of the kind `reply` gives the plan of one reply. The third form adds this kind to D-8. The members of `data` are:
 

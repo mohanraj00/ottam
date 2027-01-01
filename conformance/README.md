@@ -30,6 +30,8 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3.declaration.json` | The declaration of the library desk in the third form. `member-known` and `book-reserved` have the proof `saved`. `loan-renewed` has the proof `confirmed` with the service `renewals`, which reads the card number. `book-collected` has the proof `confirmed` with the service `collections`, which reads the title and the fine. The view `member-card` has bindings for the card number, the branch and the title of the reservation. The view `branch-list` has the branch, with no edit. |
 | `desk-3-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-replies.declaration.json` | The declaration `desk-3` with an event type of the kind `reply` and ten reply texts. |
+| `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
+| `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
 | `desk.activation.json` | The activation record of `desk.declaration.json`. |
 | `shop.graph.json`, `shop.table.json` | The vazhi files of the toy shop: the outcomes `parcel-known` and `parcel-sent`, and the step `send-parcel`. |
@@ -48,7 +50,9 @@ These digests occur in the vectors:
 | `desk-listeners.declaration.json` | `sha256:3a5f06b74784ddbef4fdefc5d4308b406e1c3d7ab56be15ac1087e66b1a3c863` |
 | `desk-3.declaration.json` | `sha256:ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd` |
 | `desk-3-version-2.declaration.json` | `sha256:d146e630d0b164054494d62ab1f5aa99586a525c15d6014eec3ddf68d1706707` |
-| `desk-3-replies.declaration.json` | The declaration `desk-3` with an event type of the kind `reply` and ten reply texts. |
+| `desk-3-replies.declaration.json` | `sha256:1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54` |
+| `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
+| `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
 | `shop.graph.json` | `sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939` |
 | `shop.table.json` | `sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e` |

@@ -124,7 +124,12 @@ func (r replyText) fields() []string {
 func (d *declaration) canAsk(r replyText) bool {
 	at := slices.IndexFunc(d.needs, func(n needRule) bool { return n.outcome == d.stepMeets[r.step] })
 	return !slices.ContainsFunc(r.ask, func(path string) bool {
-		return at < 0 || (!slices.Contains(d.needs[at].fields, path) && !slices.Contains(d.services[d.needs[at].service].fields, path))
+		if at < 0 {
+			return true
+		}
+		need := d.needs[at]
+		reads := func(c calculation) bool { return c.id == need.calculation && slices.Contains(c.fields, path) }
+		return !slices.Contains(need.fields, path) && !slices.Contains(d.services[need.service].fields, path) && !slices.ContainsFunc(d.calcs, reads)
 	})
 }
 
