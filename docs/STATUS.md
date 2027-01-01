@@ -31,7 +31,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 293 clauses, only vectors cite 200, 80 have a test entry, and 3 are exceptions for a later form. 21 clauses have a duty of the application, and 10 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 294 clauses, only vectors cite 201, 80 have a test entry, and 3 are exceptions for a later form. 21 clauses have a duty of the application, and 10 of them have no other rule.
 
 ## Core
 
@@ -39,7 +39,9 @@ The [requirement map](../conformance/README.md#requirement-map) has an entry for
 
 The core has the group of changes (E-7 and A-17 to A-21, #66). The gate admits all changes of a submission or none, and a change can remove a fact. The removal of a fact is not an erasure (#14).
 
-The person can answer "I do not know" in a group (A-23 to A-25, #56). The field must permit it. The answer is not a fact, and the need is not met. These parts of #56 are not done: the items that repeat, and one form of a decimal. No example shows the answer.
+The person can answer "I do not know" in a group (A-23 to A-25, #56). The field must permit it. The answer is not a fact, and the need is not met. No example shows the answer.
+
+A decimal field can declare its number of decimals (A-26, #56). The gate refuses a value in a different form, and it does not change the value. No example shows it. This part of #56 is not done: the items that repeat.
 
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 

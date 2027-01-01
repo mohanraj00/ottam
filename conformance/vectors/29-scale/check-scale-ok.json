@@ -1,0 +1,10 @@
+{
+  "id": "check-scale-ok",
+  "clauses": ["A-26"],
+  "title": "The fine from 0 to 50 has two decimals. The limits have no decimal point.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/desk-3-scale.declaration.json", "sha256": "4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {"status": "ok", "version": "1", "digest": "sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882", "list_limit": "2", "warnings": []}
+}

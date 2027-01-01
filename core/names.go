@@ -127,6 +127,16 @@ func decimal(s string) (int64, bool) {
 	return n, true
 }
 
+// decimals gives the number of digits after the decimal point of a decimal (A-26).
+func decimals(s string) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '.' {
+			return len(s) - i - 1
+		}
+	}
+	return 0
+}
+
 // isTime tells if s is a time (N-7): the fixed form in UTC, and a valid date and time. The check reads
 // no clock. A second of 60 is not valid, because the core cannot know the dates of the leap seconds.
 func isTime(s string) bool {

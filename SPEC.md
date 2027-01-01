@@ -77,7 +77,7 @@ In this specification, these terms have one meaning:
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
-| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type, or `start` of a passage is not smaller than `end`. | subject | D-4, M-1, CX-3, C-2 |
+| `invalid-range` | The range of a field or of the result of a calculation is not valid for its type, or `start` of a passage is not smaller than `end`. | subject | D-4, A-26, M-1, CX-3, C-2 |
 | `duplicate-id` | Two entries of one list have the same ID, name or path. | subject | D-3 to D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3, C-2 |
 | `too-many-items` | A declaration is above a limit of C-4. | | C-4, C-2 |
 | `graph-mismatch` | The member `graph` of the declaration is not the digest of the graph bytes. | | D-2, C-2 |
@@ -172,6 +172,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 | `unknown-field` | A proposal names a field that no fact type of the declaration has. | A-5, A-9 |
 | `wrong-type` | A value does not have the form of the type of its field. | A-5 |
+| `wrong-scale` | A decimal does not have the number of decimals that its field declares. | A-5, A-26 |
 | `out-of-range` | A value is not in the range of its field. | A-5, A-6 |
 | `source-not-permitted` | The source of a proposal is not in `sources` of its field. | A-5 |
 | `refused-by-application` | The decision of the application is `refuse`. | A-5, A-8, A-9, A-18 |
@@ -248,7 +249,7 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `decimal` | A decimal (N-4) | `min` and `max`, decimals | `min` is not larger than `max` |
 | `choice` | One string of the list `values` | `values`, an array of strings | The array has 1 to 256 strings, each string has 1 to 256 bytes, and no string is in the array two times |
 
-The length of a text value is the number of its bytes in UTF-8. In the third form, a field MAY also have the member `allow_unknown` (A-24).
+The length of a text value is the number of its bytes in UTF-8. In the third form, a field MAY also have the member `allow_unknown` (A-24), and a field of the type `decimal` MAY have the member `scale` (A-26).
 
 **D-5.** `sources` MUST be an array of 1 or 2 strings. Each string MUST be `user` or `model`, and a string MUST NOT be in the array two times. The array names each source from which the admission gate accepts a proposal for the field. `identifier` MUST be `yes` or `no`. The value `yes` marks the field as a direct identifier of a person, for example a name, an email address or a government number.
 
@@ -360,12 +361,12 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
-| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
+| 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
 | 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, Q-3, J-1, Z-1, CX-1 to CX-3). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
@@ -764,7 +765,7 @@ Example: the task `renew` reads the event of the timer `return-reminder`. Its sc
 | Order | Check | Code |
 |---|---|---|
 | 1 | A fact type of the declaration has the field. | `unknown-field` |
-| 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. Each string has the form of the types `text` and `choice`. | `wrong-type` |
+| 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. Each string has the form of the types `text` and `choice`. Then a decimal has the number of decimals that the field declares (A-26). | `wrong-type` or `wrong-scale` |
 | 3 | The value is in the range of the field (A-6). | `out-of-range` |
 | 4 | The source is in `sources` of the field. | `source-not-permitted` |
 | 5 | Only for the source `user`: the decision of the application (A-8) is `admit`. | `refused-by-application` |
@@ -805,7 +806,7 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 |---|---|---|
 | 1 | The declaration has the field. | `unknown-field` |
 | 2 | `expected_revision` is the revision of the field before the pass. | `stale-edit` |
-| 3 | For a change with `value`: the value has the type of the field, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact or an unknown answer (A-25). For a change with `unknown`: `user` is in `sources` of the field, and then the field permits the answer (A-24). | The code of A-5, `fact-missing` or `unknown-not-permitted` |
+| 3 | For a change with `value`: the value has the form of the type of the field and its number of decimals, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact or an unknown answer (A-25). For a change with `unknown`: `user` is in `sources` of the field, and then the field permits the answer (A-24). | The code of A-5, `fact-missing` or `unknown-not-permitted` |
 | 4 | The application admits the group (A-18). | `refused-by-application` or `invalid-decision-output` |
 
 The revision of a field is the revision of its fact, its revision in the member `removed` of the state (A-21), or its revision in the member `unknown_answers` (A-25). It is `0` for a field that has none of these. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
@@ -866,6 +867,18 @@ The fact goes out of the state. The state has `"unknown_answers": [{"field": "me
 ```
 
 If the member later selects `North` again, the fact has the revision `3`.
+
+**A-26.** Two decimals with the same value can have different bytes, for example `12.5` and `12.50`. For A-12 they are two different values. In the third form, a field of the type `decimal` MAY have the member `scale`, one string of `0`, `1`, `2`, `3`, `4`, `5` and `6`. It is the number of decimals of each value of the field. These rules apply:
+
+- A different value of `scale` is a wrong shape (`invalid-shape`). A field of a different type, a field of the first form or of the second form and the result of a calculation do not have this member.
+- The value of `min` and the value of `max` MUST each be a whole multiple of the smallest step of that number of decimals. For the scale `2`, the step is `0.01`. If this is not true, the range is not valid (`invalid-range`). The form of the two limits is free: `50` is a correct limit for the scale `2`.
+- The gate MUST refuse a value whose number of digits after the decimal point is not `scale`, with the code `wrong-scale`. A value with no decimal point has `0` of these digits. The gate does this after the check of the grammar and before the check of the range (A-5). It is a part of check 2 of A-5, so it is also a part of A-9 and A-17.
+- The gate MUST NOT round a value, add a digit or remove a digit. The application gives each value in the correct form, also a value that a model found.
+- A field with no `scale` takes each decimal (N-4), as before.
+
+The gate checks only a value that comes in. A fact that the gate admitted with an earlier declaration keeps its value and its revision. An open proposal of an earlier declaration gets the check when the person confirms it (A-9).
+
+Example: the field `loan.fine` of the library desk has the range from `0` to `50` and the `scale` `2`. The gate refuses `12.5`, `12` and `12.500` with `wrong-scale`. It refuses `60` with `wrong-scale` also, and `60.00` with `out-of-range`. It admits `12.50`. If the person sends `12.50` again, the fact keeps its revision.
 
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 

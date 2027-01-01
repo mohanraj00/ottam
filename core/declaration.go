@@ -13,7 +13,8 @@ type field struct {
 	max          int64
 	values       []string
 	sources      []string
-	allowUnknown bool // The person can say that they do not know the value (A-24).
+	scale        string // The number of decimals of each value, or empty for each form (A-26).
+	allowUnknown bool   // The person can say that they do not know the value (A-24).
 }
 
 type needRule struct {
@@ -164,12 +165,18 @@ func typeShape(v value) bool {
 	return isString(limits, names[0]) && isString(limits, names[1])
 }
 
-// fieldShape is the part of check 5 of C-2 for one field (D-4, D-5, A-24).
+// fieldShape is the part of check 5 of C-2 for one field (D-4, D-5, A-24, A-26).
 func fieldShape(f value, third bool) bool {
 	members := []string{"name", "type", "range", "sources", "identifier"}
 	if _, has := f.get("allow_unknown"); has && third {
 		members = append(members, "allow_unknown")
 		if allow := f.text("allow_unknown"); !isString(f, "allow_unknown") || (allow != "yes" && allow != "no") {
+			return false
+		}
+	}
+	if _, has := f.get("scale"); has && third && f.text("type") == "decimal" {
+		members = append(members, "scale")
+		if scale := f.text("scale"); !isString(f, "scale") || len(scale) != 1 || scale[0] < '0' || scale[0] > '6' {
 			return false
 		}
 	}
@@ -407,7 +414,7 @@ func unknownKind(top value) *refusal {
 func readField(t, f value) (*field, bool) {
 	out, ok := readType(f)
 	out.path, out.factType, out.sources = fieldPath(t, f), t.text("id"), texts(value{items: f.list("sources")})
-	out.allowUnknown = f.text("allow_unknown") == "yes"
+	out.allowUnknown, out.scale = f.text("allow_unknown") == "yes", f.text("scale")
 	return out, ok
 }
 
@@ -429,13 +436,19 @@ func readType(v value) (*field, bool) {
 	return out, ok1 && ok2
 }
 
-// rangeValid is check 10 of C-2 for one field (D-4).
+// rangeValid is check 10 of C-2 for one field (D-4, A-26).
 func rangeValid(f *field) bool {
 	switch f.kind {
 	case "text":
 		return f.minLength <= f.maxLength && f.maxLength >= 1 && f.maxLength <= maxTextLength
 	case "decimal":
-		return f.min <= f.max
+		step := int64(1)
+		if f.scale != "" {
+			for i := f.scale[0]; i < '6'; i++ {
+				step *= 10
+			}
+		}
+		return f.min <= f.max && f.min%step == 0 && f.max%step == 0
 	}
 	if len(f.values) < 1 || len(f.values) > maxChoiceValues || hasTwice(f.values) {
 		return false
