@@ -380,6 +380,10 @@ func (p *pass) metSources() set {
 	}
 	met, sets := p.met(), []set{}
 	for _, rule := range p.d.needs {
+		if c := p.s.calcOf(rule.calculation); rule.calculation != "" && c != nil {
+			sets = append(sets, c.from) // Q-16: also when the outcome is not met.
+			continue
+		}
 		if !slices.Contains(met, rule.outcome) {
 			continue
 		}

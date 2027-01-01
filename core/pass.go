@@ -150,6 +150,7 @@ type pass struct {
 	started     int
 	revised     bool
 	proved      bool // The pass changed an entry of proofs (Q-10).
+	settled     bool // A decision calculation got a value or failed (Q-15).
 	codes       []string
 	admission   []value
 	failures    []value // The entries of checks that failed (L-6).
@@ -334,6 +335,12 @@ func (p *pass) met() []string {
 	}
 	out := []string{}
 	for _, rule := range p.d.needs {
+		if rule.calculation != "" {
+			if p.decided(rule) {
+				out = append(out, rule.outcome)
+			}
+			continue
+		}
 		if rule.service != "" {
 			if status, _ := p.proofStatus(rule); status == "proved" {
 				out = append(out, rule.outcome)
@@ -641,6 +648,7 @@ func (p *pass) result() {
 		}
 		if c := p.waiting(e.id); c != nil && code == "invalid-result" {
 			c.fail(code) // M-6
+			p.settled = p.d.isDecision(c.id)
 		}
 		return
 	}
@@ -658,6 +666,7 @@ func (p *pass) result() {
 	e.state = "done"
 	if e.kind == "calculate" {
 		c := p.waiting(e.id)
+		p.settled = p.d.isDecision(c.id)
 		if code := result.text("error"); code != "" {
 			e.state, e.reason = "failed", code
 			p.codes = append(p.codes, code)
@@ -882,6 +891,7 @@ func runPass(declaration, graph, table, held, queued []byte, open func() (caller
 	}
 	s.sequence = e.sequence
 	if f.second {
+		p.rankDecisions()
 		p.calculate()
 		s.removeCompleted()
 	}

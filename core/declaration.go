@@ -16,9 +16,10 @@ type field struct {
 }
 
 type needRule struct {
-	outcome string
-	fields  []string
-	service string // Only with the proof confirmed (Q-2).
+	outcome     string
+	fields      []string
+	service     string // Only with the proof confirmed (Q-2).
+	calculation string // Only with the proof decided (Q-14).
 }
 
 type eventType struct {
@@ -283,8 +284,8 @@ func declarationIDs(top value) bool {
 				return false
 			}
 		}
-		// Check 7 gives the code of an unknown kind, so this check reads only the service of a known kind.
-		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed && !isID(p.text("service")) {
+		// Check 7 gives the code of an unknown kind, so this check reads only the service or the calculation of a known kind.
+		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed && !isID(p.text("service")) || p.text("kind") == proofDecided && !isID(p.text("calculation")) {
 			return false
 		}
 	}
@@ -703,7 +704,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if d.third {
 		d.stepMeets = steps
 	}
-	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, notEditable, notAsked smallest
+	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, unknownCalculation, notDecision, notEditable, notAsked smallest
 	ruled := map[string]bool{}
 	for _, n := range top.list("needs") {
 		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
@@ -711,6 +712,13 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 			rule.service = p.text("service")
 			if _, has := d.services[rule.service]; !has {
 				unknownService.add(rule.service)
+			}
+		} else if p.text("kind") == proofDecided {
+			rule.calculation = p.text("calculation")
+			if at := slices.IndexFunc(d.calcs, func(c calculation) bool { return c.id == rule.calculation }); at < 0 {
+				unknownCalculation.add(rule.calculation)
+			} else if !d.calcs[at].decides() {
+				notDecision.add(rule.calculation)
 			}
 		}
 		d.needs = append(d.needs, rule)
@@ -792,7 +800,8 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		reason, kind string
 		id           smallest
 	}{{"unknown-outcome", "outcome", unknownOutcome}, {"unknown-field", "field", unknownField}, {"unknown-step", "step", unknownStep},
-		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked}} {
+		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
+		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

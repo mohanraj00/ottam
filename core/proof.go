@@ -8,6 +8,7 @@ import "slices"
 const (
 	proofSaved     = "saved"
 	proofConfirmed = "confirmed"
+	proofDecided   = "decided"
 	periodOnce     = "once"
 )
 
@@ -39,6 +40,8 @@ func proofShape(rule value) bool {
 		return isObject(p, "kind", "period") && fields > 0
 	case proofConfirmed:
 		return isObject(p, "kind", "period", "service") && isString(p, "service")
+	case proofDecided:
+		return isObject(p, "kind", "period", "calculation") && isString(p, "calculation") && fields == 0
 	}
 	return true // Check 7 gives the code of an unknown kind.
 }
@@ -47,7 +50,7 @@ func proofShape(rule value) bool {
 func proofKnown(rule value) bool {
 	p, _ := rule.get("proof")
 	kind := p.text("kind")
-	return (kind == proofSaved || kind == proofConfirmed) && p.text("period") == periodOnce
+	return (kind == proofSaved || kind == proofConfirmed || kind == proofDecided) && p.text("period") == periodOnce
 }
 
 // pair gives the pair of Q-5 in its order: an ID has no byte that is smaller than the separator.
@@ -71,6 +74,46 @@ func (p *pass) proofStatus(rule needRule) (string, *proof) {
 		return "reported", nil
 	}
 	return "open", nil
+}
+
+// decides tells if the result of a calculation can be the decision of a proof (Q-14).
+func (c calculation) decides() bool {
+	return c.result.kind == "choice" && len(c.result.values) == 2 && slices.Contains(c.result.values, "met") && slices.Contains(c.result.values, "not-met")
+}
+
+// calcOf gives the entry of a calculation, or nil.
+func (s *state) calcOf(id string) *calcState {
+	at := slices.IndexFunc(s.calcs, func(c calcState) bool { return c.id == id })
+	if at < 0 {
+		return nil
+	}
+	return &s.calcs[at]
+}
+
+// decided tells if the current facts have the decision met (Q-14).
+func (p *pass) decided(rule needRule) bool {
+	c := p.s.calcOf(rule.calculation)
+	if c == nil || c.status != "current" || c.value != "met" || c.declaration != p.d.digest {
+		return false
+	}
+	at := slices.IndexFunc(p.d.calcs, func(o calculation) bool { return o.id == rule.calculation })
+	inputs, _, _, _ := p.inputs(p.d.calcs[at])
+	return slices.Equal(c.inputs, inputs)
+}
+
+// isDecision tells if a proof of the kind decided names the calculation (Q-15).
+func (d *declaration) isDecision(id string) bool {
+	return slices.ContainsFunc(d.needs, func(r needRule) bool { return r.calculation == id })
+}
+
+// rankDecisions makes the rank effect of Q-15. Its presence does not depend on a decision.
+func (p *pass) rankDecisions() {
+	if slices.ContainsFunc(p.made, func(e effect) bool { return e.kind == "rank" }) {
+		return
+	}
+	if p.settled || slices.ContainsFunc(p.d.calcs, func(c calculation) bool { return p.d.isDecision(c.id) && p.selects(c) }) {
+		p.rank(p.event)
+	}
 }
 
 // waitingSteps gives each step that meets an outcome with the status waiting, in byte order, and the union of the sets of
@@ -124,6 +167,11 @@ func (p *pass) serve(rule needRule, task string) {
 		f := p.s.facts[slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == path })]
 		inputs.items = append(inputs.items, obj("field", path, "revision", countText(f.revision), "value", f.value))
 		sets = append(sets, f.from)
+	}
+	for _, c := range p.s.calcs {
+		if p.d.isDecision(c.id) {
+			sets = append(sets, c.from) // Q-16
+		}
 	}
 	held := p.s.proofOf(rule.outcome, rule.service)
 	key := p.nextEffect()
@@ -229,7 +277,9 @@ func proofListShape(v value) bool {
 	for _, item := range v.items {
 		status := item.text("status")
 		short := isObject(item, "outcome", "status") && isIDMember(item, "outcome") && isString(item, "status") && (status == "open" || status == "reported")
-		if !short && !proofEntry(item) {
+		decision := isObject(item, "outcome", "calculation", "status") && isIDMember(item, "outcome") && isIDMember(item, "calculation") &&
+			isString(item, "status") && (status == "open" || status == "proved")
+		if !short && !decision && !proofEntry(item) {
 			return false
 		}
 		outcomes = append(outcomes, item.text("outcome"))
@@ -283,6 +333,14 @@ func (e proof) json() value {
 func (p *pass) recordProofs() value {
 	var entries []value
 	for _, rule := range p.d.needs {
+		if rule.calculation != "" {
+			status := "open"
+			if p.decided(rule) {
+				status = "proved"
+			}
+			entries = append(entries, obj("outcome", rule.outcome, "calculation", rule.calculation, "status", status))
+			continue
+		}
 		if rule.service == "" {
 			continue
 		}

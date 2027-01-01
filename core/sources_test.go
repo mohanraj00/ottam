@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -65,7 +66,21 @@ func swapped(field, value, changed string) string {
 	return value
 }
 
-// history does the passes of one random history. In the fields of changed, it offers the other value.
+// otherDecision gives a version of the declaration whose calculation does not read the branch. A history activates it after
+// the pass 15, so the old decision has a source that the new calculation does not have (Q-16).
+func otherDecision(declaration []byte) []byte {
+	return bytes.Replace(declaration, []byte(`"fields": [
+        "member.branch",
+        "member.card_number"
+      ],
+      "result"`), []byte(`"fields": [
+        "member.card_number"
+      ],
+      "result"`), 1)
+}
+
+// history does the passes of one random history. In the fields of changed, it offers the other value. The desk with a decision has
+// no action, because vazhi accepts an action or not by the decision, and the two histories would have different items.
 func history(t *testing.T, seed int64, fields map[string][]string, declaration, graph, table []byte, changed string) (states, records [][]byte) {
 	r := rand.New(rand.NewSource(seed))
 	app := &leakyApp{draw: rand.New(rand.NewSource(seed + 1))}
@@ -80,7 +95,14 @@ func history(t *testing.T, seed int64, fields map[string][]string, declaration, 
 		Timers         []struct{ ID, Set string }
 		Router         struct{ Effect string }
 	}
+	form := map[bool]string{true: "family-form", false: "order-form"}[fields["member.branch"] != nil]
+	if bytes.Contains(declaration, []byte(`"member-form"`)) {
+		form = "member-form"
+	}
 	for sequence := 1; sequence <= 30; sequence++ {
+		if sequence == 16 {
+			declaration = otherDecision(declaration)
+		}
 		held.Facts, held.Removed, held.Timers = nil, nil, nil
 		if err := json.Unmarshal(state, &held); err != nil {
 			t.Fatal(err)
@@ -100,10 +122,10 @@ func history(t *testing.T, seed int64, fields map[string][]string, declaration, 
 		case len(held.Timers) > 0 && draw == 3:
 			due := held.Timers[r.Intn(len(held.Timers))]
 			id, source, typ, data = "timer-"+due.ID+"-"+due.Set, "host", "return-reminder", `{"timer":"`+due.ID+`","set":"`+due.Set+`"}`
-		case draw == 4 && fields["member.branch"] != nil:
+		case draw == 4 && form == "family-form":
 			typ, data = "desk-action", `{"step":"`+[]string{"renew-loan", "reserve-book", "collect-book"}[r.Intn(3)]+`","actor":"m1","tenant":"desk-1"}`
 		case draw < 6:
-			typ = map[bool]string{true: "family-form", false: "order-form"}[fields["member.branch"] != nil]
+			typ = form
 			proposals, confirms := []string{}, []string{}
 			for i, path := range paths[:1+r.Intn(2)] {
 				source := []string{"user", "user", "model"}[r.Intn(3)]
@@ -117,7 +139,7 @@ func history(t *testing.T, seed int64, fields map[string][]string, declaration, 
 			}
 			data = `{"proposals":[` + strings.Join(proposals, ",") + `],"confirms":[` + strings.Join(confirms, ",") + `]}`
 		default:
-			typ = map[bool]string{true: "family-form", false: "order-form"}[fields["member.branch"] != nil]
+			typ = form
 			group := []string{}
 			for i, path := range paths[:1+r.Intn(2)] {
 				change := `"value":"` + offer(path) + `"`
@@ -139,7 +161,10 @@ func history(t *testing.T, seed int64, fields map[string][]string, declaration, 
 		for _, e := range out.Effects {
 			var made struct {
 				ID, Kind string
-				Request  struct{ Request json.RawMessage }
+				Request  struct {
+					Calculation string
+					Request     json.RawMessage
+				}
 			}
 			if err := json.Unmarshal(e, &made); err != nil {
 				t.Fatal(err)
@@ -151,6 +176,9 @@ func history(t *testing.T, seed int64, fields map[string][]string, declaration, 
 			case "calculate":
 				n, _ := strconv.ParseInt(trace(e)[1:5], 16, 32)
 				result = fmt.Sprintf(`{"value":"%d"}`, n%100)
+				if made.Request.Calculation == "membership" {
+					result = `{"value":"` + []string{"met", "met", "not-met"}[n%3] + `"}`
+				}
 			}
 			results = append(results, made.ID+" "+result)
 		}
@@ -181,6 +209,8 @@ func TestSourcesShowEachValue(t *testing.T) {
 		"shop": {"parcel.weight": {"1", "2", "99999"}, "parcel.zone": {"1", "2"}, "parcel.note": {"a", "b"}},
 		"desk-family": {"member.branch": {"North", "South"}, "member.card_number": {"LIB0042", "LIB0043"}, "loan.fine": {"1", "2"},
 			"membership.persons": {"1", "2"}, "reservation.title": {"a", "b"}},
+		"desk-3-decided": {"member.branch": {"North", "South"}, "member.card_number": {"LIB0042", "LIB0043"}, "loan.fine": {"1", "2"},
+			"reservation.title": {"a", "b"}},
 	} {
 		files := strings.SplitN(name, "-", 2)[0]
 		declaration, graph, table := fixture(t, name+".declaration.json"), fixture(t, files+".graph.json"), fixture(t, files+".table.json")

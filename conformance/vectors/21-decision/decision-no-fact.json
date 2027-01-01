@@ -1,0 +1,20 @@
+{
+  "id": "decision-no-fact",
+  "clauses": ["Q-14", "Q-15", "M-4"],
+  "title": "The first event is an action, and the state has no fact. M-4 selects the calculation, which has no input. The pass makes the rank effect.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-decided.declaration.json", "sha256": "a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "calculations": [], "sources": {"fields": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
+  "event": {"json": {"id": "act-1", "source": "desk-app", "type": "desk-action", "time": "2027-01-02T09:01:00Z", "sequence": "1", "data": {"step": "renew-loan", "actor": "m1", "tenant": "desk-1"}}},
+  "calls": {"json": [{"output": {"decision": "allow"}}]},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "decision-other-fact",
+  "expected": {
+    "status": "ok",
+    "state": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1", "state": "pending", "event": "act-1"}], "facts": [], "proposals": [], "tasks": [], "calculations": [{"id": "membership", "declaration": "sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1", "status": "failed", "inputs": [], "marks": [], "code": "calculation-input-missing", "field": "member.branch"}], "sources": {"fields": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [""], "calculations": [{"result": "", "marks": []}]}},
+    "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1", "state": "pending", "event": "act-1"}],
+    "record": {"ottam": "record/3", "event": {"id": "act-1", "type": "desk-action", "sequence": "1"}, "event_tag": "hmac-sha256:cac10318393180c87da6d9a2a372a40eef24eb2032d19655cc849b8f297e17ec", "declaration": {"version": "1", "digest": "sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1"}, "reads": [], "calls": [{"call": "authorize", "input": {"event": "act-1", "step": "renew-loan", "actor": "m1", "tenant": "desk-1"}, "output": {"decision": "allow"}}], "effects": [{"id": "e1-1", "kind": "rank"}], "tasks": [], "facts": [], "needs": [], "codes": ["calculation-input-missing"], "calculations": [{"id": "membership", "declaration": "sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1", "status": "failed", "inputs": [], "marks": [], "code": "calculation-input-missing", "field": "member.branch"}], "from": [], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}, {"outcome": "member-known", "calculation": "membership", "status": "open"}], "action": {"step": "renew-loan", "result": "refused", "code": "vazhi-refused", "vazhi": {"status": "refused", "reason": "step-not-possible", "input": "request", "subject": {"kind": "step", "id": "renew-loan"}}}}
+  }
+}
