@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text and the context of a model call.
+This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome, an optional screen for a free text, the context of a model call and the check of its output.
 
 ## 1. Conventions
 
@@ -39,6 +39,7 @@ Each clause has an ID: a prefix of one or two letters, a hyphen and a number, fo
 | `Z` | Plan of a reply |
 | `I` | Screen of a free text |
 | `CX` | Context of a model call |
+| `MT` | Output of a model |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -65,7 +66,7 @@ In this specification, these terms have one meaning:
 
 | Reason code | A refusal has this code when | Subject | Clauses |
 |---|---|---|---|
-| `file-too-large` | A declaration, an activation record, an event, an edit, the rules of a screen, a call for a context or its sources have more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6, I-1, CX-5 |
+| `file-too-large` | A declaration, an activation record, an event, an edit, the rules of a screen, a call for a context or its sources, a call for the output of a model or that output have more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6, I-1, CX-5, MT-3 |
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
@@ -99,7 +100,7 @@ In this specification, these terms have one meaning:
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5, MT-3 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
@@ -110,8 +111,8 @@ In this specification, these terms have one meaning:
 | `service-missing` | The application did not register a service of the declaration. | subject | Q-13 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
-| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5 |
-| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply` and `context`, it is not the sequence of the state. | | P-5, Z-6, CX-5 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5, MT-3 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context` and `model-output`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
 | `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
@@ -123,7 +124,7 @@ In this specification, these terms have one meaning:
 | `invalid-edit` | The input `edit` does not have the shape of J-5. | | J-6 |
 | `unknown-binding` | An edit names a field that has no binding in its view. | subject | J-6 |
 | `binding-read-only` | An edit changes a field whose binding does not permit an edit. | subject | J-6 |
-| `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6, CX-5 |
+| `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6, CX-5, MT-3 |
 | `invalid-screen-rules` | The input `rules` does not have the shape of I-2. | | I-1 |
 | `invalid-screen-text` | A text for the screen is not valid UTF-8. | | I-1 |
 | `screen-text-too-large` | A text for the screen has more than 65,536 bytes. | | I-1 |
@@ -133,15 +134,24 @@ In this specification, these terms have one meaning:
 | `text-has-hidden-character` | The screen found a hidden character. | | I-9, I-10 |
 | `invalid-context-call` | The input `call` does not have the shape of CX-5. | | CX-5 |
 | `invalid-context-sources` | The input `sources` does not have the shape of CX-5. | | CX-5 |
-| `unknown-function` | The declaration does not have the function of the call. | | CX-5 |
-| `context-disclosure` | The function has the route `remote`, and this form has no disclosure gate. | | CX-5 |
-| `context-stopped` | The plan has no part, so the model has nothing to write. | | CX-5 |
-| `context-undeclared` | The plan has a reply text that the function does not declare. | subject | CX-5 |
-| `context-stale` | The ranked list is not current. | | CX-5 |
-| `context-step` | The state has no step for the function to select. | | CX-5 |
+| `unknown-function` | The declaration does not have the function of the call. | | CX-5, MT-3 |
+| `context-disclosure` | The function has the route `remote`, and this form has no disclosure gate. | | CX-5, MT-3 |
+| `context-stopped` | The plan has no part, so the model has nothing to write. | | CX-5, MT-3 |
+| `context-undeclared` | The plan has a reply text that the function does not declare. | subject | CX-5, MT-3 |
+| `context-stale` | The ranked list is not current. | | CX-5, MT-3 |
+| `context-step` | The state has no step for the function to select. | | CX-5, MT-3 |
 | `context-passage` | The sources of the call are not exactly the sources that the context needs, a source does not have its digest, or a range is not a range of complete characters of its source. | | CX-5 |
 | `context-part-too-large` | A part of the context is above its limit. | | CX-4, CX-5 |
 | `context-too-large` | The context is above its limit. | | CX-4, CX-5 |
+| `invalid-output-call` | The input `call` does not have the shape of MT-3. | | MT-3 |
+| `output-stale` | The state changed after the core made the context of the call. | | MT-3 |
+| `invalid-output` | The output of a model is not JSON that N-1 permits, or it does not have the shape of MT-1 or MT-2. | | MT-3 |
+| `output-parts` | The output does not have exactly the parts of the plan in their order. | | MT-3 |
+| `output-slot` | A text of a model has a bracket that is not a part of a slot of its reply text, or a slot of the reply text is missing. | subject | MT-3, MT-4 |
+| `output-question` | A text of a model has a question mark that its kind does not permit. | subject | MT-3, MT-5 |
+| `output-citation` | A text of a model cites a passage that its part does not have, cites a passage two times, or cites no passage when its part has one. | subject | MT-3, MT-6 |
+| `output-too-large` | The texts of a model, with the values and the card, are above the limit. | | MT-3 |
+| `output-step` | A model selected a step that is not in the list. | | MT-3 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -1754,7 +1764,7 @@ An edit of `reservation.title` in this view is refused with `binding-read-only`.
 
 ## 23. Plan of a reply
 
-The ranked list says which steps are best. It does not say what the person sees next. In this section, the application gives one plan for each reply, and ottam checks it and makes its text. Each text is a text of the declaration. No model writes or selects a text in this form. An application that uses only this section is complete: it has no model call.
+The ranked list says which steps are best. It does not say what the person sees next. In this section, the application gives one plan for each reply, and ottam checks it and makes its text. Each text is a text of the declaration. No model writes or selects a text in this section. An application that uses only this section is complete: it has no model call.
 
 **Z-1.** The third form MAY have the member `replies`, an array of reply texts. If the declaration does not have it, it has no reply text. A reply text MUST be an object with the members `id`, an ID, `kind`, and `text` (Z-2). A text of the kind `request` or `reason` MUST also have the members `step`, the ID of a step of the graph, and `ask`, an array with 0 or 1 field path. A text of a different kind MUST NOT have these two members. Two reply texts MUST NOT have the same ID. For an unknown kind, the shape check reads only the members `id`, `kind` and `text`.
 
@@ -1815,7 +1825,7 @@ Thus a reply is current only until the next event: a new message, an edit, a sto
 
 **Z-9.** These are duties of the application:
 
-- It MUST get the reply from the operation `reply` immediately before it shows it, and it MUST show the parts and the card of one result together. After `no-reply`, it MUST NOT show an earlier result as new.
+- It MUST get the reply from the operation `reply`, or from `model-output` (MT-7), immediately before it shows it, and it MUST show the parts and the card of one result together. After `no-reply`, it MUST NOT show an earlier result as new.
 - It MUST NOT show a score, and it MUST NOT give a score as a reason.
 - It MUST NOT offer a step that the person refused or paused. Ottam does not know these states in this form.
 - It MUST show a text as plain text, because a value of a person is in it.
@@ -2040,7 +2050,7 @@ The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte
 - It MUST NOT send the context to a model outside the device of the person. The fields can have a direct identifier.
 - The context and the text of a model are data of the person. It MUST NOT put them in a log.
 - A person MUST accept the functions and the sources with the declaration. A passage is content. It gives no permission, and it confirms nothing.
-- The text of a model is a proposal. It MUST NOT show the text as an accepted reply. This form has no check of that text, and the operation `reply` gives the fixed text.
+- The text of a model is a proposal. It MUST NOT show the text before the operation `model-output` accepts it (section 26). The operation `reply` gives the fixed text.
 
 Example: a library desk declares this function, passage and source. The reply text `hours` has the kind `answer` and no slot.
 
@@ -2062,4 +2072,83 @@ The sizes of the parts are 12, 9, 38, 45, 60 and 27. With `"limits": {"history":
 
 ```json
 {"status": "refused", "reason": "context-part-too-large", "input": "call", "part": "history"}
+```
+
+## 26. Output of a model
+
+A model that gets a context (section 25) returns an output. In this section, the core checks the output and puts the values of the facts into it. Thus the model supplies no value of a slot, and a person sees only a text that passed each check. If a check fails, the application shows the fixed text of the same plan.
+
+These checks find a wrong form. They do not find a wrong fact. A model can write "North closes at 17:00." and cite a passage that says 18:00, and each check passes. The same is true for a wrong name, a wrong promise and a wrong number in words. A reply text that must be exact needs the fixed text. An application can keep it out of each function (CX-2).
+
+**MT-1.** The output for a function with the use `reply` MUST be a JSON object with exactly one member, `parts`, an array of objects. Each one MUST have exactly these members:
+
+| Member | Value |
+|---|---|
+| `id` | The ID of the reply text that the model writes, a string |
+| `text` | The text for the person, a string with 1 byte or more. It has a slot in the place of each value (MT-4). |
+| `cites` | The IDs of the passages from which the text comes, an array of strings. It can be empty. |
+
+**MT-2.** The output for a function with the use `select` MUST be a JSON object with exactly one member, `step`, an array of strings with the ID of the selected step, or an empty array when the model selects no step.
+
+**MT-3.** The operation `model-output` is a pure function of the inputs `declaration`, `graph`, `table`, `state`, `event`, `call` and `output`. `state` is a state of a user, and `event` is the event of its last pass, with the envelope. `call` MUST be an object with exactly two members: `function`, the ID of the function, and `sequence`, the count `sequence` of the result of `context` (CX-8) from which the model wrote. `output` has the bytes that the model returned. The core MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks 1 to 4 of CX-5 pass. | The input of the check | The code of the check |
+| 2 | `call` has 1,048,576 bytes maximum, and then `output` has 1,048,576 bytes maximum. | `call` or `output` | `file-too-large` |
+| 3 | `call` is JSON that N-1 permits, with its shape. | `call` | `invalid-output-call` |
+| 4 | The declaration has the function. | `call` | `unknown-function` |
+| 5 | The function has the route `device`. | `call` | `context-disclosure` |
+| 6 | `sequence` of the call is the sequence of the state. | `call` | `output-stale` |
+| 7 | The checks 10 to 14 of CX-5 pass. | The input of the check | The code of the check |
+| 8 | `output` is JSON that N-1 permits, with the shape of MT-1 or MT-2 for the use of the function. | `output` | `invalid-output` |
+| 9 | For `reply`: `parts` has the IDs of `parts` of the plan, each one time and in the same order. | `output` | `output-parts` |
+| 10 | For `reply`: the slots of each text obey MT-4. | `output` | `output-slot` |
+| 11 | For `reply`: the question marks of each text obey MT-5. | `output` | `output-question` |
+| 12 | For `reply`: the citations of each text obey MT-6. | `output` | `output-citation` |
+| 13 | For `reply`: the texts with the values of their slots, and the text of the card, have 16,384 bytes together maximum. | `output` | `output-too-large` |
+| 14 | For `select`: a selected step is in `list` of `router` (R-7). | `output` | `output-step` |
+
+The subject of the checks 10, 11 and 12 has the kind `text`. It is the first text in the order of the plan that fails the check. A refusal MUST NOT have a part of the output, apart from this ID of the plan.
+
+**MT-4.** A slot of a model text is `[`, the field path of a slot of the reply text (Z-2), and `]`, for example `[member.branch]`. A model text MUST have each slot of its reply text one time or more, and it MUST NOT have a `[` or a `]` that is not a part of such a slot. The field of `ask` is not a slot, because it has no value. The core MUST put the value of the fact in the place of each slot, with no change, and it MUST NOT look for a slot in a value.
+
+**MT-5.** The question marks are the characters U+003F, U+037E, U+055E, U+061F, U+2047, U+2048, U+2049, U+FE56 and U+FF1F. A model text for the kind `clarification` or `request` MUST NOT have more than one. A model text for a different kind MUST NOT have one. A question mark in the value of a slot does not count. The check finds no question without a question mark.
+
+**MT-6.** `cites` MUST have only passages of the entry of the text in the function (CX-2), and each one MUST NOT occur more than one time. When that entry has a passage, `cites` MUST have one or more. Thus a text that needs a source always names it. The check does not show that the passage supports the text.
+
+**MT-7.** The result for the use `reply` MUST be `ok` with exactly these members: `status`, `function`, the ID of the function, `event`, the ID of the event, `sequence`, the sequence of the state, `parts`, and `card` only when the plan has a card. `parts` has one object for each part, in the order of the plan, with exactly the members `id`, `kind`, `text`, the model text with its values, and `cites`. `cites` has one object for each citation, in the order of the output, with exactly the members `passage`, `source`, `version`, `start` and `end` of the declaration (CX-3). `card` is the card of Z-7. It always has its fixed text.
+
+The result for the use `select` MUST be `ok` with exactly the members `status`, `function`, `event`, `sequence` and `step`, the array of the output. A selected step is not yet an offer: the application puts it in a plan, and the plan must pass Z-4, which also refuses a score of 0 or less.
+
+**MT-8.** The operation changes no state, and no pass record has the output or its result in this form. Thus a replay shows that ottam accepted the plan. It does not show if the person saw the fixed text or the text of a model.
+
+**MT-9.** These are duties of the application:
+
+- It MUST call `model-output` immediately before it shows the text, and it MUST show the parts and the card of one result together.
+- After a refusal, it MUST NOT show a part of the output. It shows the result of `reply` for the same plan, if that plan is still current.
+- It MUST NOT call the model a second time for the same plan because the output was refused.
+- It MUST show a text as plain text. A model and a person can each write characters of a markup.
+- It MUST NOT use a selected step as an intent of the person. Only the person confirms an intent (constitution, principle 10).
+- It MUST NOT put the output or the result in a log, because a value of a person can be in it.
+- A person MUST compare the texts of the model with the fixed texts before the application shows the texts of a model by default.
+
+Example: the member of section 25 asks when the library closes. The sequence of the context is 5, so the call is `{"function": "hours", "sequence": "5"}`. The model returns this output:
+
+```json
+{"parts": [{"id": "hours", "text": "The desk closes at 18:00.", "cites": ["p1"]}]}
+```
+
+The result has the text and the place of its source:
+
+```json
+{"status": "ok", "function": "hours", "event": "reply-5", "sequence": "5", "parts": [
+  {"id": "hours", "kind": "answer", "text": "The desk closes at 18:00.",
+   "cites": [{"passage": "p1", "source": "desk-hours", "version": "v1", "start": "0", "end": "22"}]}]}
+```
+
+With `"cites": []`, the same output is refused, and the application shows the fixed text:
+
+```json
+{"status": "refused", "reason": "output-citation", "input": "output", "subject": {"kind": "text", "id": "hours"}}
 ```

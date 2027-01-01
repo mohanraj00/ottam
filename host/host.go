@@ -549,6 +549,22 @@ func (h *Host) Reply(ctx context.Context) (core.Result, bool, error) {
 // the current message, and sources is a JSON array with the text of each source that the call needs. Data of the result has the exact
 // bytes for the model. A refusal is a result and not an error. The host calls no model. Call Context immediately before the model.
 func (h *Host) Context(ctx context.Context, call, sources []byte) (core.Result, error) {
+	return h.withLast(ctx, func(state, event []byte) core.Result {
+		return core.Context(h.c.Declaration, h.c.Graph, h.c.Table, state, event, call, sources)
+	})
+}
+
+// ModelOutput checks the output of a model for a context (MT-3). call is a JSON object with the function and the sequence of the
+// result of Context, and output has the bytes that the model returned. The JSON of the result has the members of MT-7. A refusal is
+// a result and not an error: show the result of Reply. Call ModelOutput immediately before the page shows the text.
+func (h *Host) ModelOutput(ctx context.Context, call, output []byte) (core.Result, error) {
+	return h.withLast(ctx, func(state, event []byte) core.Result {
+		return core.ModelOutput(h.c.Declaration, h.c.Graph, h.c.Table, state, event, call, output)
+	})
+}
+
+// withLast does an operation of the core on the state and on the event of its last pass.
+func (h *Host) withLast(ctx context.Context, operation func(state, event []byte) core.Result) (core.Result, error) {
 	if err := h.turn.lock(ctx); err != nil {
 		return core.Result{}, err
 	}
@@ -562,7 +578,7 @@ func (h *Host) Context(ctx context.Context, call, sources []byte) (core.Result, 
 	if err != nil {
 		return core.Result{}, err
 	}
-	return core.Context(h.c.Declaration, h.c.Graph, h.c.Table, state, event, call, sources), nil
+	return operation(state, event), nil
 }
 
 // lastEvent gives the event of the last pass of the state. The store has no event before the first pass and after a withdrawal.
