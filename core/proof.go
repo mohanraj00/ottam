@@ -10,6 +10,7 @@ const (
 	proofConfirmed = "confirmed"
 	proofDecided   = "decided"
 	periodOnce     = "once"
+	periodRepeated = "repeated"
 )
 
 // service is a service of the declaration (Q-3).
@@ -50,7 +51,8 @@ func proofShape(rule value) bool {
 func proofKnown(rule value) bool {
 	p, _ := rule.get("proof")
 	kind := p.text("kind")
-	return (kind == proofSaved || kind == proofConfirmed || kind == proofDecided) && p.text("period") == periodOnce
+	return (kind == proofSaved || kind == proofConfirmed || kind == proofDecided) && p.text("period") == periodOnce ||
+		kind == proofConfirmed && p.text("period") == periodRepeated
 }
 
 // pair gives the pair of Q-5 in its order: an ID has no byte that is smaller than the separator.
@@ -114,6 +116,26 @@ func (p *pass) rankDecisions() {
 	if p.settled || slices.ContainsFunc(p.d.calcs, func(c calculation) bool { return p.d.isDecision(c.id) && p.selects(c) }) {
 		p.rank(p.event)
 	}
+}
+
+// newPeriod is the pass of an event that starts a new period (Q-18). It tells if the event is accepted.
+func (p *pass) newPeriod() bool {
+	outcome, key := p.e.data.text("outcome"), p.e.data.text("proof")
+	code := "period-not-possible"
+	if at := slices.IndexFunc(p.d.needs, func(r needRule) bool { return r.outcome == outcome && r.period == periodRepeated }); at >= 0 {
+		code = "period-not-current"
+		if e := p.s.proofOf(outcome, p.d.needs[at].service); e != nil && e.status == "proved" && e.key == key {
+			gone := e.pair()
+			p.s.proofs = slices.DeleteFunc(p.s.proofs, func(o proof) bool { return o.pair() == gone })
+			p.proved, code = true, ""
+		}
+	}
+	result := obj("outcome", outcome, "proof", key, "result", "accepted")
+	if code != "" {
+		result = result.with("result", str("refused")).with("code", str(code))
+	}
+	p.period = &result
+	return code == ""
 }
 
 // waitingSteps gives each step that meets an outcome with the status waiting, in byte order, and the union of the sets of
@@ -184,7 +206,7 @@ func (p *pass) serve(rule needRule, task string) {
 	}
 	from := union(sets...)
 	p.effect(effect{kind: "service", task: task, from: from, request: obj("service", rule.service, "outcome", rule.outcome,
-		"period", periodOnce, "key", key, "inputs", inputs)})
+		"period", rule.period, "key", key, "inputs", inputs)})
 	*held = proof{outcome: rule.outcome, service: rule.service, status: "waiting", key: key, effect: p.made[len(p.made)-1].id,
 		declaration: p.d.digest, from: from}
 	p.proved = true
@@ -372,7 +394,9 @@ func CheckPending(declaration, graph, table, state []byte) Result {
 			continue // F-10: an effect of a different declaration gets no call.
 		}
 		name := e.request.text("service")
-		agrees := slices.ContainsFunc(d.needs, func(n needRule) bool { return n.outcome == e.request.text("outcome") && n.service == name })
+		agrees := slices.ContainsFunc(d.needs, func(n needRule) bool {
+			return n.outcome == e.request.text("outcome") && n.service == name && n.period == e.request.text("period")
+		})
 		paths := []string{}
 		for _, in := range e.request.list("inputs") {
 			paths = append(paths, in.text("field"))

@@ -1,0 +1,16 @@
+{
+  "id": "intake-period-date",
+  "clauses": ["E-3", "E-6", "Q-17"],
+  "title": "The event has a date. Ottam reads no date of a period.",
+  "operation": "intake",
+  "declaration": {"file": "fixtures/desk-3-repeated.declaration.json", "sha256": "4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "event": {"json": {"id": "period-7", "source": "desk-app", "type": "desk-period", "data": {"outcome": "loan-renewed", "proof": "e4-1", "until": "2027-12-31"}}},
+  "pair": "intake-period-ok",
+  "expected": {
+    "status": "refused",
+    "reason": "invalid-event",
+    "input": "event"
+  }
+}

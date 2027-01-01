@@ -32,6 +32,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-replies.declaration.json` | The declaration `desk-3` with an event type of the kind `reply` and ten reply texts. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
+| `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
 | `desk-no-collect.table.json` | The table of fixture A with no entry for the step `collect-book`. Vazhi refuses it. |
 | `desk.activation.json` | The activation record of `desk.declaration.json`. |
 | `shop.graph.json`, `shop.table.json` | The vazhi files of the toy shop: the outcomes `parcel-known` and `parcel-sent`, and the step `send-parcel`. |
@@ -53,6 +54,7 @@ These digests occur in the vectors:
 | `desk-3-replies.declaration.json` | `sha256:1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
+| `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |
 | `desk-no-collect.table.json` | `sha256:a9827ac7ad29cc2597ae6df1f03ee1ad4f957e7ca98ef6211bd166630be61fb6` |
 | `shop.graph.json` | `sha256:4408dfb461fb5425543363a167665491905221c0e6d4264a656933e4b0222939` |
 | `shop.table.json` | `sha256:d20250af61658c4adfe9b08cc1e5f10f561076a366c11de5ea05556177f6955e` |

@@ -20,6 +20,7 @@ type needRule struct {
 	fields      []string
 	service     string // Only with the proof confirmed (Q-2).
 	calculation string // Only with the proof decided (Q-14).
+	period      string // Only with the proof confirmed (Q-2, Q-17).
 }
 
 type eventType struct {
@@ -346,7 +347,7 @@ func unknownKind(top value) *refusal {
 		return refuseSubject("unknown-kind", "declaration", "task", id.id)
 	}
 	for _, e := range top.list("events") {
-		if !eventKinds[e.text("kind")] && !(e.text("kind") == "reply" && top.text("ottam") == thirdForm) {
+		if !eventKinds[e.text("kind")] && !((e.text("kind") == "reply" || e.text("kind") == "period") && top.text("ottam") == thirdForm) {
 			id.add(e.text("type"))
 		}
 	}
@@ -709,7 +710,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	for _, n := range top.list("needs") {
 		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")})}
 		if p, _ := n.get("proof"); p.text("kind") == proofConfirmed {
-			rule.service = p.text("service")
+			rule.service, rule.period = p.text("service"), p.text("period")
 			if _, has := d.services[rule.service]; !has {
 				unknownService.add(rule.service)
 			}
