@@ -1,8 +1,13 @@
 # Run the checks that AGENTS.md names.
 PYTHON ?= python3
 GO ?= go
+NODE ?= node
+# The folder with wasm_exec.js of the Go tool chain.
+WASM = $(shell $(GO) env GOROOT)/lib/wasm
+# The flags remove the file paths, the version control data and the symbol table from a WebAssembly build.
+WASM_BUILD = GOOS=js GOARCH=wasm $(GO) build -trimpath -buildvcs=false -ldflags=-s
 
-.PHONY: check check-conformance
+.PHONY: check check-conformance check-browser browser-record
 # The requirement map, the vector set and the tests of the runner, then the tests of the core and of the host, and the vectors of the core.
 check-conformance:
 	$(PYTHON) -B -m unittest discover -s tests
@@ -16,7 +21,7 @@ check-conformance:
 	$(PYTHON) -B conformance/run.py --command .build/ottam-conform --out /dev/null
 	cd host && $(GO) test ./...
 
-check: check-conformance
+check: check-conformance check-browser
 	$(PYTHON) -B tools/check_project.py
 	@# The module of the core has one requirement, the vazhi core (constitution, principle 14).
 	cd core && test "$$($(GO) list -m all)" = "$$(printf 'github.com/mohanraj00/ottam/core\ngithub.com/mohanraj00/vazhi/core v0.2.0')"
@@ -35,3 +40,23 @@ check: check-conformance
 	cmp examples/library-desk/table.json conformance/fixtures/desk.table.json
 	cmp examples/library-desk/activation.json conformance/fixtures/desk.activation.json
 	$(GO) run -C examples/library-desk . | cmp - examples/library-desk/expected.txt
+
+# The browser form of the host (host/browser/README.md). The check needs Node.js and Chrome or Chromium.
+check-browser:
+	cd host && GOOS=js GOARCH=wasm $(GO) vet ./browser
+	@# Two builds of the same source have the same bytes.
+	cd host && $(WASM_BUILD) -o ../.build/ottam.wasm ./browser
+	cd host && $(WASM_BUILD) -o ../.build/ottam-2.wasm ./browser
+	cmp .build/ottam.wasm .build/ottam-2.wasm
+	@# The core must also pass each vector as WebAssembly. Go puts the environment in the memory of the program, which has a limit for it.
+	cd core && $(WASM_BUILD) -o ../.build/ottam-conform.wasm ./cmd/ottam-conform
+	$(PYTHON) -B conformance/run.py --jobs 4 --out /dev/null \
+		--command "env -i $(shell command -v $(NODE)) $(WASM)/wasm_exec_node.js .build/ottam-conform.wasm"
+	OTTAM_WASM=.build/ottam.wasm OTTAM_WASM_EXEC=$(WASM)/wasm_exec.js $(NODE) --test --test-force-exit host/browser/host.test.mjs
+	OTTAM_WASM=.build/ottam.wasm OTTAM_WASM_EXEC=$(WASM)/wasm_exec.js $(PYTHON) -B host/browser/test_page.py
+
+# The record of the size and of the start time. Set BROWSER to the path of Chrome or Chromium.
+browser-record:
+	cd host && $(WASM_BUILD) -o ../.build/ottam.wasm ./browser
+	$(PYTHON) -B host/browser/make_page.py .build/ottam.wasm $(WASM)/wasm_exec.js .build/measure.html --measure
+	$(NODE) host/browser/measure.mjs .build/measure.html .build/ottam.wasm "$(BROWSER)"
