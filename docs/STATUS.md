@@ -64,6 +64,12 @@ After a stop, the first `Step` of the new writer gives a result to each effect t
 
 The host has no delivery channel (T-7): the host records each delivery request in the store and gives the result `delivered`. The host has no network connection.
 
+### Browser
+
+[host/browser/](../host/browser/README.md) is the host for a page or a worker of a web browser (#14). One WebAssembly build has the host, the ottam core and the vazhi core, and a JavaScript caller starts it. The store is in memory only, so a reload of the page ends the data. `make check` runs each vector with the core as WebAssembly, the tests of the caller and a page in a headless browser with no network.
+
+The build has 1.9 MB with gzip. On one server machine, the start took 46 ms in headless Chrome. The measurement on a phone is not done.
+
 ## Example
 
 [examples/library-desk/](../examples/library-desk) is the example of the [quickstart](QUICKSTART.md) (#12). It runs four passes in one process and replays each pass. It calls no model, and it opens no network connection. Its four data files are the fixtures of the conformance vectors. `make check` runs the example and compares its output with `expected.txt`.
@@ -76,7 +82,7 @@ After the tags of `v0.1.0`, of `v0.2.0` and of `v0.3.0`, a module outside this r
 
 ## Next
 
-- Stage 2 (#14): an example of the link with the components of mugham, the browser host with a store in memory, and then the store on a device. The rest of #50 is also in this stage.
+- Stage 2: an example of the link with the components of mugham, the store on a device, and the measurement of the browser host on a phone (#14). The rest of #50 is also in this stage.
 
 ## Not yet done
 

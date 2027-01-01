@@ -23,6 +23,8 @@ Each release has an entry. The newest entry is first.
 - The example `examples/library-desk/reply/` shows three replies with fixed text.
 - The set has 673 conformance vectors. 72 of them show the proof of an outcome, 47 show the link, and 81 show the plan of a reply. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
+- New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
+- `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).
 
 ## v0.3.0
 
