@@ -1,0 +1,10 @@
+{
+  "id": "screen-identifier-permitted",
+  "clauses": ["I-6"],
+  "title": "The digits are a permitted number, and it has no effect on a form.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "My card is LIB2026"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-identifier", "input": "text"}
+}

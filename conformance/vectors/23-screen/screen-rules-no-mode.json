@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-no-mode",
+  "clauses": ["I-2"],
+  "title": "There is no default for the mode.",
+  "operation": "screen",
+  "rules": {"json": {"digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

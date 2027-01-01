@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-not-json",
+  "clauses": ["I-1"],
+  "title": "The rules are not JSON.",
+  "operation": "screen",
+  "rules": {"text": "{"},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

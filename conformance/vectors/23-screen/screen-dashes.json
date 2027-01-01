@@ -1,0 +1,10 @@
+{
+  "id": "screen-dashes",
+  "clauses": ["I-4"],
+  "title": "The separators are an en dash, a figure dash, a minus sign and a low line. The number has 10 digits.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "55\u201355\u201212\u221234_56"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

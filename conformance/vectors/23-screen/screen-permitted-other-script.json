@@ -1,0 +1,10 @@
+{
+  "id": "screen-permitted-other-script",
+  "clauses": ["I-5"],
+  "title": "The full-width year is not equal to the permitted 2027, so the limit 1 finds it.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "1", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "\uff12\uff10\uff12\uff17"},
+  "pair": "screen-strict-permitted",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

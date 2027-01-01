@@ -1,0 +1,9 @@
+{
+  "id": "screen-letters-between",
+  "clauses": ["I-4", "I-5"],
+  "title": "The word pens is between the two numbers, so each one has 3 digits.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "I have 120 pens, 345 books"},
+  "expected": {"status": "ok", "text": "I have 120 pens, 345 books", "removed": []}
+}

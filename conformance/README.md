@@ -70,7 +70,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply` or `edit`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `edit` or `screen`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -85,6 +85,7 @@ The inputs of each operation have these names. The specification uses the same n
 | `view` | `declaration`, `graph`, `table`, `state`, and `view`, the bytes of the ID of a view | J-3 |
 | `reply` | `declaration`, `graph`, `table`, `state`, `event` | Z-6 |
 | `edit` | `declaration`, `graph`, `table`, `edit` | J-6 |
+| `screen` | `rules`, and `text`, the bytes of a free text | I-1 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `pass-3` | The inputs of `pass-2` | V-1 |

@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-first",
+  "clauses": ["I-1"],
+  "title": "The rules and the text have a fault. The check of the rules comes first.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "warn", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"base64": "/w=="},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}

@@ -1,0 +1,10 @@
+{
+  "id": "screen-second-screen",
+  "clauses": ["I-10"],
+  "title": "The form LIB#### matches, and the number has 6 digits with the limit 16. In the new text, the form FIER## matches the end of the mark and 12. The second screen refuses.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "16", "permitted": ["2026", "2027"], "identifiers": ["LIB####", "FIER##"]}},
+  "text": {"text": "LIB0042 12"},
+  "pair": "screen-identifier-inside-word",
+  "expected": {"status": "refused", "reason": "text-has-identifier", "input": "text"}
+}

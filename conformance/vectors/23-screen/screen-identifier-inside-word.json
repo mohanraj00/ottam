@@ -1,0 +1,9 @@
+{
+  "id": "screen-identifier-inside-word",
+  "clauses": ["I-6"],
+  "title": "The form matches inside a longer word and a longer number.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "card12LIB0042x"},
+  "expected": {"status": "ok", "text": "card12[identifier]x", "removed": ["identifier"]}
+}

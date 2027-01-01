@@ -1,0 +1,10 @@
+{
+  "id": "screen-strict-number",
+  "clauses": ["I-2", "I-5"],
+  "title": "With the limit 1, one digit that is not permitted is a finding.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "1", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "I want 3 books"},
+  "pair": "screen-strict-permitted",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

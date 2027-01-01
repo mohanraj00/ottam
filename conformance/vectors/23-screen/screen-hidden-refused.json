@@ -1,0 +1,10 @@
+{
+  "id": "screen-hidden-refused",
+  "clauses": ["I-8", "I-9"],
+  "title": "The text has the character U+200B.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my\u200b book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-hidden-character", "input": "text"}
+}

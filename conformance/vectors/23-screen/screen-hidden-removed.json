@@ -1,0 +1,9 @@
+{
+  "id": "screen-hidden-removed",
+  "clauses": ["I-8", "I-10"],
+  "title": "The type replaces the hidden character.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my\u200b book"},
+  "expected": {"status": "ok", "text": "Renew my[hidden] book", "removed": ["hidden"]}
+}

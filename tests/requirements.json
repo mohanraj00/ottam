@@ -593,6 +593,43 @@
         "text": "It MUST get the reply from the operation `reply` immediately before it shows it, and it MUST show the parts and the card of one result together.",
         "reason": "The page is code of the application. Ottam gives the text and the card of the current reply, and it does not see the page. The clause has five more duties: no score, no step that the person refused, plain text, no value in the ID of a text, and the acceptance of the texts by a person."
       }
+    },
+    "I-4": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "core/screen_test.go::TestScreenUnicodeVersion"
+        },
+        {
+          "tier": "vector",
+          "test": "screen-other-digits"
+        },
+        {
+          "tier": "vector",
+          "test": "screen-joiner"
+        }
+      ],
+      "fault": "A Go release has the tables of a different Unicode version. TestScreenUnicodeVersion compares the version with 17.0.0. The two vectors show the classes digit and joiner."
+    },
+    "I-11": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "core/screen_test.go::TestScreenResults"
+        },
+        {
+          "tier": "vector",
+          "test": "screen-two-removed"
+        }
+      ],
+      "fault": "A refusal has a part of the text or a position. TestScreenResults compares the bytes of each refusal of 50,000 texts with the four fixed refusals."
+    },
+    "I-12": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST give the function or the remote call the text of the result, and not the text that the person wrote.",
+        "reason": "The application calls the function, and ottam does not see that call in this form. The clause has four more duties: the screen of the texts of one request together, what the application can say to the person, the view of a changed text, and the acceptance of the rules."
+      }
     }
   }
 }

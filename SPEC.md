@@ -2,7 +2,7 @@
 
 Status: draft. The [constitution](CONSTITUTION.md) has authority over this specification. This specification has authority over each implementation.
 
-This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations and the proof of an outcome.
+This document defines the three forms of the declaration (`declaration/1`, `declaration/2` and `declaration/3`), their check, the activation record, the event, the queue, the pass, the effects, the timers, the notifications, the admission gate, the needs, the tasks, the router call, the action check, the pass record, the replay, the local calculations, the proof of an outcome and an optional screen for a free text.
 
 ## 1. Conventions
 
@@ -37,6 +37,7 @@ Each clause has an ID: a prefix, a hyphen and a number, for example `D-3`. A cla
 | `Q` | Proof of an outcome |
 | `J` | Link between the facts and the UI |
 | `Z` | Plan of a reply |
+| `I` | Screen of a free text |
 
 A paragraph that starts with "Example" or "Note" is not normative. The domain of each example is a library desk.
 
@@ -63,7 +64,7 @@ In this specification, these terms have one meaning:
 
 | Reason code | A refusal has this code when | Subject | Clauses |
 |---|---|---|---|
-| `file-too-large` | A declaration, an activation record, an event or an edit has more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6 |
+| `file-too-large` | A declaration, an activation record, an event, an edit or the rules of a screen have more than 1,048,576 bytes. | | C-2, H-3, E-3, J-6, I-1 |
 | `invalid-json` | A declaration is not JSON that N-1 permits. | | N-1, C-2 |
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
@@ -117,6 +118,13 @@ In this specification, these terms have one meaning:
 | `unknown-binding` | An edit names a field that has no binding in its view. | subject | J-6 |
 | `binding-read-only` | An edit changes a field whose binding does not permit an edit. | subject | J-6 |
 | `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6 |
+| `invalid-screen-rules` | The input `rules` does not have the shape of I-2. | | I-1 |
+| `invalid-screen-text` | A text for the screen is not valid UTF-8. | | I-1 |
+| `screen-text-too-large` | A text for the screen has more than 65,536 bytes. | | I-1 |
+| `text-has-identifier` | The screen found a declared form of an identifier. | | I-9, I-10 |
+| `text-has-address` | The screen found an `@`. | | I-9, I-10 |
+| `text-has-number` | The screen found a number that the rules do not permit. | | I-9, I-10 |
+| `text-has-hidden-character` | The screen found a hidden character. | | I-9, I-10 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -725,7 +733,7 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 
 **A-15.** The pass of a submission MUST do the admission first. Then it gives the event to the listeners of its type (P-10).
 
-**A-16.** Section 22 gives the link between a fact and a component of the UI. These parts are for a later form: the admission of facts from a document, and the screen of chat text for identifiers.
+**A-16.** Section 22 gives the link between a fact and a component of the UI. Section 24 gives an optional screen for the text of a chat. These parts are for a later form: the admission of facts from a document, and the link between the screen and a request to a model.
 
 **A-17.** A submission of the group form (E-7) has one group of changes. The gate MUST admit all changes of the group or none. The rules of A-4 and A-9 for separate proposals and for confirmations are only for the other form. For a group, the gate MUST do these checks in this order. It MUST do each check for each change and, for the checks 1 and 2, for each entry of `checks`. If a check fails one time or more, the gate does not do the next check, and it refuses the group.
 
@@ -1809,3 +1817,94 @@ The plan has no request, so the reply asks nothing. The card shows the step and 
 ```
 
 The member presses the card. The next plan has the part `title-request` and the same card. If the member changes the branch before the application shows a reply, the state has a later sequence, and the operation gives `no-reply`.
+
+## 24. Screen of a free text
+
+A person can write anything in a chat message. The admission gate and a declared field do not read free words. In this section, the application gives a text and its rules, and the core finds some written forms in the text: a long number, a declared form of an identifier, an `@` and a hidden character. The application can use this screen before a function or a remote call gets the text. It can also use its own screen.
+
+The screen has no model. It cannot find the name of a person, an address in words, a number in words or a description that identifies a person.
+
+**I-1.** The operation `screen` is a pure function of the inputs `rules` and `text`, the bytes of one text. It needs no declaration and no state, and it is not a part of a pass. The core MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The rules have 1,048,576 bytes maximum. | `rules` | `file-too-large` |
+| 2 | The rules are JSON that N-1 permits, with the shape of I-2. | `rules` | `invalid-screen-rules` |
+| 3 | The text has 65,536 bytes maximum. | `text` | `screen-text-too-large` |
+| 4 | The text is valid UTF-8. | `text` | `invalid-screen-text` |
+| 5 | The text passes the screen (I-9 and I-10). | `text` | The code of I-9 |
+
+**I-2.** The rules MUST be an object with exactly four members. There is no default.
+
+| Member | Value |
+|---|---|
+| `mode` | `refuse` or `remove` |
+| `digits` | A count from 1 to 16: the smallest number of digits that makes a finding (I-5). With `1`, the screen finds each number that is not permitted. |
+| `permitted` | An array of 0 to 256 strings, each with 1 to 64 characters from `0` to `9`. No string is in it two times. |
+| `identifiers` | An array of 0 to 64 forms (I-6). No form is in it two times. |
+
+A form MUST be a string of 4 to 64 characters. Each one MUST be a letter from `a` to `z` or from `A` to `Z`, a digit from `0` to `9`, or the character `#`, and one character or more MUST be `#`.
+
+**I-3.** First, the core MUST make the normal text. Each sequence of characters with the property `White_Space` becomes one space (U+0020), and the text has no space at its start and at its end. No other character changes. The screen reads the normal text, and each text in a result comes from it.
+
+**I-4.** The screen MUST use the general categories and the property `White_Space` of Unicode 17.0.0. Each character of the normal text has one class. The first row that applies gives the class.
+
+| Class | Characters |
+|---|---|
+| joiner | U+200C, U+200D, U+200E, U+200F, U+FE0E and U+FE0F. Some scripts and some emoji need them. |
+| hidden | The categories `Cc`, `Cf` and `Co`, and U+034F, U+115F, U+1160, U+17B4, U+17B5, U+180B to U+180D, U+180F, U+3164, U+FE00 to U+FE0D, U+FFA0 and U+E0100 to U+E01EF |
+| digit | The categories `Nd`, `Nl` and `No`. Thus a digit of each script, a circled digit, a superscript and a fraction are each one digit. |
+| letter | The category `L` |
+| mark | The category `M` |
+| separator | Each other character, for example a space, a hyphen, a dash, a full stop and a symbol |
+
+Two characters are connected when the normal text has no letter and no digit between them, and 3 separators maximum. A joiner, a mark and a hidden character do not count.
+
+**I-5.** A number is a longest sequence that starts with a digit and ends with a digit, in which each digit is connected to the next one. A part of a number is a longest sequence of its digits with no separator between them. A part is permitted when its digits are equal to a string of `permitted`. Only the characters from `0` to `9` are equal to a character of `permitted`. A number is a finding of the type `number` when its parts that are not permitted have together `digits` digits or more. The finding is the complete number, with its permitted parts.
+
+**I-6.** A form of `identifiers` matches a sequence of characters of the normal text when each character of the form matches the next one and each character is connected to the next one. `#` matches each digit. A digit of the form matches the same digit from `0` to `9` or from U+FF10 to U+FF19. A letter of the form matches the same letter, with no difference between a capital letter and a small letter, in ASCII or from U+FF21 to U+FF3A and from U+FF41 to U+FF5A. Each match is a finding of the type `identifier`, also inside a longer word or a longer number. `permitted` has no effect on it.
+
+**I-7.** Each word of the normal text that has U+0040 (`@`), U+FE6B or U+FF20 is a finding of the type `address`. A word is a longest sequence with no space. The finding is complete when each such character in the word is directly after a letter, a digit or a mark, and directly before a letter or a digit.
+
+**I-8.** Each hidden character is a finding of the type `hidden`.
+
+**I-9.** With no finding, the result is `ok` with the normal text. With the mode `refuse`, one finding or more MUST give a refusal. The first type of this table that the text has gives the code:
+
+| Order | Type | Code |
+|---|---|---|
+| 1 | `identifier` | `text-has-identifier` |
+| 2 | `address` | `text-has-address` |
+| 3 | `number` | `text-has-number` |
+| 4 | `hidden` | `text-has-hidden-character` |
+
+**I-10.** With the mode `remove`, a finding of the type `address` that is not complete MUST give the refusal `text-has-address`, because the core does not know where the address starts or ends. In each other case, the core MUST combine the findings that have a character in common, until no two have one. Each combined finding gets its first type in the order of I-9. Then the core MUST replace each one with its type between square brackets, for example `[number]`. Then it MUST do the screen of the new text one more time with the mode `refuse`. If that screen gives a refusal, the operation gives the same refusal.
+
+**I-11.** The result MUST be `ok` with exactly these members: `status`, `text`, the normal text after the replacements, and `removed`, an array with each type that a replacement has, one time, in the order of I-9. `removed` is empty when the core replaced nothing. A refusal has only the members of X-2. It MUST NOT have a part of the text, a position or a number of findings.
+
+**I-12.** These are duties of an application that uses this screen:
+
+- It MUST give the function or the remote call the text of the result, and not the text that the person wrote.
+- When one request has more than one text of the person, it MUST also screen the texts together, because a number can start in one text and end in the next one.
+- It MUST NOT tell the person that the text has no information about a person. It can say that the screen looks for the forms of this section.
+- With the mode `remove`, it MUST show the changed text to the person before the text goes to a remote model.
+- The rules are values that tuning can change. Thus a person accepts them before their first use, as for a declaration.
+
+The limits of the screen are these. It does not find a name, an address in words, a number in words, for example "five five five", a number with letters in place of digits, or a web address. With a small value of `digits`, it refuses dates, prices and lists that identify no person. The value 5 finds a telephone number, and also the date `2027-01-08` when `2027` is not permitted.
+
+Example: a library desk has these rules. A card number has the form `LIB####`.
+
+```json
+{"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}
+```
+
+The member writes "Can I renew a book in 2027?". The year is permitted, so the text does not change. Then the member writes "My card is lib-0042, call 555 0123 4567". The form matches `lib-0042`, and the number has 11 digits:
+
+```json
+{"status": "ok", "text": "My card is [identifier], call [number]", "removed": ["identifier", "number"]}
+```
+
+With the mode `refuse`, the result of the second text is a refusal, and the member can write the text again:
+
+```json
+{"status": "refused", "reason": "text-has-identifier", "input": "text"}
+```

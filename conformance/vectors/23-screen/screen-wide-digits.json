@@ -1,0 +1,10 @@
+{
+  "id": "screen-wide-digits",
+  "clauses": ["I-4", "I-5"],
+  "title": "Full-width digits have the category Nd.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["LIB####"]}},
+  "text": {"text": "\uff11\uff19\uff18\uff14\uff15"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "text-has-number", "input": "text"}
+}

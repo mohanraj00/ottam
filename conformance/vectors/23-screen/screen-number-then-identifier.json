@@ -1,0 +1,9 @@
+{
+  "id": "screen-number-then-identifier",
+  "clauses": ["I-10"],
+  "title": "The number 555 12 starts first and has 5 digits. The form ##AB# matches 12AB3, which has characters in common with it. The combined finding has the first type of the order, not the type of the first finding.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "remove", "digits": "5", "permitted": ["2026", "2027"], "identifiers": ["##AB#"]}},
+  "text": {"text": "My code is 555 12AB3"},
+  "expected": {"status": "ok", "text": "My code is [identifier]", "removed": ["identifier"]}
+}

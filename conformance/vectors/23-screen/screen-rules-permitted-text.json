@@ -1,0 +1,10 @@
+{
+  "id": "screen-rules-permitted-text",
+  "clauses": ["I-2"],
+  "title": "A permitted number has a hyphen.",
+  "operation": "screen",
+  "rules": {"json": {"mode": "refuse", "digits": "5", "permitted": ["20-26"], "identifiers": ["LIB####"]}},
+  "text": {"text": "Renew my book"},
+  "pair": "screen-permitted-year",
+  "expected": {"status": "refused", "reason": "invalid-screen-rules", "input": "rules"}
+}
