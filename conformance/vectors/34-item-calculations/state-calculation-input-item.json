@@ -1,0 +1,15 @@
+{
+  "id": "state-calculation-input-item",
+  "clauses": ["M-12", "P-6"],
+  "title": "An input names a borrower that is not in the list.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-item-calculations.declaration.json", "sha256": "aaa5695216f764046df7ba0ce37db8f99dd5c6d5b01e2ee35ae94b19510d6aef"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [{"field": "borrower.b1.birth_year", "value": "1990", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b2.birth_year", "value": "2015", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [{"id": "borrower-fee", "declaration": "sha256:aaa5695216f764046df7ba0ce37db8f99dd5c6d5b01e2ee35ae94b19510d6aef", "status": "current", "inputs": [{"field": "borrower.b1.birth_year", "revision": "1"}, {"field": "borrower.b2.birth_year", "revision": "1"}], "marks": [], "effect": "e1-2", "value": "2.00", "lists": [{"type": "borrower", "complete": "yes", "items": ["borrower.b1"]}]}], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "complete_lists": [{"type": "borrower", "event": "form-1"}], "sources": {"fields": ["borrower.b1.birth_year", "borrower.b2.birth_year"], "calculations": [{"result": "c", "marks": []}], "facts": ["8", "4"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"group\":[{\"id\":\"p1\",\"item\":\"borrower.b3\",\"source\":\"user\",\"add\":\"yes\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "item-calculation-add",
+  "expected": {"status": "refused", "reason": "invalid-state", "input": "state"}
+}

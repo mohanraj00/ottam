@@ -84,7 +84,7 @@ In this specification, these terms have one meaning:
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need or a list of a view or of a function names a field that no type with items has. | subject | D-6, A-27, S-4, J-9, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need or a list of a view, of a function or of a calculation names a field that no type with items has. | subject | D-6, A-27, S-4, J-9, M-1, M-11, Q-3, J-1, Z-2, CX-2, C-2 |
 | `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -99,7 +99,7 @@ In this specification, these terms have one meaning:
 | `unknown-passage` | A function names a passage that the declaration does not have. | subject | CX-2, C-2 |
 | `slot-not-declared` | A function names a reply text and does not name a field of a slot or of `ask` of that text. | subject | CX-2, C-2 |
 | `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
-| `unknown-item-type` | A test of a need or a list of a function names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, C-2 |
+| `unknown-item-type` | A test of a need, or a list of a function or of a calculation names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
@@ -191,7 +191,8 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `unknown-proposal` | A confirmation names a proposal that is not open in the state before the pass. | A-9 |
 | `task-not-active` | The result of a `deliver` effect is for a task instance that is not `active`. | K-6 |
 | `superseded` | The result of a `rank` effect is not the result of the last `rank` effect of the state, or the result of a `calculate` effect is not the result that the calculation waits for. | R-5, M-6 |
-| `calculation-input-missing` | The state has no fact for a field that a calculation reads. | M-4 |
+| `calculation-input-missing` | The state has no fact for a field that a calculation reads. | M-4, M-12 |
+| `calculation-list-not-complete` | The person did not confirm a list that a calculation needs as a complete list. | M-12 |
 | `calculation-failed` | The application reported that a calculation gave no value. | M-6 |
 | `actor-refused` | The decision of the application on an action is `deny`. | U-2, U-3 |
 | `invalid-authorize-output` | The output of an `authorize` call does not have the shape of U-3. | U-3 |
@@ -368,19 +369,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, CX-1 to CX-3, CX-12). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, CX-1 to CX-3, CX-12, M-11). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation with `lists` (M-11), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12) or of a calculation (M-11), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, CX-1 to CX-3, CX-12). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, CX-1 to CX-3, CX-12, M-11). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9) and of each list of a function (CX-12). | `declaration` | `unknown-field` |
+| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9), of each list of a function (CX-12) and of each list of a calculation (M-11). | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -395,13 +396,13 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 29 | The declaration has each passage that a function names (CX-2). | `declaration` | `unknown-passage` |
 | 30 | For each reply text of a function, `fields` has the field of each slot and the field of `ask` (CX-2). | `declaration` | `slot-not-declared` |
 | 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2, CX-12). | `declaration` | `remote-identifier` |
-| 32 | The declaration has the type with items of each test of a need (S-4) and of each list of a function (CX-12). | `declaration` | `unknown-item-type` |
+| 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12) and of each list of a calculation (M-11). | `declaration` | `unknown-item-type` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, the fact type, with the kind `fact-type`, or the outcome of the need rule, with the kind `outcome`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types or for two lists of one type in a view or in a function, `field` for two fields of one fact type or for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types or for two lists of one type in a view, in a function or in a calculation, `field` for two fields of one fact type or for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -419,7 +420,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Checks 30 and 31: the field path, with the kind `field`.
 - Check 32: the ID of the type, with the kind `fact-type`.
 
-For a test of a need and for a list of a view or of a function, the field path is the ID of the type, the character `.` and the field name.
+For a test of a need and for a list of a view, of a function or of a calculation, the field path is the ID of the type, the character `.` and the field name.
 
 **C-3.** For check 15, the core MUST call the vazhi `check` operation with the graph bytes and the table bytes (vazhi C-5). If vazhi refuses, the refusal of ottam MUST have the input of the vazhi refusal, `graph` or `table`, and the member `vazhi`, which is the full result of vazhi. The core MUST NOT change that result.
 
@@ -438,7 +439,7 @@ For a test of a need and for a list of a view or of a function, the field path i
 | Event types | 256 |
 | Listeners of an event type | 64 |
 | Calculations | 64 |
-| Fields that a calculation reads | 64 |
+| Fields that a calculation reads, with its lists (M-11) | 64 |
 | Services | 64 |
 | Fields that a service reads | 64 |
 | Views | 256 |
@@ -454,7 +455,7 @@ For a test of a need and for a list of a view or of a function, the field path i
 | The part `instructions` and the part `declaration` of a function, and each value of `limits` | The ceiling of CX-4 |
 | Sum of `max_length` of the text fields that the calculations and the services read | 1,048,576 |
 
-For the sum, a field counts one time for each calculation and for each service that reads it. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. The same is true for a `service` effect (Q-7). A path that no fact type has does not count. It fails check 17.
+For the sum, a field counts one time for each calculation and for each service that reads it. A field of a list of a calculation (M-11) counts `max_items` times. Each request of a `calculate` effect has a copy of the values that it needs (M-4), so this limit also bounds the size of a transition. The same is true for a `service` effect (Q-7). A path that no fact type has does not count. It fails check 17.
 
 **C-5.** If each check passes, the result MUST be `ok` with these members and no other: `status`, `version`, the version of the declaration, `digest`, the digest of the declaration, `list_limit`, the list limit as a count (D-9), and `warnings`, the array `warnings` of the result of vazhi `check`, with no change.
 
@@ -900,7 +901,7 @@ Example: the field `loan.fine` of the library desk has the range from `0` to `50
 - The application gives each item an ID (N-2) that does not change. The ID MUST NOT have a value of the person (V-11) and MUST NOT be a position in a list: after a removal, a position names a different item.
 - The address of an item is the ID of the fact type, the character `.` and the ID of the item, for example `borrower.b1`.
 - The path of a field of an item is the address, the character `.` and the field name, for example `borrower.b1.birth_year`. Each clause about a field path of an event, of a state, of a set (V-3), of a record or of a withdrawal (G-2) also permits this form. A field of a type with items has no other path. The gate refuses each other path with `unknown-field`, also `borrower.birth_year`, and also a path with three parts for a type with no items.
-- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4, a view uses them with the lists of J-9, and a function uses them with the lists of CX-12. The other uses of items are for a later form.
+- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4, a view uses them with the lists of J-9, a function uses them with the lists of CX-12, and a calculation uses them with the lists of M-11. The other uses of items are for a later form.
 - Each field of the type counts `max_items` times for the number of the fields in a declaration (C-4).
 
 An item cannot have items. A fact type of the first form or of the second form does not have the member `max_items`.
@@ -1319,8 +1320,10 @@ A local calculation is deterministic code of the application that uses the facts
 | `marks` | The marks of M-7 | Always. The array can be empty. |
 | `effect` | The ID of the `calculate` effect | Only with the status `waiting` or `current` |
 | `value` | The result, a string | Only with the status `current` |
-| `code` | `calculation-input-missing`, `calculation-failed` or `invalid-result` | Only with the status `failed` |
+| `code` | `calculation-input-missing`, `calculation-list-not-complete`, `calculation-failed` or `invalid-result` | Only with the status `failed` |
 | `field` | The field with no fact | Only with the code `calculation-input-missing` |
+| `lists` | The items that the calculation reads (M-12) | Only for a calculation with lists (M-11) |
+| `list` | The ID of the fact type of the list that is not complete | Only with the code `calculation-list-not-complete` |
 
 A result is current only when `status` is `current` and `declaration` is the digest of the activated declaration. After the activation of a new declaration, a reader MUST NOT use an earlier result as a current result, also before the first pass with the new declaration.
 
@@ -1345,6 +1348,36 @@ The entry of a selected calculation is replaced in the same transition, so an ea
 A proposal with the source `model`, a refused confirmation and a proposal for a field that the calculation does not read change no mark. A mark does not change the status of a result. When M-4 replaces an entry, the new entry keeps the marks of the fields that the calculation reads.
 
 **M-10.** Each entry of `admission` of a group (A-19, A-20) is a result for M-7. Thus each change of a refused group gives the mark of its field, also with the code `group-refused`: the person sees a value that is not admitted. An entry of `checks` gives no mark.
+
+**M-11.** A calculation can read the items of a fact type (A-27), for example to give a fee for each borrower of a card. In the third form, a calculation MAY have the member `lists`: an array of 1 or more lists. A list MUST be an object with exactly three members: `type`, the ID of a fact type with items, `fields`, an array of field names, and `complete`, the string `yes` or `no`:
+
+- `yes`: the calculation runs only when the person confirmed that the list is complete (A-31). Use it for each result that is wrong when an item is not there, for example a total.
+- `no`: the calculation also runs with a list that has no confirmation. The request tells which of the two it is.
+
+There is no default for `complete`. `fields` of a list can be empty: then the calculation reads only which items there are. `fields` of a calculation with lists can also be empty. Two lists of one calculation MUST NOT have the same type, and a field name MUST NOT be in one list two times. For the limit of 64 fields in C-4, a list counts as the number of its field names, and a list with no field name counts as 1.
+
+**M-12.** A calculation with lists also reads the fact of each field of each list for each item of the type that the state has. These rules add to M-3, M-4 and M-7:
+
+- Each of these facts is an input. It has its path of A-27, for example `borrower.b1.birth_year`, in `inputs` of the entry and of the request, in the byte order of all the paths. `inputs` can be empty.
+- The entry and the request have one more member, `lists`: an array with one object for each list of the calculation, in the byte order of the types. Each object has exactly the members `type`, `complete`, with the value `yes` when the state has the confirmation of the list (A-31) and `no` in each other case, and `items`, the addresses of all items of the type in the state, in byte order.
+- M-4 also selects the calculation when `lists` of its entry is not this array for the state. Thus an item with no value, a removal and a confirmation start the calculation again.
+- If an input has no fact, M-4 gives `calculation-input-missing`, as for each other field. An item with an unknown answer also has no fact. A calculation that can run with no value for a field does not name that field.
+- If each input has a fact, and a list with `complete` `yes` has no confirmation, the new entry has the status `failed` with the code `calculation-list-not-complete`. `list` is the smallest of these types in byte order, `codes` of the pass record gets the code, and the pass makes no effect for the calculation.
+- A mark of a field of an item stays only as long as the state has the item. A change of a group that adds or removes an item, or that confirms a list, has no field and gives no mark.
+
+An entry or a `calculate` request is in the correct form only when each path of an item in it has its item in `lists`. The operations `pass` and `pass-2`, and a `record/2`, do not have the member `lists` of an entry or of a request.
+
+The calculation MUST NOT use the order of the items or the text of an ID as a value of the person: the two tell nothing (A-27). An ID is there only to put the values of one item together.
+
+Example: a library takes a fee of `2.00` for each borrower who was born before 2010. The calculation has `"fields": []` and `"lists": [{"type": "borrower", "fields": ["birth_year"], "complete": "yes"}]`. The card has the two borrowers `b1` and `b2`, born in 1990 and 2015, and the person confirmed the list. The request has these members:
+
+```json
+"inputs": [{"field": "borrower.b1.birth_year", "revision": "1", "value": "1990"},
+           {"field": "borrower.b2.birth_year", "revision": "1", "value": "2015"}],
+"lists": [{"type": "borrower", "complete": "yes", "items": ["borrower.b1", "borrower.b2"]}]
+```
+
+The result is `2.00`. The person adds the borrower `b3` with no birth year. That change also takes back the confirmation of the list. The value goes out of the state, and the entry has the code `calculation-input-missing` with the field `borrower.b3.birth_year`. After the person gives the year, the entry has the code `calculation-list-not-complete` with the list `borrower`, until the person confirms the list again.
 
 **M-8.** The member `calculations` of a `record/2` MUST have the entries of the state after the pass, without the member `value`. The value stays in the result event, and the inputs stay in the effect record, so the record has no second copy (L-2, L-3). The values of the inputs and of the result are data of the user. The host MUST NOT write them to a log or to telemetry.
 
@@ -1493,7 +1526,7 @@ A refused output does not change the set of its call. No call adds a set to a di
 | A task instance after a script call | The union of its set before the call and the set of that call, also after a refused output |
 | A timer, a notification and its `deliver` effect | The set of the script call that asked for it |
 | A `calculate` effect | The union of the sets of the facts in its request |
-| `result` of a calculation entry that M-4 makes | The set of its `calculate` effect. For an entry with `calculation-input-missing`, the empty set. |
+| `result` of a calculation entry that M-4 makes | The set of its `calculate` effect. For an entry with `calculation-input-missing` or `calculation-list-not-complete`, the empty set. |
 | A mark | The set of the call that refused the offer. If the gate refused it before a call, the field of the offer, or for a group the field of each change. |
 
 An item that does not change keeps its set. A fact with an equal offer, an effect with a new `state`, a `router` with a completed receipt and a calculation entry with a new `status` are examples. When an item leaves the state, its set leaves with it. This does not change a set of the event, of a call or of a new effect.
@@ -1807,11 +1840,12 @@ A withdrawal of a value that a service got thus removes the proof and the key. T
 
 **Q-13.** The operation `start` also takes `services`, the array of the names of the services that the application registered. In the JSON form of `start`, it is a JSON text that N-1 permits, and its top value is an array of strings. A start with no input `services` has an empty array. After the checks of H-6, the core MUST check this shape. If `services` does not have it, the start is refused with `invalid-services`. Then `services` MUST have the ID of each service of the declaration. If one is absent, the start is refused with `service-missing` and a subject of the kind `service`: the smallest absent ID in byte order. Each refusal has the input `services`. After a refusal, the host MUST NOT start the loop.
 
-**Q-14.** A proof of the kind `decided` names a calculation of M-1. That calculation MUST have a result of the type `choice`, and its `range` MUST have exactly the two values `met` and `not-met`, in one of the two orders. The need rule MUST have an empty array `fields`, because the calculation has the one list of the fields. Two rules can name the same calculation. An outcome with this proof has the status `proved` when its calculation entry obeys each of these conditions, and the status `open` in each other case:
+**Q-14.** A proof of the kind `decided` names a calculation of M-1. That calculation MUST have a result of the type `choice`, and its `range` MUST have exactly the two values `met` and `not-met`, in one of the two orders. The need rule MUST have an empty array `fields`, because the calculation names what it reads. Two rules can name the same calculation. An outcome with this proof has the status `proved` when its calculation entry obeys each of these conditions, and the status `open` in each other case:
 
 - `status` is `current`, and `value` is `met`;
 - `declaration` is the digest of the declaration of the pass;
-- the fields and the revisions of `inputs` are the fields and the revisions of the current facts of the calculation.
+- the fields and the revisions of `inputs` are the fields and the revisions of the current facts of the calculation;
+- for a calculation with lists, `lists` is the array of M-12 for the state.
 
 The need is `met` only with the status `proved`. Thus a change or a removal of an input opens the outcome in the same pass, before the new decision is there. A missing fact, a failed calculation and a calculation that waits never meet the need. A new activation opens the outcome until the calculation gives its decision again. A proposal, a mark of M-7 and a statement of the person do not change the status.
 

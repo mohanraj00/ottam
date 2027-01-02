@@ -120,11 +120,12 @@ func bodyShape(v value) bool {
 	return true
 }
 
-// inputsShape tells if v is the array inputs of a request: 1 or more facts with their revisions and values (M-4, Q-7).
-func inputsShape(v value) bool {
-	return v.kind == kindArray && len(v.items) > 0 && !slices.ContainsFunc(v.items, func(v value) bool {
+// inputsShape tells if v is the array inputs of a request: facts with their revisions and values (M-4, Q-7). Only a request
+// with lists can have no input (M-12).
+func inputsShape(v value, lists []calcItems) bool {
+	return v.kind == kindArray && len(v.items)+len(lists) > 0 && !slices.ContainsFunc(v.items, func(v value) bool {
 		_, ok := count(v.text("revision"))
-		return !isObject(v, "field", "revision", "value") || !isString(v, "field") || !isFieldPath(v.text("field")) ||
+		return !isObject(v, "field", "revision", "value") || !isString(v, "field") || !readable(v.text("field"), lists) ||
 			!isString(v, "revision") || !ok || !isString(v, "value")
 	})
 }
@@ -138,14 +139,19 @@ func requestShape(kind string, request value, sourced bool) bool {
 	}
 	if kind == "calculate" {
 		inputs, _ := request.get("inputs")
-		return isObject(request, "calculation", "digest", "inputs") && isIDMember(request, "calculation") && isString(request, "digest") &&
-			isDigest(request.text("digest")) && inputsShape(inputs)
+		members := []string{"calculation", "digest", "inputs"}
+		lists, ok := readCalcItems(request)
+		if len(lists) > 0 && sourced {
+			members = append(members, "lists")
+		}
+		return ok && isObject(request, members...) && isIDMember(request, "calculation") && isString(request, "digest") &&
+			isDigest(request.text("digest")) && inputsShape(inputs, lists)
 	}
 	if kind == "service" {
 		inputs, _ := request.get("inputs")
 		_, key := numbered(request.text("key"), 'e')
 		return isObject(request, "service", "outcome", "period", "key", "inputs") && isIDMember(request, "service") && isIDMember(request, "outcome") &&
-			isString(request, "period") && (request.text("period") == periodOnce || request.text("period") == periodRepeated) && isIDMember(request, "key") && key && inputsShape(inputs)
+			isString(request, "period") && (request.text("period") == periodOnce || request.text("period") == periodRepeated) && isIDMember(request, "key") && key && inputsShape(inputs, nil)
 	}
 	inner, _ := request.get("request")
 	inState, _ := inner.get("state")
@@ -377,7 +383,7 @@ func readState(data []byte, f form) (*state, bool) {
 		return nil, false
 	}
 	if hasCalcs {
-		if s.hasCalcs = true; !s.readCalcs(calcs) {
+		if s.hasCalcs = true; !s.readCalcs(calcs, sourced) {
 			return nil, false
 		}
 	}
