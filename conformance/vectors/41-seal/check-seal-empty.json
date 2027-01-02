@@ -5,7 +5,7 @@
   "operation": "check-seal",
   "store": {"text": "desk-member-1"},
   "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
-  "mark": {"json": {"queue": "0", "passes": "0"}},
+  "mark": {"json": {"queue": "0", "passes": "0", "sent": "0"}},
   "content": {"json": {"progress": {"queue": "0", "passes": "0", "effects": "0", "sent": "0", "records": "0", "tag": "hmac-sha256:e048cfd5124581c774f936ff2638b49d2ad904197dc6386d5a108e3a8d5bf930"}, "ids": [], "records": []}},
-  "expected": {"status": "ok", "queue": "0", "passes": "0"}
+  "expected": {"status": "ok", "queue": "0", "passes": "0", "sent": "0"}
 }

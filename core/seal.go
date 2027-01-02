@@ -26,8 +26,8 @@ type Content struct {
 	Records                             []SealedRecord
 }
 
-// Mark has the two numbers that the application keeps outside the store (SL-1).
-type Mark struct{ Queue, Passes int }
+// Mark has the numbers that the application keeps outside the store (SL-1).
+type Mark struct{ Queue, Passes, Sent int }
 
 // The kinds of a record (P-17).
 var recordKinds = []string{"event", "pass", "key", "state", "effect", "delivery", "start"}
@@ -102,16 +102,16 @@ func CheckSeal(store string, key []byte, mark Mark, c Content) Result {
 	if fault := sealInput(store, key); fault != nil {
 		return fault.result()
 	}
-	if !isCount(mark.Queue) || !isCount(mark.Passes) || mark.Passes > mark.Queue {
+	if !isCount(mark.Queue) || !isCount(mark.Passes) || !isCount(mark.Sent) || mark.Passes > mark.Queue {
 		return refuse("invalid-seal-input", "mark").result()
 	}
 	if !c.countsAndKinds() || !c.tagged(store, key) || !c.complete() {
 		return refuse("store-changed", "content").result()
 	}
-	if c.Queue < mark.Queue || c.Passes < mark.Passes {
+	if c.Queue < mark.Queue || c.Passes < mark.Passes || (c.Passes == mark.Passes && c.Sent < mark.Sent) {
 		return refuse("store-old", "content").result()
 	}
-	return Result{Status: "ok", json: obj("status", "ok", "queue", countText(c.Queue), "passes", countText(c.Passes))}
+	return Result{Status: "ok", json: obj("status", "ok", "queue", countText(c.Queue), "passes", countText(c.Passes), "sent", countText(c.Sent))}
 }
 
 // tagged tells if each tag of a content is correct (SL-4, check 5).

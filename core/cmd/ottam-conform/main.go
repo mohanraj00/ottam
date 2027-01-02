@@ -189,11 +189,11 @@ func operate(c call) (core.Result, error) {
 		if c.Operation == "seal" {
 			return core.Seal(string(*c.Store), *c.Key, content), nil
 		}
-		var mark struct{ Queue, Passes string }
+		var mark struct{ Queue, Passes, Sent string }
 		if err := strict(*c.Mark, &mark); err != nil {
 			return core.Result{}, err
 		}
-		return core.CheckSeal(string(*c.Store), *c.Key, core.Mark{Queue: number(mark.Queue), Passes: number(mark.Passes)}, content), nil
+		return core.CheckSeal(string(*c.Store), *c.Key, core.Mark{Queue: number(mark.Queue), Passes: number(mark.Passes), Sent: number(mark.Sent)}, content), nil
 	case "withdraw":
 		if c.Declaration == nil || c.Graph == nil || c.Table == nil || c.State == nil || c.Event == nil || c.Records == nil || c.Queued == nil || c.Key == nil {
 			return core.Result{}, fault

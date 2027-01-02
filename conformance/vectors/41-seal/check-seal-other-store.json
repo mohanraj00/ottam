@@ -5,7 +5,7 @@
   "operation": "check-seal",
   "store": {"text": "desk-member-1"},
   "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
-  "mark": {"json": {"queue": "1", "passes": "1"}},
+  "mark": {"json": {"queue": "1", "passes": "1", "sent": "1"}},
   "content": {"json": {"progress": {"queue": "1", "passes": "1", "effects": "1", "sent": "1", "records": "5", "tag": "hmac-sha256:3a609e2671ac8548b60189e5cbe04b7a27631a3da4402b8e84289daa9809ae49"}, "ids": [{"id": "form-1", "tag": "hmac-sha256:82fa6ef30dc5c9bd5c9758d7a005a33fb724c6ea36ca859b0410ed9b5c21e3e3"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": "ZXZlbnQgMS0x", "tag": "hmac-sha256:9b2433b916666e89ce57c77c7e2ec9c21f252273733d405ba3c540cb336700ed"}, {"kind": "pass", "sequence": "1", "number": "1", "bytes": "cGFzcyAxLTE=", "tag": "hmac-sha256:399028d11a7851d4a8429946c3c5852c8590a3a1a20af8ef8cf0de150ff8fc7e"}, {"kind": "key", "sequence": "1", "number": "1", "bytes": "a2V5IDEtMQ==", "tag": "hmac-sha256:f1977f52735c3f4ec1d59e1370a3ed909eeafc2fb0260a492cc25a6ef0557a14"}, {"kind": "state", "sequence": "1", "number": "1", "bytes": "eyJicmFuY2giOiAiV2VzdCJ9", "tag": "hmac-sha256:693aa2f0f2db9c0525b7d3846179dab522529a455fdc864cc85fe212f8e19201"}, {"kind": "effect", "sequence": "1", "number": "1", "bytes": "ZWZmZWN0IDEtMQ==", "tag": "hmac-sha256:ee9759ae75bee59b235819bf0918c50c1e959c0ffcd1403dfe226c961e0b388a"}]}},
   "pair": "check-seal-one",
   "expected": {"status": "refused", "reason": "store-changed", "input": "content"}

@@ -3017,7 +3017,7 @@ This section has two pure operations: `seal` makes the tags of a content, and `c
 
 - the seal key, 32 random bytes;
 - the name of the store, an ID with no data of the person. Each store has a different name, also when one key seals many stores;
-- the mark: the number `queue`, the sequence of the last event of the queue, and the number `passes`, the sequence of the last commit, as the application last kept them outside the store.
+- the mark: the number `queue`, the sequence of the last event of the queue, the number `passes`, the sequence of the last commit, and the number `sent`, the number of the effects of that commit that are `sent`. The application last kept these numbers outside the store. An event makes `queue` larger, a commit makes `passes` larger, and a write of `sent` makes `sent` larger. Thus each write of the store gives a larger mark, and each earlier copy is older than it.
 
 The content of a store has three parts:
 
@@ -3053,15 +3053,15 @@ The result MUST be `ok` with exactly the members `status`, `progress`, the tag o
 |---|---|---|---|
 | 1 | `store` is an ID. | `store` | `invalid-seal-input` |
 | 2 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
-| 3 | `queue` and `passes` of the mark are counts, and `passes` is not more than `queue`. | `mark` | `invalid-seal-input` |
+| 3 | `queue`, `passes` and `sent` of the mark are counts, and `passes` is not more than `queue`. | `mark` | `invalid-seal-input` |
 | 4 | Each number is a count, and the kind of each record is in the table of P-17. | `content` | `store-changed` |
 | 5 | Each tag is the tag of SL-2. | `content` | `store-changed` |
 | 6 | The content is complete (SL-5). | `content` | `store-changed` |
-| 7 | `queue` of the progress is not less than `queue` of the mark, and `passes` of the progress is not less than `passes` of the mark. | `content` | `store-old` |
+| 7 | `queue` of the progress is not less than `queue` of the mark, and `passes` of the progress is not less than `passes` of the mark. When the two values of `passes` are equal, `sent` of the progress is not less than `sent` of the mark. | `content` | `store-old` |
 
-The time of the comparison of two tags MUST NOT depend on the position of the first byte that is different. The result MUST be `ok` with exactly the members `status`, `queue` and `passes`, the two numbers of the progress. A refusal does not tell which record is wrong.
+The time of the comparison of two tags MUST NOT depend on the position of the first byte that is different. The result MUST be `ok` with exactly the members `status`, `queue`, `passes` and `sent`, the numbers of the progress. They are the next mark. A refusal does not tell which record is wrong.
 
-A store that is newer than the mark passes. The host can stop after it wrote the store and before the application keeps the new mark. An old copy of the complete store has correct tags, and only check 7 finds it.
+A store that is newer than the mark passes. The host can stop after it wrote the store and before the application keeps the new mark. An old copy of the complete store has correct tags, and only check 7 finds it. The check of `sent` is necessary: a copy from immediately before a write of `sent` has the effect as `pending`, and a host does a `pending` effect (F-5). Without the check, the effect occurs two times.
 
 **SL-5.** A content is complete when each of these rules is true:
 
