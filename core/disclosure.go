@@ -293,3 +293,89 @@ func (p *pass) disclose() bool {
 	p.disclosed = &result
 	return r.code == ""
 }
+
+// receiptShape tells if the member disclosure of a record has the form of DG-6 for its result.
+func receiptShape(v value) bool {
+	words := func(name string, ok func(string) bool) bool {
+		return isArray(v, name) && !slices.ContainsFunc(v.list(name), func(one value) bool { return one.kind != kindString || !ok(one.str) })
+	}
+	if !isIDMember(v, "function") || !words("parts", isID) || !words("card", isID) || !words("chat", isID) {
+		return false
+	}
+	members := []string{"function", "parts", "card", "chat", "result"}
+	if v.text("result") == "refused" {
+		members = append(members, "code")
+		if subject, has := v.get("subject"); has {
+			members = append(members, "subject")
+			if !isObject(subject, "kind", "id") || !isString(subject, "kind") || !isString(subject, "id") {
+				return false
+			}
+		}
+		return isObject(v, members...) && isIDMember(v, "code")
+	}
+	members = append(members, "destination", "fields", "passages", "derived", "agreements")
+	if lists, has := v.get("lists"); has {
+		members = append(members, "lists")
+		if !isArray(v, "lists") || len(lists.items) == 0 || slices.ContainsFunc(lists.items, func(l value) bool {
+			return !isObject(l, "type", "fields") || !isString(l, "type") || !isArray(l, "fields") ||
+				slices.ContainsFunc(l.list("fields"), func(f value) bool { return f.kind != kindString })
+		}) {
+			return false
+		}
+	}
+	if _, has := v.get("turns"); has {
+		members = append(members, "turns")
+		if !words("turns", func(s string) bool { _, ok := count(s); return ok }) || len(v.list("turns")) == 0 {
+			return false
+		}
+	}
+	if _, has := v.get("message"); has {
+		members = append(members, "message")
+		if v.text("message") != "screened" {
+			return false
+		}
+	}
+	return isObject(v, members...) && v.text("result") == "accepted" && isIDMember(v, "destination") && words("fields", isPath) &&
+		words("passages", isID) && words("derived", isPath) && eachObject(v, "agreements", "agreement", "event")
+}
+
+// Release tells if the decision of a disclosure is still current (DG-10). state is the state after the last pass, and event, record
+// and key are the event, the record and the key of that pass. It sends nothing, and the result has no bytes of a request.
+func Release(declaration, graph, table, state, event, record, key []byte) Result {
+	d, _, e, fault := lastPass(declaration, graph, table, state, event)
+	if fault != nil {
+		return fault.result()
+	}
+	if e.kind != "disclosure" {
+		return refuse("no-disclosure", "event").result()
+	}
+	v, err := readJSON(record)
+	if err != nil || !recordShape(v, form{second: true, third: true}) {
+		return refuse("invalid-release-record", "record").result()
+	}
+	receipt, has := v.get("disclosure")
+	if has && !receiptShape(receipt) {
+		return refuse("invalid-release-record", "record").result()
+	}
+	if len(key) != keyBytes {
+		return refuse("invalid-key", "key").result()
+	}
+	named, _ := v.get("event")
+	if named.text("id") != e.id || named.text("type") != e.typ || named.text("sequence") != countText(e.sequence) || !sameTag(key, event, v) ||
+		slices.ContainsFunc([]string{"function", "parts", "card", "chat"}, func(name string) bool { return !sameMember(e.data, receipt, name) }) {
+		return refuse("record-mismatch", "record").result()
+	}
+	if pinned, _ := v.get("declaration"); pinned.text("version") != d.version || pinned.text("digest") != d.digest {
+		return refuse("declaration-mismatch", "record").result()
+	}
+	if receipt.text("result") != "accepted" {
+		return refuse("disclosure-refused", "record").result()
+	}
+	at := slices.IndexFunc(d.functions, func(f function) bool { return f.id == e.data.text("function") })
+	_, screened := receipt.get("message")
+	if at < 0 || d.functions[at].destination != receipt.text("destination") || screened != (len(e.data.list("message")) > 0) {
+		return refuse("record-mismatch", "record").result()
+	}
+	return Result{Status: "ok", json: obj("status", "ok", "disclosure", e.id, "sequence", countText(e.sequence),
+		"function", receipt.text("function"), "destination", receipt.text("destination"))}
+}

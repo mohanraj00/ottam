@@ -106,8 +106,8 @@ In this specification, these terms have one meaning:
 | `destination-not-agreed` | No agreement of a function names the destination of that function. | subject | DG-1, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
-| `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
-| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5, MT-3, DS-6 |
+| `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names, or the pass record in `release`. | | H-3, DG-10 |
+| `invalid-event` | An event does not have the shape of E-1 and of its kind (E-6), or a submission has two proposals or two confirmations that A-3 does not permit. | | E-3, P-5, A-3, Z-6, CX-5, MT-3, DS-6, DG-10 |
 | `unknown-event-type` | The declaration does not name the type of an event from the application. | | E-3 |
 | `invalid-scripts` | In the JSON form of `start`, the input `scripts` is not JSON that N-1 permits, or its top value is not an array of strings. | | H-5 |
 | `script-missing` | The application did not register a script for a task of the declaration. | subject | H-5 |
@@ -118,11 +118,11 @@ In this specification, these terms have one meaning:
 | `service-missing` | The application did not register a service of the declaration. | subject | Q-13 |
 | `reserved-event-id` | The ID of an event from the application starts with `timer-`, `result-` or `withdraw-`. | | E-3, E-5 |
 | `host-event-type` | An event from the application has a type of the kind `timer`. | | E-3 |
-| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5, MT-3, DS-6 |
-| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context`, `model-output` and `display`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3, DS-6 |
+| `invalid-state` | The state of a user does not have the shape of P-6. | | P-5, J-3, Z-6, CX-5, MT-3, DS-6, DG-10 |
+| `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context`, `model-output`, `display` and `release`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3, DS-6, DG-10 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
-| `invalid-key` | The key of `pass-2`, `pass-3` or `withdraw` does not have 32 bytes. | | P-12, G-4 |
+| `invalid-key` | The key of `pass-2`, `pass-3`, `withdraw` or `release` does not have 32 bytes. | | P-12, G-4, DG-10 |
 | `invalid-withdrawal-input` | In `withdraw`, the records do not agree with the sequences of the store, or a later event of the queue is not in its order. | | G-4 |
 | `sources-unknown` | A withdrawal erases a value of a different field only because the sources of that value are not known, and the event does not accept this. | | G-4 |
 | `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
@@ -160,6 +160,10 @@ In this specification, these terms have one meaning:
 | `output-too-large` | The texts of a model, with the values and the card, are above the limit. | | MT-3 |
 | `output-step` | A model selected a step that is not in the list. | | MT-3 |
 | `no-display` | The last event of the state is not a display, or it does not pass the checks of DS-3. | | DS-6 |
+| `no-disclosure` | The last event of the state is not a disclosure. | | DG-10 |
+| `invalid-release-record` | The input `record` is not a pass record of `pass-3`, or its member `disclosure` does not have the form of DG-6. | | DG-10 |
+| `record-mismatch` | The input `record` is not the record of the event, or its receipt does not agree with the event or the declaration. | | DG-10 |
+| `disclosure-refused` | The gate refused the request of the event. | | DG-10 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -2850,7 +2854,7 @@ The owner then changes the retention to 60 days and writes a new text. A page th
 
 ## 30. The disclosure gate
 
-Before the data of a person can go to a remote model, one place decides if the request is permitted, and a record shows why (constitution, principle 3). The application asks with an event, and the pass gives the decision. In this form the decision opens no path: the operations `context` and `model-output` and a display refuse a function with the route `remote` as before (CX-5, MT-3, DS-3), and no operation gives the bytes of the request. A request can have the current message of the person, and the gate does the screen of section 24 on it. It has no earlier turn (HT-1). A check immediately before the sending is for a later form.
+Before the data of a person can go to a remote model, one place decides if the request is permitted, and a record shows why (constitution, principle 3). The application asks with an event, and the pass gives the decision. In this form the decision opens no path: the operations `context` and `model-output` and a display refuse a function with the route `remote` as before (CX-5, MT-3, DS-3), and no operation gives the bytes of the request. A request can have the current message of the person, and the gate does the screen of section 24 on it. It has no earlier turn (HT-1). The operation `release` is the check immediately before the sending (DG-10).
 
 **DG-1.** A function with the route `remote` MUST have these three more members. A function with the route `device` MUST NOT have one of them. There is no default.
 
@@ -2947,6 +2951,31 @@ A request of a function with no agreement for one chat has no chat (DG-3, check 
 
 Example: the declaration has the rules of section 24. The member writes "Can I renew a book in 2027?" in the chat `chat-1`. The gate accepts the request, and the record has `"message": "screened"`. Then the member writes "Call 555 0123 4567", and the code is `text-has-number`.
 
+**DG-10.** The person can withdraw an agreement or change a fact after the pass accepted a request. Thus the operation `release` tells if the decision is still current. It is a pure function of the inputs `declaration`, `graph`, `table`, `state`, `event`, `record` and `key`. `state` is the present state, `event` is the event of its last pass, `record` is the record of that pass, and `key` is its key (P-12). The core MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | The checks 1 to 4 of Z-6 pass. | The input of Z-6 | The code of Z-6 |
+| 2 | The event has the kind `disclosure`. | `event` | `no-disclosure` |
+| 3 | The record is JSON that N-1 permits, with the shape of a `record/3` (L-1). When it has the member `disclosure`, that member has exactly the members of DG-6 for its `result`, and each value has the type that DG-6 gives. | `record` | `invalid-release-record` |
+| 4 | The key has 32 bytes. | `key` | `invalid-key` |
+| 5 | The record has the ID, the type and the sequence of the event, its `event_tag` is the tag of the event with the key (P-12), and it has the member `disclosure`. The values of `function`, `parts`, `card` and `chat` in that member are those of the event. | `record` | `record-mismatch` |
+| 6 | `declaration` of the record has the version and the digest of the declaration. | `record` | `declaration-mismatch` |
+| 7 | `result` of `disclosure` is `accepted`. | `record` | `disclosure-refused` |
+| 8 | The declaration has the function, and `destination` of `disclosure` is its destination. `disclosure` has the member `message` only when the event has a message, and always then. | `record` | `record-mismatch` |
+
+Thus a decision is current only until the next event, as a reply and a display are (Z-6, DS-6). Each later event ends it: a withdrawal, a new fact, and also an event that changes nothing in the request. The code is then `out-of-order`. The application asks again with a new event of the kind `disclosure`. The operation does not do the checks of DG-3 again, because the state and the declaration are those of the decision.
+
+The result MUST be `ok` with exactly these members: `status`, `disclosure`, the ID of the event, `sequence`, the sequence of the state, `function`, the ID of the function, and `destination`, the ID of the destination in the record. It is not the bytes of a request, and it is not a record that a request went out. The operation changes no state.
+
+**DG-11.** These are duties of the part that sends a request to a remote model, when a later form opens a path. No part of this form sends one (DG-8).
+
+- It MUST call `release` immediately before it writes `sent`, in the same turn of the host, with no pass between the two. An event in the queue is not in the state. Thus it MUST NOT send while the queue has an event with no pass: the event can be a withdrawal.
+- It MUST make a new request key for each request, with 128 random bits or more, and it MUST write the key in the same transaction as `sent`. The key MUST NOT come from the ID of an effect, from a sequence or from data of the person. A session in memory starts again at the sequence `1`, so two sessions can have the same ID of an effect. With a key from that ID, a server can give one session the answer of a different one.
+- It MUST NOT repeat a request with no answer by itself. The application asks the gate again, and the new request has a new key.
+- With a store in memory, a reload of the page loses the record of `sent`, the answer and the receipt. The page MUST tell the person this before the first request. A new session MUST NOT repeat a request of an earlier session.
+- A request that does work outside, for example a request of a service, needs a store that stays. It MUST NOT use a store in memory.
+
 Example: a library desk has the function `next-step`. It selects a step with a model of a provider, and it declares the branch. The list has the step `renew-loan`, because the member is known, so the request can tell that the member gave a card number. The function declares this:
 
 ```json
@@ -2968,3 +2997,9 @@ The record of the pass has this member:
 ```
 
 With an empty array `derived` in the declaration, the code is `disclosure-undeclared`, and `subject` is `{"kind": "field", "id": "member.card_number"}`. After the member withdraws the agreement, the code is `agreement-missing`, and `subject` is `{"kind": "agreement", "id": "cloud-chat"}`.
+
+Immediately after the pass of `ask-7`, `release` gives this result. After one more event, it gives the refusal `out-of-order`.
+
+```json
+{"status": "ok", "disclosure": "ask-7", "sequence": "7", "function": "next-step", "destination": "cloud-model"}
+```

@@ -100,7 +100,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `display`, `edit` or `screen`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `display`, `release`, `edit` or `screen`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -117,6 +117,7 @@ The inputs of each operation have these names. The specification uses the same n
 | `context` | `declaration`, `graph`, `table`, `state`, `event`, `call`, `sources` | CX-5 |
 | `model-output` | `declaration`, `graph`, `table`, `state`, `event`, `call`, `output` | MT-3 |
 | `display` | `declaration`, `graph`, `table`, `state`, `event` | DS-6 |
+| `release` | `declaration`, `graph`, `table`, `state`, `event`, `record`, and `key`, the key of the pass | DG-10 |
 | `edit` | `declaration`, `graph`, `table`, `edit` | J-6 |
 | `screen` | `rules`, and `text`, the bytes of a free text | I-1 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
