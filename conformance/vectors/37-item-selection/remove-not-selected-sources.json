@@ -1,0 +1,15 @@
+{
+  "id": "remove-not-selected-sources",
+  "clauses": ["V-5", "A-29"],
+  "title": "The member removes a borrower that the state does not have. The field selects a different one, so the record has no field.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-item-selection.declaration.json", "sha256": "fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [{"field": "reservation.collector", "value": "borrower.b2", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": ["reservation.collector"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"group\":[{\"id\":\"p1\",\"item\":\"borrower.b3\",\"source\":\"user\",\"remove\":\"yes\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "remove-other-item",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "2", "facts": [{"field": "reservation.collector", "value": "borrower.b2", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": ["reservation.collector"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:8073e8aabae56bd4bfe013fd0a765475f3c2f60293fcf847e5e997ce558a7ff3", "declaration": {"version": "1", "digest": "sha256:fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"}, "reads": [{"field": "reservation.collector", "revision": "1"}], "calls": [], "effects": [], "tasks": [], "facts": [{"field": "reservation.collector", "revision": "1"}], "needs": [], "codes": [], "calculations": [], "from": [], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "form-2", "proposal": "p1", "item": "borrower.b3", "result": "refused", "code": "unknown-item"}]}}
+}

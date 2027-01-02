@@ -258,6 +258,17 @@ The number of the items does not tell that the list is complete. Ask the person,
 - To take the confirmation back, send `"remove": "yes"` in place of `complete` and `items`.
 - A need rule can test the items with its member `items` (S-4): a number of items, a value in each item or in one item, and a complete list. An empty list meets the test `all` only after the confirmation. If the person must have one item or more, add a test `count`.
 
+A field can select one item, for example the borrower who collects the books (A-32). Declare the field with the type `item` and the range `{"type": "borrower"}`, in a fact type with no `max_items`. Send the address as the value:
+
+```json
+{"id": "p4", "field": "reservation.collector", "source": "user", "expected_revision": "0", "value": "borrower.b7k2"}
+```
+
+- Send the address of the item that the person selected on the page. Do not find it from a position in a newer list. After `item-removed`, show the present list and ask again.
+- Show the selection with a value of the item, for example the name, and not with the ID.
+- The removal of a selected item gets `item-selected`. Tell the person that the item is selected. They can select a different item or take the selection back in the same group.
+- Put `user` into `sources` of the field. Without it, the person cannot change the selection in a group, and the item stays until a different offer is confirmed or the field is withdrawn.
+
 A view can show the items with its member `lists` (J-9). `Host.View` then gives each item with its bindings, and `complete`. `Host.SubmitEdit` takes the same changes as the example above, with no `id` and no `source`:
 
 ```json

@@ -1,0 +1,10 @@
+{
+  "id": "check-select-ok",
+  "clauses": ["D-4", "A-32"],
+  "title": "The field for the person who collects the book selects one borrower. A need, a view and a function can name it.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/desk-3-item-selection.declaration.json", "sha256": "fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {"status": "ok", "version": "1", "digest": "sha256:fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a", "list_limit": "2", "warnings": []}
+}

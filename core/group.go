@@ -110,9 +110,12 @@ func (p *pass) admitGroup() bool {
 		},
 		func(c value) string {
 			if offered, change := c.get("value"); change {
-				return p.gate(c.text("field"), offered.str, "user", added)
+				return p.gate(c.text("field"), offered.str, "user", next)
 			}
-			if _, item := c.get("item"); item {
+			if address, item := c.get("item"); item {
+				if _, remove := c.get("remove"); remove && len(p.d.selecting(next, address.str)) > 0 {
+					return "item-selected"
+				}
 				return ""
 			}
 			if _, list := c.get("list"); list {
@@ -211,6 +214,9 @@ func (p *pass) admitGroup() bool {
 		p.admission = append(p.admission, entry)
 	}
 	p.s.changeItems(group, p.e.id) // Also the lists, and the open proposals of each removed item.
+	p.s.proposals = slices.DeleteFunc(p.s.proposals, func(o proposal) bool {
+		return p.d.selects(o.field, o.value) && slices.Contains(p.s.removedItems, o.value)
+	})
 	p.s.facts, p.s.removed, p.s.unknown = next.facts, next.removed, next.unknown
 	return true
 }

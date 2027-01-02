@@ -208,18 +208,23 @@ func decisionShape(yes, no string) func(value) bool {
 	}
 }
 
-// gate does the checks 1 to 4 of A-5. It gives the code of the first check that fails. added has the items that the group
-// of the value adds.
-func (p *pass) gate(path, offered, source string, added []string) string {
+// gate does the checks 1 to 4 of A-5. It gives the code of the first check that fails. s has the items: the state of the
+// pass, or the state after the group of the value.
+func (p *pass) gate(path, offered, source string, s *state) string {
 	f := p.d.field(path)
 	if f == nil {
 		return "unknown-field"
 	}
-	if code := p.s.pathCode(path, added); code != "" {
+	if code := s.pathCode(path, nil); code != "" {
 		return code
 	}
 	if code := f.check(offered); code != "" {
 		return code
+	}
+	if f.kind == typeItem {
+		if code := s.addressCode(offered, nil); code != "" {
+			return code
+		}
 	}
 	if !slices.Contains(f.sources, source) {
 		return "source-not-permitted"
@@ -247,6 +252,13 @@ func (f *field) check(offered string) string {
 		}
 	case "choice":
 		if !slices.Contains(f.values, offered) {
+			return "out-of-range"
+		}
+	case typeItem:
+		if !isItemAddress(offered) {
+			return "wrong-type"
+		}
+		if scope(offered) != f.selects {
 			return "out-of-range"
 		}
 	}
@@ -297,7 +309,7 @@ func (p *pass) admit() {
 	for _, item := range p.e.data.list("proposals") {
 		id, path, offered, source := item.text("id"), item.text("field"), item.text("value"), item.text("source")
 		entry := obj("event", p.e.id, "proposal", id, "field", path)
-		code, applicationCode, from := p.gate(path, offered, source, nil), "", p.s.names.field(path)
+		code, applicationCode, from := p.gate(path, offered, source, p.s), "", p.s.names.field(path)
 		if code == "" && source == "model" {
 			// A-7: the proposal of a model stays open until the user confirms it.
 			p.s.proposals = append(p.s.proposals, proposal{event: p.e.id, id: id, field: path, value: offered, source: source, from: from})
@@ -322,7 +334,7 @@ func (p *pass) admit() {
 		// A-9: the proposal closes when check 1 passes, also when a later check fails.
 		p.s.proposals = slices.DeleteFunc(p.s.proposals, named)
 		o := p.open[at]
-		code, applicationCode, from := p.gate(o.field, o.value, o.source, nil), "", union(p.s.names.field(o.field), o.from)
+		code, applicationCode, from := p.gate(o.field, o.value, o.source, p.s), "", union(p.s.names.field(o.field), o.from)
 		if code == "" {
 			if code, applicationCode, from = p.decide(o.field, o.value, "model", from); p.halted {
 				return

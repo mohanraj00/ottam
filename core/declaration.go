@@ -6,12 +6,13 @@ import "slices"
 type field struct {
 	path         string // The field path (N-3).
 	factType     string
-	kind         string // "text", "decimal" or "choice".
+	kind         string // "text", "decimal", "choice" or "item".
 	minLength    int
 	maxLength    int
 	min          int64 // In units of 0.000001.
 	max          int64
 	values       []string
+	selects      string // The type of the item that the value names, only for the type item (A-32).
 	sources      []string
 	scale        string // The number of decimals of each value, or empty for each form (A-26).
 	allowUnknown bool   // The person can say that they do not know the value (A-24).
@@ -134,8 +135,9 @@ func hasTwice(items []string) bool {
 	return false
 }
 
-// rangeNames gives the member names of range for a type (D-4). An unknown type has no row.
-func rangeNames(kind string) ([]string, bool) {
+// rangeNames gives the member names of range for a type (D-4). An unknown type has no row. selects tells if the position
+// permits the type item (A-32).
+func rangeNames(kind string, selects bool) ([]string, bool) {
 	switch kind {
 	case "text":
 		return []string{"min_length", "max_length"}, true
@@ -143,18 +145,20 @@ func rangeNames(kind string) ([]string, bool) {
 		return []string{"min", "max"}, true
 	case "choice":
 		return []string{"values"}, true
+	case typeItem:
+		return []string{"type"}, selects
 	}
 	return nil, false
 }
 
 // typeShape is the part of check 5 of C-2 for the members type and range of v (D-4).
-func typeShape(v value) bool {
+func typeShape(v value, selects bool) bool {
 	limits, _ := v.get("range")
 	if !isString(v, "type") || limits.kind != kindObject {
 		return false
 	}
 	// Check 7 gives the code of an unknown type. For a known type, range has exactly the members of its row.
-	names, known := rangeNames(v.text("type"))
+	names, known := rangeNames(v.text("type"), selects)
 	if !known {
 		return true
 	}
@@ -165,11 +169,11 @@ func typeShape(v value) bool {
 		values, _ := limits.get("values")
 		return allStrings(values)
 	}
-	return isString(limits, names[0]) && isString(limits, names[1])
+	return !slices.ContainsFunc(names, func(name string) bool { return !isString(limits, name) })
 }
 
-// fieldShape is the part of check 5 of C-2 for one field (D-4, D-5, A-24, A-26).
-func fieldShape(f value, third bool) bool {
+// fieldShape is the part of check 5 of C-2 for one field (D-4, D-5, A-24, A-26). selects is the one of rangeNames.
+func fieldShape(f value, third, selects bool) bool {
 	members := []string{"name", "type", "range", "sources", "identifier"}
 	if _, has := f.get("allow_unknown"); has && third {
 		members = append(members, "allow_unknown")
@@ -194,7 +198,7 @@ func fieldShape(f value, third bool) bool {
 	if !allStrings(sources) || len(sources.items) < 1 || len(sources.items) > 2 || hasTwice(texts(sources)) {
 		return false
 	}
-	return typeShape(f)
+	return typeShape(f, selects)
 }
 
 // declarationShape is check 5 of C-2 (D-1 to D-9).
@@ -224,7 +228,7 @@ func declarationShape(top value) bool {
 			return false
 		}
 		for _, f := range t.list("fields") {
-			if !fieldShape(f, third) {
+			if !fieldShape(f, third, selectsItems(top, t)) {
 				return false
 			}
 		}
@@ -310,6 +314,9 @@ func declarationIDs(top value) bool {
 			if !isFieldName(f.text("name")) {
 				return false
 			}
+			if limits, _ := f.get("range"); f.text("type") == typeItem && selectsItems(top, t) && !isID(limits.text("type")) {
+				return false
+			}
 		}
 	}
 	for _, n := range top.list("needs") {
@@ -365,7 +372,7 @@ func unknownKind(top value) *refusal {
 	var id smallest
 	for _, t := range top.list("fact_types") {
 		for _, f := range t.list("fields") {
-			_, known := rangeNames(f.text("type"))
+			_, known := rangeNames(f.text("type"), selectsItems(top, t))
 			for _, source := range f.list("sources") {
 				known = known && (source.str == "user" || source.str == "model")
 			}
@@ -395,7 +402,7 @@ func unknownKind(top value) *refusal {
 	}
 	for _, c := range top.list("calculations") {
 		result, _ := c.get("result")
-		if _, known := rangeNames(result.text("type")); !known {
+		if _, known := rangeNames(result.text("type"), false); !known {
 			id.add(c.text("id"))
 		}
 	}
@@ -444,6 +451,8 @@ func readType(v value) (*field, bool) {
 		out.max, ok2 = decimal(limits.text("max"))
 	case "choice":
 		out.values = texts(value{items: limits.list("values")})
+	case typeItem:
+		out.selects = limits.text("type")
 	}
 	return out, ok1 && ok2
 }
@@ -461,6 +470,8 @@ func rangeValid(f *field) bool {
 			}
 		}
 		return f.min <= f.max && f.min%step == 0 && f.max%step == 0
+	case typeItem:
+		return true // Check 32 of C-2 looks for the type.
 	}
 	if len(f.values) < 1 || len(f.values) > maxChoiceValues || hasTwice(f.values) {
 		return false
@@ -822,7 +833,12 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if d.third {
 		d.stepMeets = steps
 	}
-	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, unknownCalculation, notDecision, notEditable, notAsked, unknownType smallest
+	var unknownOutcome, unknownField, unknownStep, unknownTask, unknownService, unknownCalculation, notDecision, notEditable, notAsked, unknownType, notSlot smallest
+	for _, f := range fields {
+		if f.kind == typeItem && d.items[f.selects] == nil {
+			unknownType.add(f.selects)
+		}
+	}
 	ruled := map[string]bool{}
 	for _, n := range top.list("needs") {
 		rule := needRule{outcome: n.text("outcome"), fields: texts(value{items: n.list("fields")}), tests: tests[n.text("outcome")]}
@@ -912,6 +928,11 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 				unknownField.add(path)
 			}
 		}
+		for _, e := range r.entries {
+			if f := d.fields[e.field]; f != nil && f.kind == typeItem {
+				notSlot.add(e.field)
+			}
+		}
 		for _, l := range r.itemSlots() {
 			if typ := d.items[l.typ]; typ == nil {
 				unknownType.add(l.typ)
@@ -977,7 +998,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
 		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked},
 		{"unknown-reply-text", "text", faults.text}, {"unknown-source", "source", faults.source}, {"unknown-passage", "passage", faults.passage},
-		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}} {
+		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}, {"slot-not-possible", "field", notSlot}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}
