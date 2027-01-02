@@ -97,9 +97,10 @@ These items are out of scope:
     - A function or an external server that a model can call returns no such information to the model.
     - The declaration names each use of the data that needs the agreement of the user, and the store keeps each agreement.
     - The application screens each chat message before a function or a remote call uses the text. The screen removes the identifiers that it finds. An application does not claim more than that.
-    - A server of the operator processes what the user enters only with a permission of the user for the present session. One answer is sufficient for that session, and the permission ends with the session. The application defines the start and the end of a session.
-    - An application can offer a separate agreement for the later sessions on that one device. It is off at the start, the application shows that it is on, and the user can end it.
-    - The necessary data for the login and the payment does not need the permission for a session. The permission to process is different from the permission to keep data on a server, and one does not give the other.
+    - A server of the operator processes a message or a fact of the user, new or saved, only with a permission of the user for the present session. One answer is sufficient for that session, and the permission ends with the session.
+    - A session is one continuous use of one unlocked application by one person on one device. A sign-out, a lock, a restart or a change of the person ends it. The application sets the other ends, for example a time limit.
+    - An application can offer a separate agreement for the later sessions of the same user on that device. It is off at the start, the application shows that it is on, and the user can end it. A change of its text also ends it. With this agreement, a server also processes a message or a fact only in a live session.
+    - The permission to process is different from the permission to keep data on a server, and one does not give the other. To store, back up and erase the data is a part of the permission to keep it.
     - The user agrees one time for a chat before screened text goes to a cloud model.
     - Each other text of the user in a request to a remote model passes the same screen, for example a part of the history.
     - A model on the device can use such information.
