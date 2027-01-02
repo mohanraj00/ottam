@@ -1,0 +1,12 @@
+{
+  "id": "check-seal-state-new-store",
+  "clauses": ["SL-5"],
+  "title": "A store with no pass has a state. Each tag is correct.",
+  "operation": "check-seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "mark": {"json": {"queue": "0", "passes": "0"}},
+  "content": {"json": {"progress": {"queue": "2", "passes": "0", "effects": "0", "sent": "0", "records": "3", "tag": "hmac-sha256:48d116504db7ee4826a242f1246ec815f7492c8e802759c2cac61d0ac56c3fdd"}, "ids": [{"id": "form-1", "tag": "hmac-sha256:d38d1904a3151a15ac0bda3c2eb8f5124c7ab27bcbf3b3f5ff9c66d39f0418ee"}, {"id": "form-2", "tag": "hmac-sha256:480b0f1547241318a203b6625878ef1dc322dd2e981c522b978b7a9c5016971c"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": "ZXZlbnQgMS0x", "tag": "hmac-sha256:3af88072e4b684a50b58301170d79c1011e54b510850cb9eef1145567726e507"}, {"kind": "event", "sequence": "2", "number": "1", "bytes": "ZXZlbnQgMi0x", "tag": "hmac-sha256:a7aca51242c1fc2762b0c823b6c1fe0765928dacfe85285a40722cb5d2a48f23"}, {"kind": "state", "sequence": "1", "number": "1", "bytes": "c3RhdGUgMS0x", "tag": "hmac-sha256:23486bcb8846e57a1a635ded73e2bd6d9f4f3fdc939e3eb997d8f83627c3de79"}]}},
+  "pair": "check-seal-queue",
+  "expected": {"status": "refused", "reason": "store-changed", "input": "content"}
+}

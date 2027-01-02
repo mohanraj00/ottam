@@ -122,7 +122,7 @@ In this specification, these terms have one meaning:
 | `out-of-order` | The sequence of an event is not the sequence of the state plus 1. In the operations `reply`, `context`, `model-output`, `display` and `release`, it is not the sequence of the state. | | P-5, Z-6, CX-5, MT-3, DS-6, DG-10 |
 | `invalid-calls` | In the JSON form of `pass`, `pass-2` or `pass-3`, the input `calls` does not have the shape of P-8, a call has no entry, an entry gives as `output` a value that the core refuses, or an entry has no call. | | P-5, P-8 |
 | `invalid-replay-input` | An event of a replay does not have the envelope of E-1, or the events are not in the order `1`, `2`, `3` and so on of their sequences with no gap, or the events and the pass records do not match one to one by `id`, `type` and `sequence`, or a pass record does not have the shape of L-1. In `replay-2` and `replay-3`, also: `after` is not a count or is larger than the number of the events, a pass record does not have the form of its position, or the keys do not match the passes of the range. In `replay-3`, also: `sourced` is not a count of V-10. In `replay-4`, the checks of G-9 replace these checks. | | Y-2, Y-11, V-10, G-9 |
-| `invalid-key` | The key of `pass-2`, `pass-3`, `withdraw` or `release` does not have 32 bytes. | | P-12, G-4, DG-10 |
+| `invalid-key` | The key of `pass-2`, `pass-3`, `withdraw`, `release`, `seal` or `check-seal` does not have 32 bytes. | | P-12, G-4, DG-10, SL-3, SL-4 |
 | `invalid-withdrawal-input` | In `withdraw`, the records do not agree with the sequences of the store, or a later event of the queue is not in its order. | | G-4 |
 | `sources-unknown` | A withdrawal erases a value of a different field only because the sources of that value are not known, and the event does not accept this. | | G-4 |
 | `legacy-record` | A pass record in the range of `replay-2` or `replay-3` has the marker `record/1`. | | Y-11 |
@@ -164,6 +164,9 @@ In this specification, these terms have one meaning:
 | `invalid-release-record` | The input `record` is not a pass record of `pass-3`, or its member `disclosure` does not have the form of DG-6. | | DG-10 |
 | `record-mismatch` | The input `record` is not the record of the event, or its receipt does not agree with the event or the declaration. | | DG-10 |
 | `disclosure-refused` | The gate refused the request of the event. | | DG-10 |
+| `invalid-seal-input` | The name of the store, the mark or the content does not have its form. | | SL-3, SL-4 |
+| `store-changed` | The content of a store does not agree with its tags, or a part is missing or is there two times. | | SL-4, SL-5 |
+| `store-old` | The content of a store is from before the mark. | | SL-4 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -3003,3 +3006,75 @@ Immediately after the pass of `ask-7`, `release` gives this result. After one mo
 ```json
 {"status": "ok", "disclosure": "ask-7", "sequence": "7", "function": "next-step", "destination": "cloud-model"}
 ```
+
+## 31. Seal of a store
+
+A person or a program that can write to a store can change a record, for example the agreement in a state. The state has no tag, and the key of each pass is in the same store (P-13). A seal finds such a change, because its key is not in the store. A seal does not encrypt the store, and it does not control the access to the store.
+
+This section has two pure operations: `seal` makes the tags of a content, and `check-seal` checks a content. No host of this form uses them. The rules of the host come in a later part.
+
+**SL-1.** The application gives three values, and none of them is in the store:
+
+- the seal key, 32 random bytes;
+- the name of the store, an ID with no data of the person. Each store has a different name, also when one key seals many stores;
+- the mark: the number `queue`, the sequence of the last event of the queue, and the number `passes`, the sequence of the last commit, as the application last kept them outside the store.
+
+The content of a store has three parts:
+
+| Part | Value |
+|---|---|
+| The progress | The numbers of P-15 and one more number: `queue`, `passes`, `effects` and `sent`, and `records`, the number of the records in the store |
+| The IDs | The ID of each event, in the order of the sequence, from 1. An erase removes no ID (P-18). |
+| The records | Each record with its reference (P-17) and its exact bytes |
+
+**SL-2.** The seal has one tag for the progress, one for each ID and one for each record. A tag MUST be the string `hmac-sha256:` and the HMAC-SHA-256 value (RFC 2104) of a message with the seal key, as 64 lowercase hex digits. A message has these lines. Each line except the last one ends with the byte `0x0A`, and no byte comes after the last one. Each number is a count (N-5).
+
+| Tag | Lines |
+|---|---|
+| Of the progress | `ottam-progress/1`, the name of the store, `queue`, `passes`, `effects`, `sent`, `records` |
+| Of an ID | `ottam-id/1`, the name of the store, the sequence of the event, the ID |
+| Of a record | `ottam-record/1`, the name of the store, the kind, the sequence, the number, the exact bytes of the record |
+
+The bytes of a record can have the byte `0x0A`, and they are the last part. Thus two different records cannot give the same message. The name of the store is in each message, so a record of one store does not pass the check in a different store.
+
+**SL-3.** The operation `seal` takes the inputs `store`, the name, `key`, the seal key, and `content`, the content with no tags. It MUST do these checks in this order:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | `store` is an ID. | `store` | `invalid-seal-input` |
+| 2 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
+| 3 | Each number of the progress, and the sequence and the number of each record, is a count. The kind of each record is in the table of P-17. | `content` | `invalid-seal-input` |
+
+The result MUST be `ok` with exactly the members `status`, `progress`, the tag of the progress, `ids`, an array with the tag of each ID, and `records`, an array with the tag of each record. The arrays have the order of the input. The operation does not check that the content is complete.
+
+**SL-4.** The operation `check-seal` takes the inputs `store`, `key`, `mark` and `content`, the content with its tags. It MUST do these checks in this order. The first check that fails gives the refusal:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | `store` is an ID. | `store` | `invalid-seal-input` |
+| 2 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
+| 3 | `queue` and `passes` of the mark are counts, and `passes` is not more than `queue`. | `mark` | `invalid-seal-input` |
+| 4 | Each number is a count, and the kind of each record is in the table of P-17. | `content` | `store-changed` |
+| 5 | Each tag is the tag of SL-2. | `content` | `store-changed` |
+| 6 | The content is complete (SL-5). | `content` | `store-changed` |
+| 7 | `queue` of the progress is not less than `queue` of the mark, and `passes` of the progress is not less than `passes` of the mark. | `content` | `store-old` |
+
+The time of the comparison of two tags MUST NOT depend on the position of the first byte that is different. The result MUST be `ok` with exactly the members `status`, `queue` and `passes`, the two numbers of the progress. A refusal does not tell which record is wrong.
+
+A store that is newer than the mark passes. The host can stop after it wrote the store and before the application keeps the new mark. An old copy of the complete store has correct tags, and only check 7 finds it.
+
+**SL-5.** A content is complete when each of these rules is true:
+
+1. `passes` is not more than `queue`, `sent` is not more than `effects`, and `records` is the number of the records. The number of the IDs is `queue`.
+2. No two records have the same reference. The number of a record is 1 or more. For each kind except `effect` and `delivery`, it is 1.
+3. With `passes` `0`, no record has the kind `state`. In each other case, one record has the kind `state`, and its sequence is `passes`.
+4. Each record of the kind `start` has the form of G-7. Each sequence from 1 to `passes` is in one of these cases: it is in `erased` of the last start record, and no record has it; or it has a record `start` and a record `key`, and no record `event` or `pass`; or it has a record `event`, a record `pass` and a record `key`, and no record `start`.
+5. Each sequence after `passes` up to `queue` has one record of the kind `event` and no other record. No record has the sequence 0 or a sequence after `queue`.
+6. The effects of the last commit are there: with `passes` not `0`, the records of the kind `effect` with the sequence `passes` have exactly the numbers from 1 to `effects`.
+7. For each record of the kind `delivery`, a record of the kind `effect` has the same sequence and the same number.
+
+Thus the check finds a record that someone changed, added, removed or moved. Two cases stay. A person who has an earlier copy can put back an event that the host replaced with the same reference (G-6, G-8). The tag of that event is correct. And each tag is correct for a person who has the seal key.
+
+**SL-6.** A seal is only as good as the place of its key. The application MUST keep the seal key and the mark outside the store and outside each copy of the store. It MUST NOT write the seal key to a log, to the telemetry or to a record. The seal does not stop a person who controls the process or the page of the application. In a browser with no install, the key and the store are in the same profile, so a program that can change the store can possibly also read the key. The application MUST NOT tell the person that the seal protects more than this.
+
+Example: the store `desk-member-1` has one pass with one effect, and the progress is `queue` 1, `passes` 1, `effects` 1, `sent` 1 and `records` 5. The message of the progress is `ottam-progress/1`, `desk-member-1`, `1`, `1`, `1`, `1`, `5`, each on its own line. If someone changes the branch in the state, `check-seal` gives `store-changed`. If someone puts back a complete copy from before the last commit, each tag is correct, and the mark has a larger number. The result is then `store-old`.

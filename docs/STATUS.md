@@ -31,7 +31,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 330 clauses, only vectors cite 228, 83 have a test entry, and 3 are exceptions for a later form. 27 clauses have a duty of the application, and 15 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 336 clauses, only vectors cite 234, 83 have a test entry, and 3 are exceptions for a later form. 28 clauses have a duty of the application, and 16 of them have no other rule.
 
 ## Core
 
@@ -66,6 +66,8 @@ The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A
 The core has the agreements of the person (AG-1 to AG-8, #125). The declaration names the destinations and the agreements, and an event gives or withdraws one. The example `examples/library-desk/disclosure/` shows an agreement and its withdrawal.
 
 The core has the disclosure gate for one request to a remote model, also with the current message of the person (DG-1 to DG-11, #125). The gate does the screen of the message in the pass. The pass decides if the request is permitted and writes a receipt with no value. The decision opens no path: each remote route stays refused, and no operation gives the bytes of a request. After an earlier turn, a function with the use `reply` must declare that its request can tell the words of that turn. An earlier turn does not go into a request. The operation `release` tells if a decision is still current, and only the vectors and a test call it. The example `examples/library-desk/disclosure/` shows the gate, its receipts and a withdrawal.
+
+The core has the first part of a seal for the store of a user (SL-1 to SL-6, #134). `core.Seal` makes the tags, and `core.CheckSeal` checks a complete content and finds an old copy. No host uses them, so a change of a store is not found now. The application must protect the access to the store (F-5).
 
 These parts of #58 are not done: the states of a field for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 

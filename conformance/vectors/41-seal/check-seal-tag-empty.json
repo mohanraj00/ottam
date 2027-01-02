@@ -1,0 +1,12 @@
+{
+  "id": "check-seal-tag-empty",
+  "clauses": ["SL-4"],
+  "title": "A record has an empty tag.",
+  "operation": "check-seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "mark": {"json": {"queue": "1", "passes": "1"}},
+  "content": {"json": {"progress": {"queue": "1", "passes": "1", "effects": "1", "sent": "1", "records": "5", "tag": "hmac-sha256:35f2878c61c203f5ec71952f6e9468849f2e0826fa57de71c1bb93339dfd2660"}, "ids": [{"id": "form-1", "tag": "hmac-sha256:d38d1904a3151a15ac0bda3c2eb8f5124c7ab27bcbf3b3f5ff9c66d39f0418ee"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": "ZXZlbnQgMS0x", "tag": "hmac-sha256:3af88072e4b684a50b58301170d79c1011e54b510850cb9eef1145567726e507"}, {"kind": "pass", "sequence": "1", "number": "1", "bytes": "cGFzcyAxLTE=", "tag": "hmac-sha256:bf97833919ebbc263b0923e460c80cb6c568d6b3eeaf088c5e12e8d01f2e274d"}, {"kind": "key", "sequence": "1", "number": "1", "bytes": "a2V5IDEtMQ==", "tag": "hmac-sha256:f3ae643f442bdad4bd197be0af9efdd1383e95f3717add36da26fd6f9c148bde"}, {"kind": "state", "sequence": "1", "number": "1", "bytes": "eyJicmFuY2giOiAiV2VzdCJ9", "tag": ""}, {"kind": "effect", "sequence": "1", "number": "1", "bytes": "ZWZmZWN0IDEtMQ==", "tag": "hmac-sha256:a5e53b73d429e2d7e59afe6341f28b3acf9d8c7e4a73b0bbe1b5a778d9a70fd7"}]}},
+  "pair": "check-seal-one",
+  "expected": {"status": "refused", "reason": "store-changed", "input": "content"}
+}

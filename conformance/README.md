@@ -100,7 +100,7 @@ A vector is one JSON object with these members:
 | `id` | The ID of the vector. It is equal to the file name without `.json`. |
 | `clauses` | The clause IDs of `SPEC.md` that the vector tests, one or more. |
 | `title` | One or more sentences that tell what the vector shows. For a calculated value, the title gives the calculation. |
-| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `display`, `release`, `edit` or `screen`. |
+| `operation` | `check`, `start`, `intake`, `pass`, `pass-2`, `pass-3`, `withdraw`, `replay`, `replay-2`, `replay-3`, `replay-4`, `view`, `reply`, `context`, `model-output`, `display`, `release`, `edit`, `screen`, `seal` or `check-seal`. |
 | One member for each input | The inputs of the operation, from the table below. |
 | `expected` | The expected result, in the JSON form of the specification. |
 | `pair` | The ID of the positive pair. Only in a vector with a refusal or with a code of X-7. The pair has the same operation and the status `ok`, and it does not have that code. |
@@ -120,6 +120,8 @@ The inputs of each operation have these names. The specification uses the same n
 | `release` | `declaration`, `graph`, `table`, `state`, `event`, `record`, and `key`, the key of the pass | DG-10 |
 | `edit` | `declaration`, `graph`, `table`, `edit` | J-6 |
 | `screen` | `rules`, and `text`, the bytes of a free text | I-1 |
+| `seal` | `store`, the bytes of the name, `key`, the seal key, and `content` | SL-3 |
+| `check-seal` | The inputs of `seal`, and `mark` | SL-4 |
 | `pass` | `declaration`, `graph`, `table`, `state`, `event`, `calls` | P-4, P-8 |
 | `pass-2` | The inputs of `pass`, and `key` | P-12 |
 | `pass-3` | The inputs of `pass-2` | V-1 |
@@ -128,6 +130,8 @@ The inputs of each operation have these names. The specification uses the same n
 | `replay-2` | The inputs of `replay`, `after`, and `keys`, an array of inputs | Y-11 |
 | `replay-3` | The inputs of `replay-2`, and `sourced` | V-10 |
 | `replay-4` | The inputs of `replay`, `last`, and `keys`, `starts` and `start_keys`, each an array of inputs | G-9 |
+
+`content` is a JSON object with `progress`, `ids` and `records` (SL-1). `progress` has the strings `queue`, `passes`, `effects`, `sent` and `records`. An entry of `ids` has `id`. An entry of `records` has the strings `kind`, `sequence` and `number`, and `bytes`, the base64 string of the exact bytes. For `check-seal`, the progress and each entry also have `tag`. `mark` is a JSON object with the strings `queue` and `passes`.
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6), and one with no member `services` is a start with no registered service (Q-13). The inputs `scripts`, `calculations`, `services` and `calls` are JSON texts: the array of H-5, the array of H-6, the array of Q-13 and the array of P-8.
 

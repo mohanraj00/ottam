@@ -1,0 +1,10 @@
+{
+  "id": "seal-not-complete",
+  "clauses": ["SL-2", "SL-3"],
+  "title": "A record with no bytes, in a content that is not complete. The operation makes the tags and does not check this.",
+  "operation": "seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "content": {"json": {"progress": {"queue": "1", "passes": "1", "effects": "1", "sent": "1", "records": "1"}, "ids": [{"id": "form-1"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": ""}]}},
+  "expected": {"status": "ok", "progress": "hmac-sha256:ebbb27eee25b0efc629824538fea04cef042fca97c31894600a8112bc5ccb600", "ids": ["hmac-sha256:d38d1904a3151a15ac0bda3c2eb8f5124c7ab27bcbf3b3f5ff9c66d39f0418ee"], "records": ["hmac-sha256:6cb82ccee32be561c25da4890e47c06202651c14656988fb6b769a4dc039c8f8"]}
+}
