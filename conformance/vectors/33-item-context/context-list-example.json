@@ -1,0 +1,14 @@
+{
+  "id": "context-list-example",
+  "clauses": ["CX-12", "CX-7"],
+  "title": "The example of CX-12. The card has two borrowers, and the second one has no birth year. The fields have the order of the declaration and not of the function.",
+  "operation": "context",
+  "declaration": {"file": "fixtures/desk-3-item-context.declaration.json", "sha256": "71d607ec8577df7743f668e43b5bc8c8a60feb88a9c5e5fddebf7d2009d390a7"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "5", "facts": [{"field": "borrower.b1.birth_year", "value": "1990", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b2.name", "value": "Ben", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": ["borrower.b1.birth_year", "borrower.b1.name", "borrower.b2.name"], "calculations": [], "facts": ["8", "4", "2"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"json": {"id": "reply-5", "source": "desk-app", "type": "desk-reply", "time": "2027-01-02T09:05:00Z", "sequence": "5", "data": {"after": "4", "parts": ["borrower-question"], "card": []}}},
+  "call": {"json": {"function": "borrower-writer", "message": ["Who is on my card?"]}},
+  "sources": {"json": []},
+  "expected": {"status": "ok", "function": "borrower-writer", "event": "reply-5", "sequence": "5", "context": "{\"instructions\":\"Use slots.\",\"declaration\":[\"hours\",\"borrowers-answer\",\"borrower-question\",\"list-question\"],\"fields\":[[\"member.branch\",\"not-answered\"],[\"borrower\",\"not-complete\",[[[\"name\",\"admitted\",\"Ada\"],[\"birth_year\",\"admitted\",\"1990\"]],[[\"name\",\"admitted\",\"Ben\"],[\"birth_year\",\"not-answered\"]]]]],\"route\":[\"plan\",\"clarify\",[[\"clarification\",\"[borrower-question]\"]]],\"passages\":[],\"history\":[[],[\"Who is on my card?\"]]}", "sizes": {"instructions": "12", "declaration": "64", "fields": "183", "route": "60", "passages": "2", "history": "27"}, "size": "422"}
+}

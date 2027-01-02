@@ -234,7 +234,7 @@ A fact type of a `declaration/3` can have items, with `max_items` (A-27 to A-30)
 - A removed ID does not come back. If the person adds the same thing again, give it a new ID. One type can have 1,024 IDs, active and removed together.
 - To remove an item only when its values did not change, put its fields into `checks`.
 - A removal is not an erase. To erase the values of an item, call `Withdraw` for each of its fields, for example `borrower.b7k2.birth_year`. This is also possible after the removal. The ID stays in the store.
-- `State` has the items in `items` and the removed IDs in `removed_items`. The context of a model call does not use items yet.
+- `State` has the items in `items` and the removed IDs in `removed_items`.
 
 The number of the items does not tell that the list is complete. Ask the person, and then send a confirmation (A-31):
 
@@ -258,6 +258,11 @@ A view can show the items with its member `lists` (J-9). `Host.View` then gives 
 
 - The items are in the byte order of their IDs. This is not the order in which the person added them. If your page needs that order, keep it in the page, or sort the items by a value.
 - An empty list with `complete` `no` is a question that has no answer yet. Do not show it as "none".
+
+A model can get the items with the member `lists` of a text of a function (CX-12). The model gets each item with the fields that the text needs, and it gets no ID. These rules are for your application:
+
+- Name only the fields that the model needs. If the list of a person is too long for the limit, `Context` gives `context-part-too-large`, and the page shows the fixed text.
+- A model writes a value of an item in its own words, and ottam does not check it. Show the exact values in a view.
 
 ## Withdraw a value
 
