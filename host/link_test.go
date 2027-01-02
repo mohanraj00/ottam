@@ -148,3 +148,72 @@ func TestEditRefused(t *testing.T) {
 		t.Errorf("the view gives %s, %v", r.JSON(), err)
 	}
 }
+
+// The items of a view from end to end (J-9, J-10): an empty list, a new item with a value, a confirmation of an older
+// list, a confirmation, a second item and a withdrawal. Each expected view comes from A-30 and A-31.
+func TestListInView(t *testing.T) {
+	store := &Memory{}
+	c := proofDesk(t, store, (&counter{}).renew)
+	c.Declaration = fixture(t, "desk-3-item-views.declaration.json")
+	c.Activation = activation("1", c.Declaration)
+	c.DecideGroup = func([]byte) []byte { return []byte(`{"decision": "admit"}`) }
+	h, err := Start(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		r, err := h.View(ctx, "borrowers")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var shown struct {
+			Lists []struct {
+				Complete string
+				Items    []struct {
+					Item     string
+					Bindings []struct{ Value, Revision string }
+				}
+			}
+		}
+		if err := json.Unmarshal(r.JSON(), &shown); err != nil || len(shown.Lists) != 1 {
+			t.Fatalf("the view gives %s, %v", r.JSON(), err)
+		}
+		got := shown.Lists[0].Complete
+		for _, i := range shown.Lists[0].Items {
+			got += ", " + i.Item + " " + i.Bindings[1].Value + " " + i.Bindings[1].Revision
+		}
+		if got != want {
+			t.Errorf("the view shows %q and not %q", got, want)
+		}
+	}
+	edit := func(id, changes, want string) {
+		t.Helper()
+		s, err := h.SubmitEdit(ctx, Edit{ID: id, Source: "desk-app", Type: "member-form",
+			Edit: fmt.Appendf(nil, `{"view": "borrowers", "changes": [%s], "checks": []}`, changes)})
+		if err != nil || s.Status != "queued" {
+			t.Fatalf("the status is %+v, %v", s, err)
+		}
+		if err := h.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check(want)
+	}
+	check("no")
+	edit("edit-1", `{"item": "borrower.b1", "add": "yes"}, {"field": "borrower.b1.birth_year", "expected_revision": "0", "value": "1990"}`, "no, borrower.b1 1990 1")
+	edit("edit-2", `{"list": "borrower", "complete": "yes", "items": []}`, "no, borrower.b1 1990 1")
+	edit("edit-3", `{"list": "borrower", "complete": "yes", "items": ["borrower.b1"]}`, "yes, borrower.b1 1990 1")
+	edit("edit-4", `{"item": "borrower.b0", "add": "yes"}`, "no, borrower.b0  0, borrower.b1 1990 1")
+	edit("edit-5", `{"item": "borrower.b0", "remove": "yes"}, {"list": "borrower", "complete": "yes", "items": ["borrower.b1"]}`, "yes, borrower.b1 1990 1")
+	if _, err := h.Withdraw(ctx, Withdrawal{ID: "w1", Field: "borrower.b1.birth_year"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check("yes, borrower.b1  2")
+	if s, err := h.SubmitEdit(ctx, Edit{ID: "edit-6", Source: "desk-app", Type: "member-form",
+		Edit: []byte(`{"view": "borrower-names", "changes": [{"item": "borrower.b2", "add": "yes"}], "checks": []}`)}); err == nil && s.Status == "queued" {
+		t.Error("the queue has an edit that the view does not permit")
+	}
+}

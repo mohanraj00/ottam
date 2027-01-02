@@ -1,0 +1,12 @@
+{
+  "id": "view-list-other-view",
+  "clauses": ["J-10", "J-3"],
+  "title": "The view borrower-names has no birth year, and its list does not permit an edit.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3-item-views.declaration.json", "sha256": "655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "3", "facts": [{"field": "borrower.b1.birth_year", "value": "1990", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b2.name", "value": "Ben", "revision": "2", "source": "user", "event": "form-3"}, {"field": "reservation.title", "value": "The Paper Boat", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "unknown_answers": [{"field": "borrower.b2.birth_year", "revision": "1", "event": "form-1"}], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "removed_items": ["borrower.b0"], "complete_lists": [{"type": "borrower", "event": "form-2"}], "sources": {"fields": ["borrower.b1.birth_year", "borrower.b1.name", "borrower.b2.birth_year", "borrower.b2.name", "reservation.title"], "calculations": [], "facts": ["80", "40", "10", "08"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "unknown_answers": ["20"]}}},
+  "view": {"text": "borrower-names"},
+  "expected": {"status": "ok", "view": "borrower-names", "sequence": "3", "bindings": [], "lists": [{"type": "borrower", "edit": "no", "complete": "yes", "items": [{"item": "borrower.b1", "bindings": [{"field": "borrower.b1.name", "edit": "yes", "value": "Ada", "source": "user", "revision": "1", "proposals": []}]}, {"item": "borrower.b2", "bindings": [{"field": "borrower.b2.name", "edit": "yes", "value": "Ben", "source": "user", "revision": "2", "proposals": []}]}]}]}
+}
