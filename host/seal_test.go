@@ -16,9 +16,13 @@ import (
 // sealKey is a synthetic key of these tests.
 var sealKey = []byte("0123456789abcdefghijklmnopqrstuv")
 
-// withSeal gives the configuration with the seal of these tests.
+// withSeal gives the configuration with the seal of these tests. It keeps the place of the mark of an earlier seal.
 func withSeal(c Config, store Store) Config {
-	c.Store, c.Seal = store, &Seal{Store: "desk-member-1", Key: bytes.Clone(sealKey)}
+	var place MarkPlace = &MemoryMark{}
+	if c.Seal != nil {
+		place = c.Seal.Mark
+	}
+	c.Store, c.Seal = store, &Seal{Store: "desk-member-1", Key: bytes.Clone(sealKey), Mark: place}
 	return c
 }
 
@@ -319,7 +323,8 @@ func TestStartWithSeal(t *testing.T) {
 		"a seal and no read of the tags":  {func(c *Config) { c.Store = noTagRead{store} }, errTagRead.Error()},
 		"a store with no tags":            {func(c *Config) { c.Store = storeOnly{&Memory{}} }, "ottam: the store cannot keep the tags of a seal"},
 		"the correct seal":                {func(*Config) {}, "no error"},
-		"a new store":                     {func(c *Config) { c.Store = &Memory{} }, "no error"},
+		"a new store":                     {func(c *Config) { c.Store, c.Seal.Mark = &Memory{}, &MemoryMark{} }, "no error"},
+		"no place for the mark":           {func(c *Config) { c.Seal.Mark = nil }, "ottam: a seal needs a place for the mark"},
 		"no seal and no tags":             {func(c *Config) { c.Store, c.Seal = storeOnly{&Memory{}}, nil }, "no error"},
 	} {
 		in := withSeal(c, store)
@@ -339,6 +344,7 @@ func TestStartWithSeal(t *testing.T) {
 	// A host that started with no seal on a new store cannot write after the first event with a seal.
 	shared := &Memory{}
 	open := start(t, desk(t, shared, &now))
+	c.Seal = nil
 	submit(t, start(t, withSeal(c, shared)), form, "queued")
 	if _, err := open.Submit(ctx, []byte(book("form-8", "Maps", "4"))); !errors.Is(err, ErrSealed) {
 		t.Errorf("a write with no seal gave %v", err)

@@ -29,6 +29,16 @@ type Content struct {
 // Mark has the numbers that the application keeps outside the store (SL-1).
 type Mark struct{ Queue, Passes, Sent int }
 
+// Before tells if the mark is older than other (SL-4, check 7).
+func (m Mark) Before(other Mark) bool {
+	return m.Queue < other.Queue || m.Passes < other.Passes || (m.Passes == other.Passes && m.Sent < other.Sent)
+}
+
+// correct tells if the mark has its form (SL-4, check 3).
+func (m Mark) correct() bool {
+	return isCount(m.Queue) && isCount(m.Passes) && isCount(m.Sent) && m.Passes <= m.Queue
+}
+
 // The kinds of a record (P-17).
 var recordKinds = []string{"event", "pass", "key", "state", "effect", "delivery", "start"}
 
@@ -108,16 +118,25 @@ func CheckSeal(store string, key []byte, mark Mark, c Content) Result {
 	if fault := sealInput(store, key); fault != nil {
 		return fault.result()
 	}
-	if !isCount(mark.Queue) || !isCount(mark.Passes) || !isCount(mark.Sent) || mark.Passes > mark.Queue {
-		return refuse("invalid-seal-input", "mark").result()
+	if !mark.correct() {
+		return CheckMark(mark, Mark{})
 	}
 	if !c.countsAndKinds() || !c.tagged(store, key) || !c.complete() {
 		return StoreChanged()
 	}
-	if c.Queue < mark.Queue || c.Passes < mark.Passes || (c.Passes == mark.Passes && c.Sent < mark.Sent) {
+	return CheckMark(mark, Mark{c.Queue, c.Passes, c.Sent})
+}
+
+// CheckMark does only the checks 3 and 7 of SL-4, for the progress of a store whose tag is correct. The host uses it for a check
+// of one part and for a write (SL-11).
+func CheckMark(mark, progress Mark) Result {
+	if !mark.correct() {
+		return refuse("invalid-seal-input", "mark").result()
+	}
+	if progress.Before(mark) {
 		return refuse("store-old", "content").result()
 	}
-	return Result{Status: "ok", json: obj("status", "ok", "queue", countText(c.Queue), "passes", countText(c.Passes), "sent", countText(c.Sent))}
+	return Result{Status: "ok", json: obj("status", "ok", "queue", countText(progress.Queue), "passes", countText(progress.Passes), "sent", countText(progress.Sent))}
 }
 
 // tagged tells if each tag of a content is correct (SL-4, check 5).

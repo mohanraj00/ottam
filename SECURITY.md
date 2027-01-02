@@ -16,7 +16,7 @@ A replay calls no part of the application. It uses the recorded output of each c
 
 The host makes a key for each pass, and the pass record has a keyed tag of the event. The replay finds a change of an event with the key. The key stays in the store of the user, and no record has it. The replay does not find a store in which a person replaced the events, the records and the keys together.
 
-An application can give the host a seal key that is not in the store. The host then finds a record that a person with no key changed, added, removed or moved, and it does no pass and no call. It does not find an old copy of the complete store, and it does not stop a person who has the key or controls the process.
+An application can give the host a seal key that is not in the store. The host then finds a record that a person with no key changed, added, removed or moved, and it does no pass and no call. With a mark that is also outside the store, it finds an old copy of the complete store, for example a restored backup. It does not stop a person who has the key or controls the process.
 
 A withdrawal erases a value and each record that it reached, in one transaction of the store. It erases only records in the store that the host uses. The sources of an item show what a call received, and they have names of fields and no value. If the sources are not known, the host refuses the withdrawal until the application accepts the erase of each value with no known sources.
 
@@ -37,7 +37,7 @@ The disclosure gate is for a later release. The release has no function, no mode
 - Tell the user, in a prominent place, what it shares and what it uses.
 - Own access control, tenant isolation, deletion and residency for each store. A pass record has data of the user: its member `calls` has the input of each call of the application.
 - Protect the keys of the passes in the store. A person with a record and its key can test each value of a small set against the tag of the event.
-- With a seal, keep its key outside the store and outside each backup of the store. Without a seal, the host does not find a change of the store.
+- With a seal, keep its key and its mark outside the store and outside each backup of the store. A mark that goes back together with the store does not show an old copy. Without a seal, the host does not find a change of the store.
 - Keep credentials out of the declaration, the state, the receipts, the logs and the telemetry.
 
 ## Reporting
