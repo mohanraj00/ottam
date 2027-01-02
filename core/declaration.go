@@ -59,6 +59,7 @@ type declaration struct {
 	views     []view // In the order of the declaration (J-1).
 	replies   map[string]replyText
 	order     []string // The path of each field, in the order of the declaration.
+	itemTypes []string // The ID of each fact type with items, in the order of the declaration.
 
 	functions      []function // In the order of the declaration (CX-1).
 	passages       []passage  // In the order of the declaration (CX-1).
@@ -545,7 +546,7 @@ func duplicate(top value) *refusal {
 		replyIDs = append(replyIDs, t.text("id"))
 	}
 	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources smallest
-	twiceInFunctions(top, &fields, &reply, &functions, &passages, &sources)
+	twiceInFunctions(top, &first, &fields, &reply, &functions, &passages, &sources)
 	twice(replyIDs, &reply)
 	twice(viewIDs, &shown)
 	twice(calcIDs, &calc)
@@ -694,6 +695,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 			var ok bool
 			typ.max, ok = count(most.str)
 			numbers = numbers && ok
+			d.itemTypes = append(d.itemTypes, t.text("id"))
 			d.items[t.text("id")] = typ // Check 11 refuses a second type with this ID.
 		}
 		for _, f := range t.list("fields") {
@@ -701,6 +703,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 			numbers = numbers && ok
 			if repeats {
 				typ.fields[f.text("name")] = item
+				typ.order = append(typ.order, f.text("name"))
 				itemFields = append(itemFields, item)
 			} else {
 				fields = append(fields, item)
@@ -915,6 +918,9 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	faults := d.functionFaults(identifier)
 	if faults.field.found {
 		unknownField.add(faults.field.id)
+	}
+	if faults.itemType.found {
+		unknownType.add(faults.itemType.id)
 	}
 	known := map[string]bool{}
 	for _, t := range top.list("tasks") {

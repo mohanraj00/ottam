@@ -1,0 +1,14 @@
+{
+  "id": "context-list-turn-removed-item",
+  "clauses": ["CX-12", "HT-5"],
+  "title": "The person removed the second borrower after the turn. The model does not get that turn.",
+  "operation": "context",
+  "declaration": {"file": "fixtures/desk-3-item-context.declaration.json", "sha256": "71d607ec8577df7743f668e43b5bc8c8a60feb88a9c5e5fddebf7d2009d390a7"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "7", "facts": [{"field": "borrower.b1.birth_year", "value": "1990", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}], "removed_items": ["borrower.b2"], "sources": {"fields": ["borrower.b1.birth_year", "borrower.b1.name"], "calculations": [], "facts": ["8", "4"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}, "turns": [{"sequence": "5", "chat": "chat-1", "message": "Who is on my card?", "reply": ["Ada and Ben."], "facts": [{"field": "borrower.b1.name", "revision": "1"}, {"field": "borrower.b2.name", "revision": "1"}]}]}},
+  "event": {"json": {"id": "reply-7", "source": "desk-app", "type": "desk-reply", "time": "2027-01-02T09:05:00Z", "sequence": "7", "data": {"after": "6", "parts": ["borrowers-answer"], "card": []}}},
+  "call": {"json": {"function": "borrower-chat", "message": ["Who is on my card?"], "chat": "chat-1"}},
+  "sources": {"json": []},
+  "expected": {"status": "ok", "function": "borrower-chat", "event": "reply-7", "sequence": "7", "context": "{\"instructions\":\"Use slots.\",\"declaration\":[\"borrowers-answer\"],\"fields\":[[\"borrower\",\"not-complete\",[[[\"name\",\"admitted\",\"Ada\"]]]]],\"route\":[\"plan\",\"answer\",[[\"answer\",\"[borrowers-answer]\"]]],\"passages\":[],\"history\":[[],[\"Who is on my card?\"]]}", "sizes": {"instructions": "12", "declaration": "20", "fields": "59", "route": "51", "passages": "2", "history": "27"}, "size": "245"}
+}

@@ -117,7 +117,15 @@ func (p *pass) display() bool {
 					passages.items = append(passages.items, str(one.id))
 				}
 			}
-			result = result.with("fields", fields).with("passages", passages).with("cites", arr(shown.cites...))
+			result = result.with("fields", fields)
+			if lists := p.d.mergeLists(shown.chosen.lists); len(lists) > 0 {
+				selected := arr()
+				for _, l := range lists {
+					selected.items = append(selected.items, obj("type", l.typ, "fields", strs(l.fields)))
+				}
+				result = result.with("lists", selected)
+			}
+			result = result.with("passages", passages).with("cites", arr(shown.cites...))
 			if shown.turns != nil {
 				result = result.with("turns", arr(shown.turns...))
 			}

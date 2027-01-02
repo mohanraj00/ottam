@@ -92,7 +92,7 @@ func (p *pass) keepTurn(shown release) {
 		return
 	}
 	t := turn{sequence: p.e.sequence, chat: p.e.data.list("chat")[0].str, message: message[0].str, reply: shown.written}
-	used := slices.Clone(shown.chosen.fields)
+	used := slices.Concat(shown.chosen.fields, p.s.itemPaths(p.d.mergeLists(shown.chosen.lists)))
 	for i, id := range slices.Concat(p.e.data.list("parts"), p.e.data.list("card")) {
 		r := p.d.replies[id.str]
 		used = append(used, r.fields()[len(r.ask):]...)

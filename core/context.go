@@ -43,6 +43,7 @@ type function struct {
 	id, use, route, instructions string
 	texts                        []functionText // Only for the use reply.
 	fields                       []string       // Only for the use select.
+	lists                        []neededList   // Only for the use select.
 	limits                       map[string]int
 	turns                        int // The largest number of earlier turns (HT-1). 0 for a function with no such member.
 }
@@ -51,6 +52,7 @@ type function struct {
 type functionText struct {
 	id               string
 	fields, passages []string
+	lists            []neededList
 }
 
 // passage is a range of bytes of a source (CX-3).
@@ -87,6 +89,9 @@ func functionShape(f value) bool {
 		}
 		members = append(members, "turns")
 	}
+	if _, has := f.get("lists"); has && needs == "fields" {
+		members = append(members, "lists")
+	}
 	if !isObject(f, members...) || !isString(f, "id") || !isString(f, "use") || !isString(f, "route") ||
 		!isString(f, "instructions") || f.text("instructions") == "" {
 		return false
@@ -105,13 +110,17 @@ func functionShape(f value) bool {
 	}
 	if needs == "fields" {
 		fields, _ := f.get("fields")
-		return allStrings(fields)
+		return allStrings(fields) && neededShape(f)
 	}
 	texts, _ := f.get("texts")
 	return len(texts.items) > 0 && listOfObjects(texts, func(t value) bool {
 		fields, _ := t.get("fields")
 		passages, _ := t.get("passages")
-		return isObject(t, "id", "fields", "passages") && isString(t, "id") && allStrings(fields) && allStrings(passages)
+		members := []string{"id", "fields", "passages"}
+		if _, has := t.get("lists"); has {
+			members = append(members, "lists")
+		}
+		return isObject(t, members...) && isString(t, "id") && allStrings(fields) && allStrings(passages) && neededShape(t)
 	})
 }
 
@@ -128,11 +137,11 @@ func functionsIDs(top value) bool {
 	badPath := func(path value) bool { return !isFieldPath(path.str) }
 	badID := func(id value) bool { return !isID(id.str) }
 	for _, f := range top.list("functions") {
-		if !isID(f.text("id")) || slices.ContainsFunc(f.list("fields"), badPath) {
+		if !isID(f.text("id")) || slices.ContainsFunc(f.list("fields"), badPath) || !neededIDs(f) {
 			return false
 		}
 		for _, t := range f.list("texts") {
-			if !isID(t.text("id")) || slices.ContainsFunc(t.list("fields"), badPath) || slices.ContainsFunc(t.list("passages"), badID) {
+			if !isID(t.text("id")) || slices.ContainsFunc(t.list("fields"), badPath) || slices.ContainsFunc(t.list("passages"), badID) || !neededIDs(t) {
 				return false
 			}
 		}
@@ -152,9 +161,9 @@ func (d *declaration) readFunctions(top value) bool {
 	}
 	for _, item := range top.list("functions") {
 		f := function{id: item.text("id"), use: item.text("use"), route: item.text("route"), instructions: item.text("instructions"),
-			fields: texts(value{items: item.list("fields")}), limits: map[string]int{}}
+			fields: texts(value{items: item.list("fields")}), lists: neededLists(item), limits: map[string]int{}}
 		for _, t := range item.list("texts") {
-			f.texts = append(f.texts, functionText{t.text("id"), texts(value{items: t.list("fields")}), texts(value{items: t.list("passages")})})
+			f.texts = append(f.texts, functionText{t.text("id"), texts(value{items: t.list("fields")}), texts(value{items: t.list("passages")}), neededLists(t)})
 		}
 		for name, ceiling := range ceilings {
 			f.limits[name] = ceiling
@@ -179,7 +188,7 @@ func (d *declaration) readFunctions(top value) bool {
 }
 
 // twiceInFunctions is the part of check 11 of C-2 for the functions, the passages and the sources.
-func twiceInFunctions(top value, fields, replies, functions, passages, sources *smallest) {
+func twiceInFunctions(top value, types, fields, replies, functions, passages, sources *smallest) {
 	ids := func(items []value) (out []string) {
 		for _, v := range items {
 			out = append(out, v.text("id"))
@@ -191,9 +200,11 @@ func twiceInFunctions(top value, fields, replies, functions, passages, sources *
 	twice(ids(top.list("passage_sources")), sources)
 	for _, f := range top.list("functions") {
 		twice(texts(value{items: f.list("fields")}), fields)
+		twiceInLists(f, types, fields)
 		twice(ids(f.list("texts")), replies)
 		for _, t := range f.list("texts") {
 			twice(texts(value{items: t.list("fields")}), fields)
+			twiceInLists(t, types, fields)
 			twice(texts(value{items: t.list("passages")}), passages)
 		}
 	}
@@ -205,7 +216,7 @@ func (d *declaration) functionsInLimits(top value) bool {
 		return false
 	}
 	for _, f := range d.functions {
-		if len(f.fields) > maxContextFields || len(f.texts) > maxFunctionTexts ||
+		if len(f.fields)+weight(f.lists) > maxContextFields || len(f.texts) > maxFunctionTexts ||
 			len(str(f.instructions).json()) > maxFixedPart || len(f.declared().json()) > maxFixedPart {
 			return false
 		}
@@ -215,7 +226,7 @@ func (d *declaration) functionsInLimits(top value) bool {
 			}
 		}
 		if slices.ContainsFunc(f.texts, func(t functionText) bool {
-			return len(t.fields) > maxContextFields || len(t.passages) > maxContextPassages
+			return len(t.fields)+weight(t.lists) > maxContextFields || len(t.passages) > maxContextPassages
 		}) {
 			return false
 		}
@@ -224,7 +235,7 @@ func (d *declaration) functionsInLimits(top value) bool {
 }
 
 // functionFaults are the checks 27 to 31 of C-2, and the part of check 17 for the functions.
-type functionFaults struct{ field, text, source, passage, slot, identifier smallest }
+type functionFaults struct{ field, itemType, text, source, passage, slot, identifier smallest }
 
 func (d *declaration) functionFaults(identifier map[string]bool) (out functionFaults) {
 	known := map[string]bool{}
@@ -235,9 +246,9 @@ func (d *declaration) functionFaults(identifier map[string]bool) (out functionFa
 		}
 	}
 	for _, f := range d.functions {
-		fields := slices.Clone(f.fields)
+		fields, lists := slices.Clone(f.fields), slices.Clone(f.lists)
 		for _, t := range f.texts {
-			fields = append(fields, t.fields...)
+			fields, lists = append(fields, t.fields...), append(lists, t.lists...)
 			r, has := d.replies[t.id]
 			if !has {
 				out.text.add(t.id)
@@ -261,6 +272,20 @@ func (d *declaration) functionFaults(identifier map[string]bool) (out functionFa
 				out.identifier.add(path)
 			}
 		}
+		for _, l := range lists {
+			typ := d.items[l.typ]
+			if typ == nil {
+				out.itemType.add(l.typ)
+			}
+			for i, path := range l.paths() {
+				if typ == nil || typ.fields[l.fields[i]] == nil {
+					out.field.add(path)
+				}
+				if f.route == routeRemote && identifier[path] {
+					out.identifier.add(path)
+				}
+			}
+		}
 	}
 	return out
 }
@@ -277,6 +302,7 @@ func (f function) declared() value {
 // selection is what the plan or the list needs from the state and from the sources (CX-6).
 type selection struct {
 	fields, passages []string
+	lists            []neededList
 	route            value
 }
 
@@ -304,6 +330,7 @@ func (f function) selectReply(plan []replyText, order []passage) (selection, str
 		}
 		t := f.texts[at]
 		s.fields = append(s.fields, t.fields...)
+		s.lists = append(s.lists, t.lists...)
 		s.passages = append(s.passages, t.passages...)
 		part := []string{r.kind, "[" + r.id + "]"}
 		for _, path := range slices.Concat(r.fields()[len(r.ask):], r.ask) { // The slots, and then the field of ask.
@@ -456,7 +483,7 @@ func (d *declaration) choose(f function, s *state, e *event) (selection, *refusa
 	if len(steps.items) == 0 {
 		return selection{}, refuse("context-step", "state")
 	}
-	return selection{fields: f.fields, route: arr(str("list"), steps)}, nil
+	return selection{fields: f.fields, lists: f.lists, route: arr(str("list"), steps)}, nil
 }
 
 // passagesPart gives the part passages (CX-7). held has the text of each source of the input.
@@ -495,19 +522,23 @@ func (d *declaration) fieldsPart(wanted []string, s *state) value {
 		if !slices.Contains(wanted, path) {
 			continue
 		}
-		entry := []string{path, "not-answered"}
-		if s.unknownAt(path) >= 0 {
-			entry[1] = "does-not-know"
-		}
-		if slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.field == path }) {
-			entry[1] = "awaiting-decision"
-		}
-		if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == path }); at >= 0 {
-			entry = []string{path, "admitted", s.facts[at].value}
-		}
-		part.items = append(part.items, strs(entry))
+		part.items = append(part.items, strs(append([]string{path}, s.standing(path)...)))
 	}
 	return part
+}
+
+// standing gives the state of a field in a context, and its value only when it is a fact (CX-11).
+func (s *state) standing(path string) []string {
+	if at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == path }); at >= 0 {
+		return []string{"admitted", s.facts[at].value}
+	}
+	if slices.ContainsFunc(s.proposals, func(o proposal) bool { return o.field == path }) {
+		return []string{"awaiting-decision"}
+	}
+	if s.unknownAt(path) >= 0 {
+		return []string{"does-not-know"}
+	}
+	return []string{"not-answered"}
 }
 
 // encode checks the limits of CX-4 and gives the result of CX-8.
@@ -518,7 +549,11 @@ func (f function) encode(d *declaration, s *state, e *event, chosen selection, p
 		turns.items = append(turns.items, arr(str(t.message), strs(t.reply)))
 	}
 	history := arr(turns, message)
-	fields := d.fieldsPart(chosen.fields, s)
+	fields, lists := d.fieldsPart(chosen.fields, s), d.mergeLists(chosen.lists)
+	counted := len(fields.items) + weight(lists)
+	for _, l := range lists {
+		fields.items = append(fields.items, s.listEntry(l))
+	}
 	out, sizes := obj(), obj()
 	for _, part := range []struct {
 		name  string
@@ -527,7 +562,7 @@ func (f function) encode(d *declaration, s *state, e *event, chosen selection, p
 	}{
 		{"instructions", str(f.instructions), true}, // Check 12 of C-2 has the limits of the first two parts.
 		{"declaration", f.declared(), true},
-		{"fields", fields, len(fields.items) <= maxContextFields},
+		{"fields", fields, counted <= maxContextFields},
 		{"route", chosen.route, true},
 		{"passages", passages, len(passages.items) <= maxContextPassages &&
 			!slices.ContainsFunc(passages.items, func(p value) bool { return len(p.json()) > maxPassageEntry })},

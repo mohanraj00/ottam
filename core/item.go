@@ -14,6 +14,7 @@ const (
 type itemType struct {
 	max    int
 	fields map[string]*field // By the field name.
+	order  []string          // The field names, in the order of the declaration.
 }
 
 // item is an item that the person added (A-30).

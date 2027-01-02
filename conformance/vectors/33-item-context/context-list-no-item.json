@@ -1,0 +1,14 @@
+{
+  "id": "context-list-no-item",
+  "clauses": ["CX-12", "CX-7"],
+  "title": "The person gave no borrower. The removed borrower is not in the context.",
+  "operation": "context",
+  "declaration": {"file": "fixtures/desk-3-item-context.declaration.json", "sha256": "71d607ec8577df7743f668e43b5bc8c8a60feb88a9c5e5fddebf7d2009d390a7"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "5", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "removed_items": ["borrower.b1"], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"json": {"id": "reply-5", "source": "desk-app", "type": "desk-reply", "time": "2027-01-02T09:05:00Z", "sequence": "5", "data": {"after": "4", "parts": ["borrowers-answer"], "card": []}}},
+  "call": {"json": {"function": "borrower-writer", "message": ["Who is on my card?"]}},
+  "sources": {"json": []},
+  "expected": {"status": "ok", "function": "borrower-writer", "event": "reply-5", "sequence": "5", "context": "{\"instructions\":\"Use slots.\",\"declaration\":[\"hours\",\"borrowers-answer\",\"borrower-question\",\"list-question\"],\"fields\":[[\"borrower\",\"not-complete\",[]]],\"route\":[\"plan\",\"answer\",[[\"answer\",\"[borrowers-answer]\"]]],\"passages\":[],\"history\":[[],[\"Who is on my card?\"]]}", "sizes": {"instructions": "12", "declaration": "64", "fields": "32", "route": "51", "passages": "2", "history": "27"}, "size": "262"}
+}
