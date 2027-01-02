@@ -291,6 +291,13 @@ func TestChangeWhileTheHostHasTheRole(t *testing.T) {
 // storeOnly is a store that cannot keep tags.
 type storeOnly struct{ Store }
 
+// noTagRead is a store with an error in the read of the tags. Its other reads operate.
+type noTagRead struct{ *Memory }
+
+var errTagRead = errors.New("a fault of the read of the tags")
+
+func (noTagRead) Sealed(context.Context, ...Kind) (Contents, error) { return Contents{}, errTagRead }
+
 // SL-7: the start refuses a seal that is not correct, a store that cannot keep it, and a store whose tags do not agree with it.
 func TestStartWithSeal(t *testing.T) {
 	store, c, _ := sealedDesk(t)
@@ -302,16 +309,18 @@ func TestStartWithSeal(t *testing.T) {
 		change func(c *Config)
 		want   string
 	}{
-		"a name that is not an ID":     {func(c *Config) { c.Seal.Store = "Desk 1" }, "seal invalid-seal-input store"},
-		"a short key":                  {func(c *Config) { c.Seal.Key = c.Seal.Key[:31] }, "seal invalid-key key"},
-		"a different key":              {func(c *Config) { c.Seal.Key[0] ^= 1 }, storeChanged},
-		"the store of a second person": {func(c *Config) { c.Seal.Store = "desk-member-2" }, storeChanged},
-		"a store from before the seal": {func(c *Config) { c.Store = plain }, storeChanged},
-		"no seal":                      {func(c *Config) { c.Seal = nil }, ErrSealed.Error()},
-		"a store with no tags":         {func(c *Config) { c.Store = storeOnly{&Memory{}} }, "ottam: the store cannot keep the tags of a seal"},
-		"the correct seal":             {func(*Config) {}, "no error"},
-		"a new store":                  {func(c *Config) { c.Store = &Memory{} }, "no error"},
-		"no seal and no tags":          {func(c *Config) { c.Store, c.Seal = storeOnly{&Memory{}}, nil }, "no error"},
+		"a name that is not an ID":        {func(c *Config) { c.Seal.Store = "Desk 1" }, "seal invalid-seal-input store"},
+		"a short key":                     {func(c *Config) { c.Seal.Key = c.Seal.Key[:31] }, "seal invalid-key key"},
+		"a different key":                 {func(c *Config) { c.Seal.Key[0] ^= 1 }, storeChanged},
+		"the store of a second person":    {func(c *Config) { c.Seal.Store = "desk-member-2" }, storeChanged},
+		"a store from before the seal":    {func(c *Config) { c.Store = plain }, storeChanged},
+		"no seal":                         {func(c *Config) { c.Seal = nil }, ErrSealed.Error()},
+		"no seal and no read of the tags": {func(c *Config) { c.Store, c.Seal = noTagRead{store}, nil }, errTagRead.Error()},
+		"a seal and no read of the tags":  {func(c *Config) { c.Store = noTagRead{store} }, errTagRead.Error()},
+		"a store with no tags":            {func(c *Config) { c.Store = storeOnly{&Memory{}} }, "ottam: the store cannot keep the tags of a seal"},
+		"the correct seal":                {func(*Config) {}, "no error"},
+		"a new store":                     {func(c *Config) { c.Store = &Memory{} }, "no error"},
+		"no seal and no tags":             {func(c *Config) { c.Store, c.Seal = storeOnly{&Memory{}}, nil }, "no error"},
 	} {
 		in := withSeal(c, store)
 		one.change(&in)

@@ -3082,7 +3082,7 @@ Thus the check finds a record that someone changed, added, removed or moved. Two
 - The name or the key does not pass the checks 1 and 2 of SL-3. The refusal has the reason code of that check.
 - The store cannot keep the tags of SL-2.
 - The store has content and no tags, or the tags do not pass the check of SL-9. Thus a store from before the seal gets `store-changed`. A later part has the first seal of such a store.
-- The application gives no seal, and the store has tags.
+- The application gives no seal, and the store has tags. If the host cannot read whether the store has tags, it MUST NOT start.
 
 A new store has no content and no tags, and it passes. The first write gives it its tags. The host MUST NOT write the seal key to the store, to a record, to a log or to the telemetry.
 

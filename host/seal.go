@@ -87,8 +87,14 @@ func openSeal(ctx context.Context, c Config) (Config, error) {
 		if !can {
 			return c, nil
 		}
-		// The first read of a start also finds the mark of B-4, so that error is not for this check.
-		if content, err := store.Sealed(ctx, KindState); err == nil && content.Tags != nil {
+		// After an error, the host does not know if the store has tags, so it does not start.
+		content, err := store.Sealed(ctx, KindState)
+		switch {
+		case errors.Is(err, ErrCopyIncomplete):
+			return c, copyRefusal("copy-incomplete", "store") // B-4
+		case err != nil:
+			return c, err
+		case content.Tags != nil:
 			return c, ErrSealed
 		}
 		return c, nil
