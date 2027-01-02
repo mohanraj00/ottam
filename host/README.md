@@ -208,6 +208,39 @@ Only `New` is necessary. Each other member of `Options` shows one more part of t
 
 If a member is nil, `Run` skips its tests, and the output names the member. A skipped test shows nothing about the store. For a store that keeps its data after a stop, give `Reopen`, `Revoke`, `FailAcquire`, `FailCommit` and `FailWriteSent`. For a store that two processes can open, also give `Second`.
 
+A store that keeps the tags of a seal also has the interface `SealStore` (SL-8). It is optional. `storetest.RunSeal` has its contract tests:
+
+```go
+storetest.RunSeal(t, storetest.SealOptions{New: newSealStore, Reopen: reopenSealStore})
+```
+
+- Keep one tag and one number for the progress, a tag in each row of a record and a tag in each row of an ID.
+- In the transaction of each write, read the numbers and the tag of the progress, call `Progress` of the tagger, and write the result. If it gives an error, end the transaction with no change and return that error.
+- Do not check a tag in the store. The host does it, and only the host has the key.
+
+## Find a change of the store
+
+A person or a program that can write to the database can change a record, for example an agreement of the person. With a seal, the host finds it (SL-7 to SL-10, #134):
+
+```go
+host.Config{
+	Store: store, // It must have the interface SealStore. Memory has it.
+	Seal:  &host.Seal{Store: storeName, Key: key},
+}
+```
+
+1. For each new user, make a key of 32 bytes with a cryptographic random source, and a random name for the store. Keep the two outside the database and outside its backups. Do not write the key to a log.
+2. Give the same two values at each start. With no seal, a host refuses a store that has one (`ErrSealed`).
+3. If the error is a `*host.Refusal` with the operation `check-seal` and the reason `store-changed`, stop the work with this store. The host does no pass and no call, and it repairs nothing. Call `Release`, and examine who wrote to the database.
+
+The host checks the complete store each time that it gets the role of the writer, and then each part that it reads. In one measurement with `Memory`, the complete check of a store with 4,000 passes and 15 MB needed 0.1 seconds. Your database adds the time to read the store.
+
+These limits apply now:
+
+- The host does not find an old copy of the complete store, for example a restored backup. Also an empty store in place of a store with data gets no refusal.
+- A store that has content and no seal cannot get one. The host refuses it with `store-changed`.
+- A person who has the key, or who controls the process, can make correct tags.
+
 ## Tasks and proposals that leave the state
 
 `State` gives only the entries that are open. The pass records keep the history, and `host.Passes` gives them.
@@ -375,7 +408,7 @@ Do not call `Withdraw` while a host of an earlier release can run for the same u
 `Copy` copies each record of one user from a source store to a new empty store. It compares each record byte for byte, and it replays each pass from the target. The two stores must have the interface `CopyStore`, and `Memory` has it. `storetest.RunCopy` has the contract tests for a store that you write.
 
 1. Stop the host of the user, or call its `Release`. While a host has the role of the writer of one of the two stores, `Copy` refuses with `store-busy`. If an event arrives during the copy, `Copy` refuses with `source-changed`.
-2. Call `Copy` with the files of each declaration of the store.
+2. Call `Copy` with the files of each declaration of the store. `Copy` needs no seal key. It copies the tags of a seal as they are, so keep the name and the key for the target.
 3. If the error is nil, start the host with the target. If not, continue with the source. For a second try, use a new empty store.
 4. Erase the source when you do not need it. `Copy` does not erase it.
 

@@ -51,6 +51,7 @@ type Config struct {
 	Earlier [][]byte
 
 	Store Store            // The store of the user.
+	Seal  *Seal            // The seal of the store (SL-7). With nil, the host does not find a change of the store.
 	Clock func() time.Time // The clock of the host (P-2, T-3). The core reads no clock.
 }
 
@@ -120,9 +121,10 @@ func (s Service) result(request []byte) []byte {
 	return result
 }
 
-// Refusal is a refusal of a core operation that stops the host: a refusal of start (H-3) or of pass (P-5).
+// Refusal is a refusal of a core operation that stops the host: for example a refusal of start (H-3), of pass (P-5) or
+// of check-seal (SL-10).
 type Refusal struct {
-	Operation string // "start", "pass" or "withdraw".
+	Operation string // "start", "pass", "withdraw", "seal" or "check-seal".
 	Result    core.Result
 }
 
@@ -220,6 +222,10 @@ func Start(ctx context.Context, c Config) (*Host, error) {
 	r := core.StartServices(c.Activation, c.Declaration, c.Graph, c.Table, scripts, registered, services)
 	if r.Status != "ok" {
 		return nil, &Refusal{Operation: "start", Result: r}
+	}
+	c, err := openSeal(ctx, c)
+	if err != nil {
+		return nil, err
 	}
 	if _, _, err := c.Store.Read(ctx); errors.Is(err, ErrCopyIncomplete) {
 		return nil, copyRefusal("copy-incomplete", "store") // B-4

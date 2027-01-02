@@ -161,10 +161,20 @@ type Memory struct {
 	version  int  // The number of the changes (B-3).
 	copying  bool // The mark of an incomplete copy (B-4).
 	writer   *memoryWriter
+	tags     *Tags // nil in a store with no seal (SL-7).
 }
 
 // memoryWriter is the role of the writer of a Memory. It is valid while the store names it.
-type memoryWriter struct{ m *Memory }
+type memoryWriter struct {
+	m      *Memory
+	tagger Tagger // nil with no seal.
+}
+
+// sealedMemory is a Memory that writes the tags of a tagger (SL-8).
+type sealedMemory struct {
+	*Memory
+	tagger Tagger
+}
 
 var errSequence = errors.New("the sequence of the transition is not the sequence of the last committed pass plus 1")
 
@@ -175,7 +185,13 @@ var errNumber = errors.New("the number is not the number of the next effect of t
 var errRef = errors.New("a reference of the transition is not correct, is there already, or is absent")
 
 // Acquire gives the role of the writer (W-1). The role ends at Release or at Revoke.
-func (m *Memory) Acquire(ctx context.Context) (Writer, error) {
+func (m *Memory) Acquire(ctx context.Context) (Writer, error) { return m.acquire(ctx, nil) }
+
+func (s sealedMemory) Acquire(ctx context.Context) (Writer, error) {
+	return s.Memory.acquire(ctx, s.tagger)
+}
+
+func (m *Memory) acquire(ctx context.Context, tagger Tagger) (Writer, error) {
 	if err := m.turn.lock(ctx); err != nil {
 		return nil, err
 	}
@@ -186,7 +202,7 @@ func (m *Memory) Acquire(ctx context.Context) (Writer, error) {
 	if m.writer != nil {
 		return nil, ErrWriterBusy
 	}
-	m.writer = &memoryWriter{m}
+	m.writer = &memoryWriter{m, tagger}
 	return m.writer, nil
 }
 
@@ -223,6 +239,14 @@ func (w *memoryWriter) Release(ctx context.Context) error {
 }
 
 func (m *Memory) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	return m.enqueueOf(ctx, nil, id, make)
+}
+
+func (s sealedMemory) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
+	return s.Memory.enqueueOf(ctx, s.tagger, id, make)
+}
+
+func (m *Memory) enqueueOf(ctx context.Context, tagger Tagger, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	if err := m.turn.lock(ctx); err != nil {
 		return false, err
 	}
@@ -230,7 +254,7 @@ func (m *Memory) Enqueue(ctx context.Context, id string, make func(sequence int)
 	if m.copying {
 		return false, ErrCopyIncomplete
 	}
-	return m.enqueue(id, make)
+	return m.enqueue(tagger, id, make)
 }
 
 func (w *memoryWriter) Enqueue(ctx context.Context, id string, make func(sequence int) ([]byte, error)) (bool, error) {
@@ -241,10 +265,10 @@ func (w *memoryWriter) Enqueue(ctx context.Context, id string, make func(sequenc
 	if err := w.check(); err != nil {
 		return false, err
 	}
-	return w.m.enqueue(id, make)
+	return w.m.enqueue(w.tagger, id, make)
 }
 
-func (m *Memory) enqueue(id string, make func(sequence int) ([]byte, error)) (bool, error) {
+func (m *Memory) enqueue(tagger Tagger, id string, make func(sequence int) ([]byte, error)) (bool, error) {
 	if m.known[id] {
 		return false, nil
 	}
@@ -253,11 +277,48 @@ func (m *Memory) enqueue(id string, make func(sequence int) ([]byte, error)) (bo
 	if err != nil {
 		return false, err
 	}
+	after := m.progress
+	after.Queue = next
+	if err := m.seal(tagger, after, 1); err != nil {
+		return false, err
+	}
 	m.name(id)
-	m.write(Record{Ref{KindEvent, next, 1}, event})
-	m.progress.Queue = next
+	if tagger != nil {
+		m.tags.IDs = append(m.tags.IDs, tagger.ID(next, id))
+	}
+	m.put(tagger, Record{Ref{KindEvent, next, 1}, event})
+	m.progress = after
 	m.version++
 	return true, nil
+}
+
+// seal checks the tag of the progress and makes the tag for the progress after a change (SL-8). more is the change of the
+// number of the records. It is the last step that can fail, so the caller then writes the change.
+func (m *Memory) seal(tagger Tagger, after Progress, more int) error {
+	if tagger == nil {
+		if m.tags != nil {
+			return ErrSealed
+		}
+		return nil
+	}
+	before, tag := Counts{Progress: m.progress}, ""
+	if m.tags != nil {
+		before.Records, tag = m.tags.Count, m.tags.Progress
+	} else {
+		for _, records := range m.records {
+			before.Records += len(records)
+		}
+	}
+	next := Counts{after, before.Records + more}
+	made, err := tagger.Progress(tag, before, next)
+	if err != nil {
+		return err
+	}
+	if m.tags == nil {
+		m.tags = &Tags{Records: map[Ref]string{}}
+	}
+	m.tags.Progress, m.tags.Count = made, next.Records
+	return nil
 }
 
 func (m *Memory) name(id string) {
@@ -276,6 +337,14 @@ func (m *Memory) write(r Record) {
 		m.records[r.Kind] = map[Ref][]byte{}
 	}
 	m.records[r.Kind][r.Ref] = bytes.Clone(r.Bytes)
+}
+
+// put writes a record, and its tag if tagger is not nil.
+func (m *Memory) put(tagger Tagger, r Record) {
+	m.write(r)
+	if tagger != nil {
+		m.tags.Records[r.Ref] = tagger.Record(r)
+	}
 }
 
 func (m *Memory) Read(ctx context.Context, kinds ...Kind) (Progress, []Record, error) {
@@ -355,13 +424,20 @@ func (w *memoryWriter) Commit(ctx context.Context, t Transition) error {
 			return err
 		}
 	}
+	after := Progress{Queue: m.progress.Queue, Passes: t.Sequence, Effects: t.Effects}
+	if err := m.seal(w.tagger, after, len(t.Put)-len(t.Erase)); err != nil {
+		return err
+	}
 	for _, ref := range t.Erase {
 		delete(m.records[ref.Kind], ref)
+		if m.tags != nil {
+			delete(m.tags.Records, ref)
+		}
 	}
 	for _, r := range t.Put {
-		m.write(r)
+		m.put(w.tagger, r)
 	}
-	m.progress.Passes, m.progress.Effects, m.progress.Sent = t.Sequence, t.Effects, 0
+	m.progress = after
 	m.version++
 	return nil
 }
@@ -378,10 +454,18 @@ func (w *memoryWriter) WriteSent(ctx context.Context, sequence, number int, deli
 	if sequence != m.progress.Passes || number != m.progress.Sent+1 || number > m.progress.Effects {
 		return errNumber
 	}
+	after, more := m.progress, 0
+	after.Sent = number
 	if delivery != nil {
-		m.write(Record{Ref{KindDelivery, sequence, number}, delivery})
+		more = 1
 	}
-	m.progress.Sent = number
+	if err := m.seal(w.tagger, after, more); err != nil {
+		return err
+	}
+	if delivery != nil {
+		m.put(w.tagger, Record{Ref{KindDelivery, sequence, number}, delivery})
+	}
+	m.progress = after
 	m.version++
 	return nil
 }
@@ -392,12 +476,62 @@ func (m *Memory) Contents(ctx context.Context) (Contents, error) {
 		return Contents{}, err
 	}
 	defer m.turn.unlock()
+	return m.contents(), nil
+}
+
+func (m *Memory) contents() Contents {
 	kinds := make([]Kind, 0, len(m.records))
 	for kind := range m.records {
 		kinds = append(kinds, kind)
 	}
 	slices.Sort(kinds)
-	return Contents{IDs: slices.Clone(m.ids), Progress: m.progress, Records: m.read(kinds), Version: strconv.Itoa(m.version)}, nil
+	return Contents{IDs: slices.Clone(m.ids), Progress: m.progress, Records: m.read(kinds), Version: strconv.Itoa(m.version), Tags: m.tags.clone()}
+}
+
+// Seal gives the same store with the tags of a tagger (SL-8).
+func (m *Memory) Seal(tagger Tagger) Store { return sealedMemory{m, tagger} }
+
+// Sealed gives the records of these kinds with their tags, or the complete content with no kind (SL-8).
+func (m *Memory) Sealed(ctx context.Context, kinds ...Kind) (Contents, error) {
+	if err := m.turn.lock(ctx); err != nil {
+		return Contents{}, err
+	}
+	defer m.turn.unlock()
+	if m.copying {
+		return Contents{}, ErrCopyIncomplete
+	}
+	if len(kinds) == 0 {
+		return m.contents(), nil
+	}
+	return m.part(m.read(kinds)), nil
+}
+
+// SealedRecord gives one record with its tag (SL-8).
+func (m *Memory) SealedRecord(ctx context.Context, ref Ref) (Contents, error) {
+	if err := m.turn.lock(ctx); err != nil {
+		return Contents{}, err
+	}
+	defer m.turn.unlock()
+	if m.copying {
+		return Contents{}, ErrCopyIncomplete
+	}
+	records := []Record{}
+	if data, ok := m.records[ref.Kind][ref]; ok {
+		records = append(records, Record{ref, bytes.Clone(data)})
+	}
+	return m.part(records), nil
+}
+
+// part gives the progress and these records, with their tags.
+func (m *Memory) part(records []Record) Contents {
+	c := Contents{Progress: m.progress, Records: records}
+	if m.tags != nil {
+		c.Tags = &Tags{Progress: m.tags.Progress, Count: m.tags.Count, Records: map[Ref]string{}}
+		for _, r := range records {
+			c.Tags.Records[r.Ref] = m.tags.Records[r.Ref]
+		}
+	}
+	return c
 }
 
 // IfVersion calls do only if nothing changed after the version (B-3).
@@ -421,7 +555,7 @@ func (m *Memory) BeginCopy(ctx context.Context, c Contents) (bool, error) {
 	if m.copying || m.progress != (Progress{}) {
 		return false, nil
 	}
-	m.copying, m.progress = true, c.Progress
+	m.copying, m.progress, m.tags = true, c.Progress, c.Tags.clone()
 	for _, id := range c.IDs {
 		m.name(id)
 	}
