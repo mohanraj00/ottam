@@ -161,8 +161,8 @@ In this specification, these terms have one meaning:
 | `output-step` | A model selected a step that is not in the list. | | MT-3 |
 | `no-display` | The last event of the state is not a display, or it does not pass the checks of DS-3. | | DS-6 |
 | `no-disclosure` | The last event of the state is not a disclosure. | | DG-10 |
-| `invalid-release-record` | The input `record` is not a pass record of `pass-3`. | | DG-10 |
-| `record-mismatch` | The input `record` is not the record of the event. | | DG-10 |
+| `invalid-release-record` | The input `record` is not a pass record of `pass-3`, or its member `disclosure` does not have the form of DG-6. | | DG-10 |
+| `record-mismatch` | The input `record` is not the record of the event, or its receipt does not agree with the event or the declaration. | | DG-10 |
 | `disclosure-refused` | The gate refused the request of the event. | | DG-10 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
@@ -2957,11 +2957,12 @@ Example: the declaration has the rules of section 24. The member writes "Can I r
 |---|---|---|---|
 | 1 | The checks 1 to 4 of Z-6 pass. | The input of Z-6 | The code of Z-6 |
 | 2 | The event has the kind `disclosure`. | `event` | `no-disclosure` |
-| 3 | The record is JSON that N-1 permits, with the shape of a `record/3` (L-1). | `record` | `invalid-release-record` |
+| 3 | The record is JSON that N-1 permits, with the shape of a `record/3` (L-1). When it has the member `disclosure`, that member has exactly the members of DG-6 for its `result`, and each value has the type that DG-6 gives. | `record` | `invalid-release-record` |
 | 4 | The key has 32 bytes. | `key` | `invalid-key` |
-| 5 | The record has the ID, the type and the sequence of the event, its `event_tag` is the tag of the event with the key (P-12), and it has the member `disclosure`. | `record` | `record-mismatch` |
+| 5 | The record has the ID, the type and the sequence of the event, its `event_tag` is the tag of the event with the key (P-12), and it has the member `disclosure`. The values of `function`, `parts`, `card` and `chat` in that member are those of the event. | `record` | `record-mismatch` |
 | 6 | `declaration` of the record has the version and the digest of the declaration. | `record` | `declaration-mismatch` |
 | 7 | `result` of `disclosure` is `accepted`. | `record` | `disclosure-refused` |
+| 8 | The declaration has the function, and `destination` of `disclosure` is its destination. `disclosure` has the member `message` only when the event has a message, and always then. | `record` | `record-mismatch` |
 
 Thus a decision is current only until the next event, as a reply and a display are (Z-6, DS-6). Each later event ends it: a withdrawal, a new fact, and also an event that changes nothing in the request. The code is then `out-of-order`. The application asks again with a new event of the kind `disclosure`. The operation does not do the checks of DG-3 again, because the state and the declaration are those of the decision.
 
