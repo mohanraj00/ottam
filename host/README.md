@@ -46,6 +46,9 @@ A declaration of the third form says which proof each outcome needs (section 21 
 - If the service has more than one user, use the key together with its own name of the store of that user. A key is unique only in one store.
 - End each wait with a time limit. The loop of the user waits for the call.
 - Put no value of a user in `Reference` or in `Code`.
+- A service with the member `lists` gets the items of a fact type (Q-19 and Q-20). The request then has `lists` with the items of each type, and `inputs` has the path of each value, for example `borrower.b1.name`. Do not read a meaning in the order of the items.
+- Declare `"complete": "yes"` for each work that is wrong when an item is not there. With the code `service-list-not-complete`, show the items, and ask if the list is complete.
+- The proof stays when the person changes the items later. If the work must then occur again, use the period `repeated`.
 - Send no data of a user through a network connection. The disclosure gate is for a later form.
 
 The member `proofs` of the state gives the status. With `waiting`, the person cannot repeat the action. With `uncertain`, tell the person that the result is not known. The host sends nothing again by itself. If the person does the action again, the request has the same key. A script that keeps its task `active` after the result blocks that action, so end the task.

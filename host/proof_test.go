@@ -122,6 +122,40 @@ func TestProof(t *testing.T) {
 	replayEqual(t, h, store, service)
 }
 
+// Q-19, Q-20: a service gets the names of the borrowers only after the person confirmed the list. A borrower that the person adds
+// later does not change the proof.
+func TestServiceWithItems(t *testing.T) {
+	store, service, requests := &Memory{}, &counter{}, []string{}
+	c := proofDesk(t, store, func(request []byte) (Answer, error) {
+		requests = append(requests, string(request))
+		return service.renew(request)
+	})
+	c.Declaration = fixture(t, "desk-3-item-services.declaration.json")
+	c.Activation = activation("1", c.Declaration)
+	c.DecideGroup = func([]byte) []byte { return []byte(`{"decision": "admit"}`) }
+	h := start(t, c)
+	group := func(id, changes string) string {
+		return fmt.Sprintf(`{"id": %q, "source": "desk-app", "type": "member-form", "data": {"group": [%s], "checks": []}}`, id, changes)
+	}
+	send(t, h, form, group("group-1", `{"id": "p1", "item": "borrower.b1", "source": "user", "add": "yes"}, {"id": "p2", "field": "borrower.b1.name", "source": "user", "expected_revision": "0", "value": "Ada"}`), press(1))
+	if got := renewalStatus(t, h); !strings.HasPrefix(got, "open ") || len(requests) != 0 {
+		t.Fatalf("before the confirmation: %q with the requests %q", got, requests)
+	}
+	send(t, h, group("group-2", `{"id": "p1", "list": "borrower", "source": "user", "complete": "yes", "items": ["borrower.b1"]}`), press(2))
+	if got := renewalStatus(t, h); !strings.HasPrefix(got, "proved ") || len(requests) != 1 {
+		t.Fatalf("after the confirmation: %q with the requests %q", got, requests)
+	}
+	const read = `"inputs":[{"field":"borrower.b1.name","revision":"1","value":"Ada"},{"field":"member.card_number","revision":"1","value":"LIB0042"}],"lists":[{"type":"borrower","complete":"yes","items":["borrower.b1"]}]}`
+	if !strings.HasSuffix(requests[0], read) {
+		t.Fatalf("the request is %s", requests[0])
+	}
+	send(t, h, group("group-3", `{"id": "p1", "item": "borrower.b2", "source": "user", "add": "yes"}`))
+	if got := renewalStatus(t, h); !strings.HasPrefix(got, "proved ") || len(requests) != 1 {
+		t.Fatalf("after the new borrower: %q with the requests %q", got, requests)
+	}
+	replayEqual(t, h, store, service)
+}
+
 // Q-7, Q-8: the answer does not arrive. The host sends nothing again, and the next action uses the same key, so the service
 // does the work one time. The store never has the text of the error.
 func TestProofAfterUnknown(t *testing.T) {

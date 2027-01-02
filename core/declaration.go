@@ -35,8 +35,7 @@ type eventType struct {
 type calculation struct {
 	id     string
 	digest string
-	fields []string // In byte order.
-	lists  []calcNeed
+	reads
 	result *field
 }
 
@@ -274,8 +273,7 @@ func declarationShape(top value) bool {
 		return false
 	}
 	for _, s := range top.list("services") {
-		fields, _ := s.get("fields")
-		if !isObject(s, "id", "fields") || !isString(s, "id") || !allStrings(fields) || len(fields.items) == 0 {
+		if !readsShape(s, third, "id", "fields") {
 			return false
 		}
 	}
@@ -522,6 +520,7 @@ func duplicate(top value) *refusal {
 	for _, s := range top.list("services") {
 		serviceIDs = append(serviceIDs, s.text("id"))
 		twice(texts(value{items: s.list("fields")}), &fields)
+		twiceInLists(s, &first, &fields)
 	}
 	for _, v := range top.list("views") {
 		viewIDs = append(viewIDs, v.text("id"))
@@ -595,7 +594,7 @@ func inLimits(top value) bool {
 		}
 	}
 	for _, s := range top.list("services") {
-		if len(s.list("fields")) > maxServiceFields {
+		if len(s.list("fields"))+weight(neededLists(s)) > maxServiceFields {
 			return false
 		}
 	}
@@ -618,12 +617,13 @@ func (d *declaration) textInLimit(fields []*field) bool {
 		for _, path := range c.fields {
 			total += length[path]
 		}
-		total += d.listText(c)
+		total += d.listText(c.reads)
 	}
 	for _, s := range d.services {
 		for _, path := range s.fields {
 			total += length[path]
 		}
+		total += d.listText(s.reads)
 	}
 	return total <= maxCalcText
 }
@@ -715,15 +715,13 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		typed, _ := item.get("result")
 		result, ok := readType(typed)
 		numbers = numbers && ok
-		c := calculation{id: item.text("id"), digest: item.text("digest"), fields: texts(value{items: item.list("fields")}), lists: calcNeeds(item), result: result}
-		slices.Sort(c.fields)
+		c := calculation{id: item.text("id"), digest: item.text("digest"), reads: readsOf(item), result: result}
 		d.calcs = append(d.calcs, c)
 	}
 	slices.SortStableFunc(d.calcs, func(a, b calculation) int { return compare(a.id, b.id) })
 	d.services = map[string]service{}
 	for _, item := range top.list("services") {
-		s := service{id: item.text("id"), fields: texts(value{items: item.list("fields")})}
-		slices.Sort(s.fields)
+		s := service{id: item.text("id"), reads: readsOf(item)}
 		if _, held := d.services[s.id]; !held { // Check 11 refuses a second service with this ID.
 			d.services[s.id] = s
 		}
@@ -864,13 +862,13 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 			}
 		}
 	}
-	for _, c := range d.calcs {
-		for _, path := range c.fields {
+	readsKnown := func(r reads) {
+		for _, path := range r.fields {
 			if d.fields[path] == nil {
 				unknownField.add(path)
 			}
 		}
-		for _, l := range c.lists {
+		for _, l := range r.lists {
 			typ := d.items[l.typ]
 			if typ == nil {
 				unknownType.add(l.typ)
@@ -882,12 +880,11 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 			}
 		}
 	}
+	for _, c := range d.calcs {
+		readsKnown(c.reads)
+	}
 	for _, s := range d.services {
-		for _, path := range s.fields {
-			if d.fields[path] == nil {
-				unknownField.add(path)
-			}
-		}
+		readsKnown(s.reads)
 	}
 	for _, v := range d.views {
 		for _, b := range v.bindings {

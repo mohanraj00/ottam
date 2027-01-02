@@ -2,15 +2,28 @@ package core
 
 import "slices"
 
-// The items of a fact type in a local calculation (SPEC.md, M-11 and M-12).
+// The items of a fact type in a local calculation and in a service (SPEC.md, M-11, M-12, Q-19 and Q-20).
 
-// calcNeed is a list of a calculation. complete tells that the calculation needs a complete list.
+// calcNeed is a list of a calculation or of a service. complete tells that it needs a complete list.
 type calcNeed struct {
 	neededList
 	complete bool
 }
 
-// calcItems is a list that a calculation read: the items of a type, and if the person confirmed the list.
+// reads is what a calculation or a service reads from the state.
+type reads struct {
+	fields []string // In byte order.
+	lists  []calcNeed
+}
+
+// readsOf reads the members fields and lists of a calculation or of a service.
+func readsOf(c value) reads {
+	r := reads{fields: texts(value{items: c.list("fields")}), lists: calcNeeds(c)}
+	slices.Sort(r.fields)
+	return r
+}
+
+// calcItems is a list that a calculation or a service read: the items of a type, and if the person confirmed the list.
 type calcItems struct {
 	typ      string
 	complete bool
@@ -23,9 +36,9 @@ func sameItems(a, b []calcItems) bool {
 	})
 }
 
-// calcShapeDeclared is check 5 of C-2 for one calculation. Only the third form has the member lists.
-func calcShapeDeclared(c value, third bool) bool {
-	members := []string{"id", "digest", "fields", "result"}
+// readsShape is the part of check 5 of C-2 that a calculation and a service share: exactly the members, with lists in the third
+// form only, and the form of id, fields and lists (M-1, M-11, Q-3, Q-19).
+func readsShape(c value, third bool, members ...string) bool {
 	lists, has := c.get("lists")
 	if has = has && third; has {
 		members = append(members, "lists")
@@ -37,16 +50,21 @@ func calcShapeDeclared(c value, third bool) bool {
 		}
 	}
 	fields, _ := c.get("fields")
+	return isObject(c, members...) && isString(c, "id") && allStrings(fields) && (has || len(fields.items) > 0)
+}
+
+// calcShapeDeclared is check 5 of C-2 for one calculation.
+func calcShapeDeclared(c value, third bool) bool {
 	result, _ := c.get("result")
-	return isObject(c, members...) && isString(c, "id") && isString(c, "digest") && isDigest(c.text("digest")) &&
-		allStrings(fields) && (has || len(fields.items) > 0) && isObject(result, "type", "range") && typeShape(result)
+	return readsShape(c, third, "id", "digest", "fields", "result") && isString(c, "digest") && isDigest(c.text("digest")) &&
+		isObject(result, "type", "range") && typeShape(result)
 }
 
 func isYesNo(v value, name string) bool {
 	return isString(v, name) && (v.text(name) == "yes" || v.text(name) == "no")
 }
 
-// calcNeeds reads the member lists of a calculation, in the byte order of the types.
+// calcNeeds reads the member lists of a calculation or of a service, in the byte order of the types.
 func calcNeeds(c value) []calcNeed {
 	var out []calcNeed
 	needed := neededLists(c)
@@ -57,8 +75,8 @@ func calcNeeds(c value) []calcNeed {
 	return out
 }
 
-// listText gives the length of the text that the lists of a calculation can read (C-4).
-func (d *declaration) listText(c calculation) int {
+// listText gives the length of the text that the lists can read (C-4).
+func (d *declaration) listText(c reads) int {
 	total := 0
 	for _, l := range c.lists {
 		if typ := d.items[l.typ]; typ != nil {
@@ -72,8 +90,8 @@ func (d *declaration) listText(c calculation) int {
 	return total
 }
 
-// itemsRead gives the lists that the calculation reads from the state.
-func (s *state) itemsRead(c calculation) []calcItems {
+// itemsRead gives the lists that a calculation or a service reads from the state.
+func (s *state) itemsRead(c reads) []calcItems {
 	var out []calcItems
 	for _, l := range c.lists {
 		out = append(out, calcItems{typ: l.typ, complete: s.complete(l.typ), items: s.itemsOf(l.typ)})
@@ -81,8 +99,8 @@ func (s *state) itemsRead(c calculation) []calcItems {
 	return out
 }
 
-// readPaths gives each path that the calculation reads from the state, in byte order.
-func (s *state) readPaths(c calculation) []string {
+// readPaths gives each path that a calculation or a service reads from the state, in byte order.
+func (s *state) readPaths(c reads) []string {
 	out := slices.Clone(c.fields)
 	for _, l := range c.lists {
 		out = append(out, s.itemPaths([]neededList{l.neededList})...)
@@ -91,8 +109,8 @@ func (s *state) readPaths(c calculation) []string {
 	return out
 }
 
-// notConfirmed gives the first list that the calculation needs as a complete list and that has no confirmation.
-func (s *state) notConfirmed(c calculation) string {
+// notConfirmed gives the first list that must be complete and that has no confirmation.
+func (s *state) notConfirmed(c reads) string {
 	for _, l := range c.lists {
 		if l.complete && !s.complete(l.typ) {
 			return l.typ

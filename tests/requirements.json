@@ -249,7 +249,8 @@
       "tests": [
         {"tier": "unit", "test": "host/recovery_test.go::TestEffectOrder"},
         {"tier": "unit", "test": "host/writer_test.go::TestManyEffects"},
-        {"tier": "unit", "test": "host/pending_test.go::TestForgedPending"}
+        {"tier": "unit", "test": "host/pending_test.go::TestForgedPending"},
+        {"tier": "unit", "test": "host/pending_test.go::TestPendingLists"}
       ],
       "fault": "The host does the effects in the byte order of the IDs. Then the order in TestEffectOrder is e10-1, e9-10, e9-2, and the comparison fails."
     },
@@ -427,6 +428,18 @@
         {"tier": "unit", "test": "host/proof_test.go::TestStartWithServices"}
       ],
       "fault": "The host starts the loop when a service of the declaration is absent. Then the start gives no refusal in TestStartWithServices, and the test fails."
+    },
+    "Q-20": {
+      "tests": [
+        {"tier": "unit", "test": "host/pending_test.go::TestPendingLists"},
+        {"tier": "unit", "test": "host/proof_test.go::TestServiceWithItems"}
+      ],
+      "fault": "The check of a stored request does not compare the inputs with the items of its lists. Then the case with a missing input in TestPendingLists is accepted, and the check of the result fails.",
+      "duty": {
+        "party": "application",
+        "text": "The service MUST NOT use the order of the items as a value of the person, because it tells nothing (A-27).",
+        "reason": "A service is code of the application. Ottam sees its answer and not its work."
+      }
     },
     "M-8": {
       "tests": [

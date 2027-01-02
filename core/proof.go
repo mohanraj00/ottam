@@ -15,8 +15,8 @@ const (
 
 // service is a service of the declaration (Q-3).
 type service struct {
-	id     string
-	fields []string // In byte order.
+	id string
+	reads
 }
 
 // proof is an entry of the member proofs of the state (Q-5).
@@ -100,8 +100,8 @@ func (p *pass) decided(rule needRule) bool {
 		return false
 	}
 	at := slices.IndexFunc(p.d.calcs, func(o calculation) bool { return o.id == rule.calculation })
-	inputs, _, _, _ := p.inputs(p.d.calcs[at])
-	return slices.Equal(c.inputs, inputs) && sameItems(c.lists, p.s.itemsRead(p.d.calcs[at]))
+	inputs, _, _, _ := p.inputs(p.d.calcs[at].reads)
+	return slices.Equal(c.inputs, inputs) && sameItems(c.lists, p.s.itemsRead(p.d.calcs[at].reads))
 }
 
 // isDecision tells if a proof of the kind decided names the calculation (Q-15).
@@ -169,7 +169,7 @@ func (p *pass) stepRule(step string) (needRule, bool) {
 	return p.d.needs[at], true
 }
 
-// serviceCheck does the two checks of Q-6. It gives the code of the first check that fails.
+// serviceCheck does the three checks of Q-6. It gives the code of the first check that fails.
 func (p *pass) serviceCheck(rule needRule, confirmed bool) string {
 	if !confirmed {
 		return ""
@@ -177,20 +177,21 @@ func (p *pass) serviceCheck(rule needRule, confirmed bool) string {
 	if status, _ := p.proofStatus(rule); status == "waiting" {
 		return "proof-pending"
 	}
-	if slices.ContainsFunc(p.d.services[rule.service].fields, func(path string) bool { return !p.s.hasFact(path) }) {
+	needs := p.d.services[rule.service].reads
+	if slices.ContainsFunc(p.s.readPaths(needs), func(path string) bool { return !p.s.hasFact(path) }) {
 		return "service-input-missing"
+	}
+	if p.s.notConfirmed(needs) != "" {
+		return "service-list-not-complete"
 	}
 	return ""
 }
 
-// serve makes the service effect of an accepted action (Q-6, Q-7). task is the ID of the instance of the step.
+// serve makes the service effect of an accepted action (Q-6, Q-7, Q-20). task is the ID of the instance of the step.
 func (p *pass) serve(rule needRule, task string) {
-	inputs, sets := arr(), []set{}
-	for _, path := range p.d.services[rule.service].fields {
-		f := p.s.facts[slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == path })]
-		inputs.items = append(inputs.items, obj("field", path, "revision", countText(f.revision), "value", f.value))
-		sets = append(sets, f.from)
-	}
+	needs := p.d.services[rule.service].reads
+	_, inputs, read, _ := p.inputs(needs) // serviceCheck found each fact.
+	sets := []set{read}
 	for _, c := range p.s.calcs {
 		if p.d.isDecision(c.id) {
 			sets = append(sets, c.from) // Q-16
@@ -206,8 +207,11 @@ func (p *pass) serve(rule needRule, task string) {
 		key, sets = held.key, append(sets, held.from)
 	}
 	from := union(sets...)
-	p.effect(effect{kind: "service", task: task, from: from, request: obj("service", rule.service, "outcome", rule.outcome,
-		"period", rule.period, "key", key, "inputs", inputs)})
+	request := obj("service", rule.service, "outcome", rule.outcome, "period", rule.period, "key", key, "inputs", inputs)
+	if len(needs.lists) > 0 {
+		request = request.with("lists", itemsValue(p.s.itemsRead(needs)))
+	}
+	p.effect(effect{kind: "service", task: task, from: from, request: request})
 	*held = proof{outcome: rule.outcome, service: rule.service, status: "waiting", key: key, effect: p.made[len(p.made)-1].id,
 		declaration: p.d.digest, from: from}
 	p.proved = true
@@ -378,6 +382,24 @@ func (p *pass) recordProofs() value {
 	return arr(entries...)
 }
 
+// agrees tells if a request has exactly what the service reads (F-5, Q-20). readState checked the form of the request.
+func (r reads) agrees(request value) bool {
+	lists, _ := readCalcItems(request)
+	paths := slices.Clone(r.fields)
+	if !slices.EqualFunc(r.lists, lists, func(need calcNeed, l calcItems) bool {
+		for _, address := range l.items {
+			for _, name := range need.fields {
+				paths = append(paths, address+"."+name)
+			}
+		}
+		return need.typ == l.typ && (l.complete || !need.complete)
+	}) {
+		return false
+	}
+	slices.Sort(paths)
+	return slices.EqualFunc(paths, request.list("inputs"), func(path string, in value) bool { return path == in.text("field") })
+}
+
 // CheckPending does the checks of F-5 for a state that the host read from the store, before the host starts a call. It gives
 // ok, or a refusal with the code invalid-state or a code of check.
 func CheckPending(declaration, graph, table, state []byte) Result {
@@ -398,11 +420,7 @@ func CheckPending(declaration, graph, table, state []byte) Result {
 		agrees := slices.ContainsFunc(d.needs, func(n needRule) bool {
 			return n.outcome == e.request.text("outcome") && n.service == name && n.period == e.request.text("period")
 		})
-		paths := []string{}
-		for _, in := range e.request.list("inputs") {
-			paths = append(paths, in.text("field"))
-		}
-		if !agrees || !slices.Equal(paths, d.services[name].fields) {
+		if !agrees || !d.services[name].agrees(e.request) {
 			return refuse("invalid-state", "state").result()
 		}
 	}

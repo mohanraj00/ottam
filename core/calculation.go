@@ -48,8 +48,8 @@ func (p *pass) waiting(effect string) *calcState {
 // selects tells if M-4 selects the calculation: its inputs or its declaration changed, or its call did not occur.
 func (p *pass) selects(c calculation) bool {
 	held := p.s.calcOf(c.id)
-	inputs, _, _, _ := p.inputs(c)
-	return held == nil || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || !sameItems(held.lists, p.s.itemsRead(c)) || (held.status == "waiting" && held.effect == "")
+	inputs, _, _, _ := p.inputs(c.reads)
+	return held == nil || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || !sameItems(held.lists, p.s.itemsRead(c.reads)) || (held.status == "waiting" && held.effect == "")
 }
 
 // calculate starts each calculation that M-4 selects, and applies the marks of the pass
@@ -63,13 +63,13 @@ func (p *pass) calculate() {
 			held = *e
 		}
 		if p.selects(c) {
-			inputs, values, from, missing := p.inputs(c)
-			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, lists: p.s.itemsRead(c), marks: held.marks}
+			inputs, values, from, missing := p.inputs(c.reads)
+			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, lists: p.s.itemsRead(c.reads), marks: held.marks}
 			if missing != "" {
 				held.fail("calculation-input-missing")
 				held.field = missing
 				p.codes = append(p.codes, held.code)
-			} else if held.list = p.s.notConfirmed(c); held.list != "" {
+			} else if held.list = p.s.notConfirmed(c.reads); held.list != "" {
 				held.fail("calculation-list-not-complete")
 				p.codes = append(p.codes, held.code)
 			} else {
@@ -77,7 +77,7 @@ func (p *pass) calculate() {
 				held.status, held.effect, held.from = "waiting", p.made[len(p.made)-1].id, from
 			}
 		}
-		held.marks = marksAfter(p.s.readPaths(c), held.marks, p.offers)
+		held.marks = marksAfter(p.s.readPaths(c.reads), held.marks, p.offers)
 		calcs = append(calcs, held)
 	}
 	p.s.calcs = calcs
@@ -115,9 +115,9 @@ func calculationRequest(id, digest string, inputs value, lists []calcItems) valu
 	return request
 }
 
-// inputs gives the facts of the fields of a calculation, their values for the request, the union of their sets, and
+// inputs gives the facts that a calculation or a service reads, their values for the request, the union of their sets, and
 // the first field with no fact.
-func (p *pass) inputs(c calculation) (inputs []input, values value, from set, missing string) {
+func (p *pass) inputs(c reads) (inputs []input, values value, from set, missing string) {
 	var sets []set
 	values = arr()
 	for _, path := range p.s.readPaths(c) {

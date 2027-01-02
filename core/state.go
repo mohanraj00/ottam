@@ -121,7 +121,7 @@ func bodyShape(v value) bool {
 }
 
 // inputsShape tells if v is the array inputs of a request: facts with their revisions and values (M-4, Q-7). Only a request
-// with lists can have no input (M-12).
+// with lists can have no input (M-12, Q-20).
 func inputsShape(v value, lists []calcItems) bool {
 	return v.kind == kindArray && len(v.items)+len(lists) > 0 && !slices.ContainsFunc(v.items, func(v value) bool {
 		_, ok := count(v.text("revision"))
@@ -150,8 +150,13 @@ func requestShape(kind string, request value, sourced bool) bool {
 	if kind == "service" {
 		inputs, _ := request.get("inputs")
 		_, key := numbered(request.text("key"), 'e')
-		return isObject(request, "service", "outcome", "period", "key", "inputs") && isIDMember(request, "service") && isIDMember(request, "outcome") &&
-			isString(request, "period") && (request.text("period") == periodOnce || request.text("period") == periodRepeated) && isIDMember(request, "key") && key && inputsShape(inputs, nil)
+		members := []string{"service", "outcome", "period", "key", "inputs"}
+		lists, ok := readCalcItems(request)
+		if len(lists) > 0 {
+			members = append(members, "lists")
+		}
+		return ok && isObject(request, members...) && isIDMember(request, "service") && isIDMember(request, "outcome") &&
+			isString(request, "period") && (request.text("period") == periodOnce || request.text("period") == periodRepeated) && isIDMember(request, "key") && key && inputsShape(inputs, lists)
 	}
 	inner, _ := request.get("request")
 	inState, _ := inner.get("state")
