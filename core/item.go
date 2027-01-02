@@ -65,10 +65,14 @@ func (s *state) itemAt(address string) (int, bool) {
 // pathCode is the rows 2 and 4 of A-29 for a path. It gives "" for a path with no item. added has the items that the
 // group adds.
 func (s *state) pathCode(path string, added []string) string {
-	address := scope(path)
 	if !isItemPath(path) {
 		return ""
 	}
+	return s.addressCode(scope(path), added)
+}
+
+// addressCode is the rows 2 and 4 of A-29 for the address of an item.
+func (s *state) addressCode(address string, added []string) string {
 	if slices.Contains(s.removedItems, address) {
 		return "item-removed"
 	}

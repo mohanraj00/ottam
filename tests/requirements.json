@@ -607,6 +607,19 @@
         "reason": "A component is code of the application. Ottam gives the values of a view and takes an edit, and it does not see the page. The clause has four more duties of the page: when it shows an edit as saved, what it shows after a refusal, the action of the person for a confirmation, and the drafts."
       }
     },
+    "A-32": {
+      "tests": [
+        {"tier": "unit", "test": "host/selection_test.go::TestSelectedItem"}
+      ],
+      "fault": "The record of a refused removal does not have the field of the selection in its sources. Then the record with the code item-selected stays after the withdrawal in TestSelectedItem, and the check that no record has the code fails."
+    },
+    "A-33": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST send the address of the item that the person saw and selected.",
+        "reason": "The page is code of the application, and ottam gets only the address. The clause has more duties of the page: no address from a position, a value of the item in place of the ID, and a message after the code item-selected."
+      }
+    },
     "Z-10": {
       "tests": [
         {"tier": "unit", "test": "host/reply_test.go::TestReplyWithItems"}

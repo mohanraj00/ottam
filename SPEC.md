@@ -73,7 +73,7 @@ In this specification, these terms have one meaning:
 | `unknown-format` | The top value of a declaration is not an object, or its member `ottam` is not `declaration/1`, `declaration/2` or `declaration/3`. The operation `pass` also refuses `declaration/2` with this code, and `pass` and `pass-2` refuse `declaration/3` with it. | | D-1, C-2, M-1, Q-1 |
 | `unknown-part` | The top object of a declaration has a member that its form does not define. | | D-1, D-11, C-2 |
 | `invalid-shape` | A declaration has a missing member, an unknown member below the top object, a value of a wrong type, or a digest in a wrong form. | | D-1 to D-9, M-1, Q-2, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3, C-2 |
-| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the first form defines, or a proof has a kind or a period that Q-2 does not define, or a reply text has a kind that Z-1 does not define. | subject | D-4, D-5, D-7, D-8, M-1, Q-2, Z-1, C-2 |
+| `unknown-kind` | A field type, a source, a task kind or an event kind is not a value that the form of the declaration defines, or the type `item` is in a position that D-4 or M-1 does not permit, or a proof has a kind or a period that Q-2 does not define, or a reply text has a kind that Z-1 does not define. | subject | D-4, D-5, D-7, D-8, M-1, Q-2, Z-1, C-2 |
 | `invalid-id` | A string in the position of an ID, a field name or a field path is not a full match of its grammar. | | N-2, N-3, C-2 |
 | `invalid-number` | A string in the position of a decimal or a count is not a full match of its grammar. | | N-4, N-5, C-2 |
 | `list-limit-out-of-range` | The list limit is a count that is not 1, 2 or 3. | | D-9, C-2 |
@@ -99,7 +99,8 @@ In this specification, these terms have one meaning:
 | `unknown-passage` | A function names a passage that the declaration does not have. | subject | CX-2, C-2 |
 | `slot-not-declared` | A function names a reply text and does not name a field or a list of a slot, or the field of `ask`, of that text. | subject | CX-2, C-2 |
 | `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
-| `unknown-item-type` | A test of a need, or a list of a function, of a calculation or of a service names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, Q-19, C-2 |
+| `unknown-item-type` | A test of a need, a list of a function, of a calculation or of a service, or the range of a field names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, Q-19, D-4, C-2 |
+| `slot-not-possible` | A reply text has a slot with a field of the type `item`. | subject | Z-2, A-32, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
@@ -173,8 +174,9 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `invalid-script-output` | The output of a script call does not have the shape of T-6. | T-6 |
 | `unknown-field` | A proposal or a group names a field that no fact type of the declaration has. | A-5, A-9, A-17, A-27 |
 | `unknown-item-type` | A change of an item or of a list names a fact type that the declaration does not have as a type with items. | A-29, A-31 |
-| `unknown-item` | The item was not added. | A-5, A-9, A-29 |
-| `item-removed` | The person removed the item before. Its ID does not come back. | A-5, A-9, A-29 |
+| `unknown-item` | The item was not added. | A-5, A-9, A-29, A-32 |
+| `item-removed` | The person removed the item before, or the same group removes it. Its ID does not come back. | A-5, A-9, A-29, A-32 |
+| `item-selected` | A group removes an item that a field selects. | A-17, A-32 |
 | `item-exists` | A change adds an item that the state has. | A-29 |
 | `item-limit` | The state would have more items of the type than `max_items`, or more than 1,024 item IDs of the type. | A-29 |
 | `wrong-type` | A value does not have the form of the type of its field. | A-5 |
@@ -259,8 +261,9 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `text` | A string | `min_length` and `max_length`, counts | `min_length` is not larger than `max_length`, and `max_length` is from 1 to 65,536 |
 | `decimal` | A decimal (N-4) | `min` and `max`, decimals | `min` is not larger than `max` |
 | `choice` | One string of the list `values` | `values`, an array of strings | The array has 1 to 256 strings, each string has 1 to 256 bytes, and no string is in the array two times |
+| `item`, only in the third form and only in a fact type with no `max_items` | The address of an item (A-27), for example `borrower.b1` | `type`, the ID of a fact type | The declaration has the fact type as a type with items (C-2, check 32) |
 
-The length of a text value is the number of its bytes in UTF-8. In the third form, a field MAY also have the member `allow_unknown` (A-24), and a field of the type `decimal` MAY have the member `scale` (A-26).
+A-32 gives the rules of the type `item`. The length of a text value is the number of its bytes in UTF-8. In the third form, a field MAY also have the member `allow_unknown` (A-24), and a field of the type `decimal` MAY have the member `scale` (A-26).
 
 **D-5.** `sources` MUST be an array of 1 or 2 strings. Each string MUST be `user` or `model`, and a string MUST NOT be in the array two times. The array names each source from which the admission gate accepts a proposal for the field. `identifier` MUST be `yes` or `no`. The value `yes` marks the field as a direct identifier of a person, for example a name, an email address or a government number.
 
@@ -374,7 +377,7 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
 | 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
-| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
+| 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the form of the declaration defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
@@ -399,7 +402,8 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 29 | The declaration has each passage that a function names (CX-2). | `declaration` | `unknown-passage` |
 | 30 | For each reply text of a function, `fields` has the field of each slot with `field` and the field of `ask`, and `lists` has the type and the field of each slot with `items` and the type of each slot with `count` (CX-2). | `declaration` | `slot-not-declared` |
 | 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2, CX-12). | `declaration` | `remote-identifier` |
-| 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19) and of each slot with `items` or `count` (Z-10). | `declaration` | `unknown-item-type` |
+| 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19), of each slot with `items` or `count` (Z-10) and of the range of each field of the type `item` (D-4). | `declaration` | `unknown-item-type` |
+| 33 | The field of each slot with `field` of a reply text does not have the type `item` (Z-2, A-32). | `declaration` | `slot-not-possible` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
@@ -423,6 +427,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 30: the field path, with the kind `field`. If each field is there and a type of a slot with `count` is not, the ID of the type, with the kind `fact-type`.
 - Check 31: the field path, with the kind `field`.
 - Check 32: the ID of the type, with the kind `fact-type`.
+- Check 33: the field path, with the kind `field`.
 
 For a test of a need, for a list of a view, of a function, of a calculation or of a service, and for a slot with `items`, the field path is the ID of the type, the character `.` and the field name.
 
@@ -785,12 +790,12 @@ Example: the task `renew` reads the event of the timer `return-reminder`. Its sc
 | Order | Check | Code |
 |---|---|---|
 | 1 | A fact type of the declaration has the field. Then, for a field of an item, the state has the item (A-29). | `unknown-field`, `unknown-item` or `item-removed` |
-| 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. Each string has the form of the types `text` and `choice`. Then a decimal has the number of decimals that the field declares (A-26). | `wrong-type` or `wrong-scale` |
-| 3 | The value is in the range of the field (A-6). | `out-of-range` |
+| 2 | The value has the form of the type of the field: a decimal (N-4) for the type `decimal`. For the type `item`, the value is an address of A-27. Each string has the form of the types `text` and `choice`. Then a decimal has the number of decimals that the field declares (A-26). | `wrong-type` or `wrong-scale` |
+| 3 | The value is in the range of the field (A-6). Then, for the type `item`, the state has the item (A-32). | `out-of-range`, `item-removed` or `unknown-item` |
 | 4 | The source is in `sources` of the field. | `source-not-permitted` |
 | 5 | Only for the source `user`: the decision of the application (A-8) is `admit`. | `refused-by-application` |
 
-**A-6.** A text value is in the range when its length (D-4) is from `min_length` to `max_length`. A decimal value is in the range when its value is from `min` to `max`. A choice value is in the range when it is equal, byte for byte, to one string of `values`. The two limits are a part of each range.
+**A-6.** A text value is in the range when its length (D-4) is from `min_length` to `max_length`. A decimal value is in the range when its value is from `min` to `max`. A choice value is in the range when it is equal, byte for byte, to one string of `values`. The address of an item is in the range when its fact type is `type` of the range. The two limits are a part of each range.
 
 **A-7.** A proposal with the source `model` that passes the checks 1 to 4 MUST get the result `proposed`. The gate does not ask the application, and no fact changes. The proposal stays open in the state until the user confirms it (A-9). Information about a user is admitted only when the user supplies it.
 
@@ -826,7 +831,7 @@ The proposal closes when check 1 passes, also when a later check fails. If each 
 |---|---|---|
 | 1 | The declaration has the field. Then the checks of A-29 pass for each item. The declaration has the type of each list (A-31). | `unknown-field`, or a code of A-29 |
 | 2 | `expected_revision` is the revision of the field before the pass. For a confirmation of a list: `items` is the list after the group (A-31). | `stale-edit` |
-| 3 | For a change with `value`: the value has the form of the type of the field and its number of decimals, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact or an unknown answer (A-25). For a change with `unknown`: `user` is in `sources` of the field, and then the field permits the answer (A-24). For a change of a list with `remove`: the list has a confirmation (A-31). | The code of A-5, `fact-missing`, `unknown-not-permitted` or `list-not-complete` |
+| 3 | For a change with `value`: the value has the form of the type of the field and its number of decimals, it is in the range, and `user` is in `sources` of the field (A-5, checks 2 to 4). For a change with `remove`: `user` is in `sources` of the field, and the field has a fact or an unknown answer (A-25). For a change with `unknown`: `user` is in `sources` of the field, and then the field permits the answer (A-24). For a change of a list with `remove`: the list has a confirmation (A-31). For a change that removes an item: no field selects the item after the group (A-32). | The code of A-5, `fact-missing`, `unknown-not-permitted`, `list-not-complete` or `item-selected` |
 | 4 | The application admits the group (A-18). | `refused-by-application` or `invalid-decision-output` |
 
 The revision of a field is the revision of its fact, its revision in the member `removed` of the state (A-21), or its revision in the member `unknown_answers` (A-25). It is `0` for a field that has none of these. The gate MUST compare the revisions in the pass of the event, because an earlier event of the queue can change a fact. The host MUST NOT change an expected revision. Thus the second of two edits from the same revision gets `stale-edit`, also when the two values are equal.
@@ -930,7 +935,7 @@ For a proposal of the other form and for a confirmation, the rows 2 and 4 are a 
 
 **A-30.** When the gate admits a group, the pass MUST do these steps for its items before it writes the values:
 
-1. For each item that the group removes: take its entry out of `items`, and write its address in `removed_items`. Take each fact, each entry of `removed`, each entry of `unknown_answers` and each open proposal of a field of this item out of the state. These fields get no new entry in `removed`, because the item cannot come back.
+1. For each item that the group removes: take its entry out of `items`, and write its address in `removed_items`. Take each fact, each entry of `removed`, each entry of `unknown_answers` and each open proposal of a field of this item out of the state. Also take out each open proposal that offers this item for a field of the type `item` (A-32). These fields get no new entry in `removed`, because the item cannot come back.
 2. For each item that the group adds: write an entry in `items`. An entry MUST be an object with exactly the members `item`, the address, and `event`, the ID of the event.
 3. For each type of an item that the group adds or removes: take the confirmation of its list out of `complete_lists` (A-31).
 
@@ -977,6 +982,32 @@ Example: the member of the library desk adds the last borrower and says that the
 ```
 
 The receipt has the entry `{"event": "form-3", "proposal": "p2", "list": "borrower", "result": "admitted"}`, and the state has `"complete_lists": [{"type": "borrower", "event": "form-3"}]`.
+
+**A-32.** A field can select one item, for example the borrower who collects the books. It has the type `item` (D-4), and its `range` names the fact type with items. Its value is the address of the item, for example `borrower.b2`. The value has an ID and no position, so it always names the item that the person selected. These rules apply:
+
+- After the checks of the form and of the range (A-5), the gate MUST check the item of the value. The code is `item-removed` if `removed_items` has the item, and `unknown-item` in each other case in which `items` does not have it. For a proposal and for a confirmation, the gate uses the state at that time. For a change of a group, it uses the state after the group. Thus one group can add an item and select it, and a group that removes an item cannot select it.
+- A field selects an item when it is a field of the type `item` in the present declaration and the value of its fact is the address of that item. A group MUST NOT remove an item that a field selects after the group. Then the change that removes the item gets the code `item-selected` (A-17, check 3), and the gate refuses the group. The gate does not take the selection away, because that is an answer of the person. In one group, the person can remove the item and select a different item, remove the selection (A-21), or say that they do not know (A-24).
+- An open proposal of a model is not an answer of the person. It does not stop the removal of the item, and A-30 takes the proposal out of the state.
+- A withdrawal (G-1) of the field takes the selection away as for each other field. It does not change the item. A withdrawal of a field of the item does not change the selection.
+- The core does not check the item of a fact when it reads a state, because an earlier declaration possibly had a different type for the field.
+
+A view (J-4), a calculation, a service and a script get the address as the value. The context of a model call MUST NOT have it, by the rule of CX-12. There, the entry of a selected field of this type has the state `admitted` and no value: the model knows only that the person selected an item. A reply text cannot have the field in a slot (Z-2). A reply text and a context with the values of the selected item are for a later form.
+
+Example: the field `loan.collector` has the type `item` and the range `{"type": "borrower"}`. The card has the borrowers `b1` and `b2`. On one page, the member removes `b2` and adds `b3`. A second page is older and shows `b1` and `b2`. The member selects the second borrower there, and the page sends this change:
+
+```json
+{"id": "p1", "field": "loan.collector", "source": "user", "expected_revision": "0", "value": "borrower.b2"}
+```
+
+The gate refuses it with `item-removed`, and `b3` does not become the collector. If the member selects `b3` on a new page and then removes only this borrower, the removal gets `item-selected`.
+
+**A-33.** These are duties of the application for a field of the type `item`:
+
+- It MUST send the address of the item that the person saw and selected. It MUST NOT find the address from a position in a newer list.
+- It MUST show the selection with a value of the item, for example the name from a list of a view (J-10), and not with the ID.
+- After `item-selected`, it MUST tell the person that a field selects the item. The person then decides on the selection.
+
+If `sources` of the field does not have `user`, the person cannot remove or change the selection in a group. They then need a confirmation of a different proposal, or a withdrawal, before they can remove the item.
 
 Example: a library desk keeps the membership type of a person and the number of the persons. The two facts have the revision `3` and `1`. The person changes the type to `single` and the number to `1` in one edit:
 
@@ -1309,7 +1340,7 @@ Example: the member of the library desk writes a chat message, and a model propo
 
 A local calculation is deterministic code of the application that uses the facts of a user, for example a price, a due date or a score. Ottam runs it as an effect. Ottam checks the form of its result and does not interpret the result.
 
-**M-1.** The member `calculations` of the second form MUST be an array of calculations. It can be empty. A calculation MUST be an object with exactly four members: `id`, an ID, `digest`, `fields`, an array of 1 or more field paths, and `result`, an object with exactly the members `type` and `range` of D-4. `digest` names the implementation: the program of the calculation and its fixed data. It has the form of N-6. The application selects the bytes that the digest names. Ottam cannot check that the registered code has that digest. A change of the implementation is a change of the digest, and thus a new declaration. Two calculations MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times. The operations `pass` and `replay` have no calculations: `pass` MUST refuse a declaration of the second form with `unknown-format` (C-2, check 3).
+**M-1.** The member `calculations` of the second form MUST be an array of calculations. It can be empty. A calculation MUST be an object with exactly four members: `id`, an ID, `digest`, `fields`, an array of 1 or more field paths, and `result`, an object with exactly the members `type` and `range` of D-4. `type` MUST NOT be `item`. `digest` names the implementation: the program of the calculation and its fixed data. It has the form of N-6. The application selects the bytes that the digest names. Ottam cannot check that the registered code has that digest. A change of the implementation is a change of the digest, and thus a new declaration. Two calculations MUST NOT have the same ID, and a path MUST NOT be in one array `fields` two times. The operations `pass` and `replay` have no calculations: `pass` MUST refuse a declaration of the second form with `unknown-format` (C-2, check 3).
 
 **M-2.** A calculation reads only the admitted facts of its `fields`. Its result MUST NOT become a fact, meet a need, change the vazhi state or start a task. There is one exception: the result of a calculation that a proof of the kind `decided` names can meet the need of that proof (Q-14).
 
@@ -1496,7 +1527,7 @@ The set of each fact, of each open proposal and of each entry of `unknown_answer
 
 | Kind of the event | Set |
 |---|---|
-| `submission` | The field of each proposal and of each change of a group that has a field, and the set of each open proposal that a confirmation names. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
+| `submission` | The field of each proposal and of each change of a group that has a field, and the set of each open proposal that a confirmation names. For a group that removes an item, also the set of each fact that selects this item (A-32): the code `item-selected` tells the value of that fact. A confirmation with no such proposal adds nothing. An entry of `checks` adds nothing, because the event has no value of it. |
 | `action` | The empty set. The step is a new input of the person. |
 | `suggestion` | The set of `router` when its `effect` is `rank` of the event. If not, the set of the effect record with the ID in `rank`. If the state has neither, `all`. |
 | `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. If the state has `turns`, the set is `all` (HT-7). |
@@ -2082,7 +2113,7 @@ The ranked list says which steps are best. It does not say what the person sees 
 | `request` | A part: the question or the offer for the step of the card |
 | `reason` | The card: why the step is useful to the person |
 
-**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, `field`, a field path, `items` or `count` (Z-10). An entry with `field`, `items` or `count` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that the state has. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, a field of the service of that rule, or a field of the calculation of that rule.
+**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, `field`, a field path, `items` or `count` (Z-10). An entry with `field`, `items` or `count` is a slot. The field of a slot with `field` MUST NOT have the type `item`, because its value is an ID and not a word for the person (A-32). A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that the state has. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, a field of the service of that rule, or a field of the calculation of that rule.
 
 **Z-3.** An event of the kind `reply` gives the plan of one reply. The third form adds this kind to D-8. The members of `data` are:
 
@@ -2383,7 +2414,7 @@ Thus each rule of Z-4 also holds for the plan that a model gets: a request names
 |---|---|
 | `instructions` | The string `instructions` of the function |
 | `declaration` | For `reply`, an array with the ID of each text of the function, in the order of the function. For `select`, an empty array. |
-| `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry has the path and the state of the field (CX-11). Only the state `admitted` also has the value. After these entries, there is one entry for each selected list (CX-12). |
+| `fields` | An array with one entry for each selected field, in the order of the fact types and of their fields in the declaration. An entry has the path and the state of the field (CX-11). Only the state `admitted` also has the value, and a field of the type `item` has no value in the context (A-32). After these entries, there is one entry for each selected list (CX-12). |
 | `route` | For `reply`, `["plan", kind, parts]`, and a fourth entry with the ID of the step when the plan has a request. For `select`, `["list", steps]` with the IDs of the steps in the order of `list`, and with no score. |
 | `passages` | An array with one entry for each selected passage, in the order of the declaration. An entry is `[id, source, version, start, end, text]`. |
 | `history` | `[turns, message]`, with the array `message` of the call. `turns` is an array with one entry for each selected turn (HT-6). It is empty for a function with no member `turns`. |
@@ -2409,7 +2440,7 @@ The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte
 
 | Order | State | Condition | Entry |
 |---|---|---|---|
-| 1 | `admitted` | The state of the user has a fact for the field. | `[path, "admitted", value]` |
+| 1 | `admitted` | The state of the user has a fact for the field. | `[path, "admitted", value]`, or `[path, "admitted"]` for the type `item` (A-32) |
 | 2 | `awaiting-decision` | The state of the user has an open proposal for the field (A-13): a model offered a value, and the person did not confirm it. | `[path, "awaiting-decision"]` |
 | 3 | `does-not-know` | The person said that they do not know the value (A-25). | `[path, "does-not-know"]` |
 | 4 | `not-answered` | Each other case | `[path, "not-answered"]` |

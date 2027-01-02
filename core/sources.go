@@ -344,6 +344,11 @@ func (p *pass) eventSources() set {
 				if path, has := item.get("field"); has { // A change that adds or removes an item has no field (A-28).
 					sets = append(sets, p.s.names.field(path.str))
 				}
+				if _, remove := item.get("remove"); remove { // The code item-selected tells the value of the fact (A-32).
+					for _, f := range p.d.selecting(p.s, item.text("item")) {
+						sets = append(sets, f.from)
+					}
+				}
 			}
 		}
 		open := map[[2]string]set{}

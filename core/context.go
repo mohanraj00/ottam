@@ -531,7 +531,11 @@ func (d *declaration) fieldsPart(wanted []string, s *state) value {
 		if !slices.Contains(wanted, path) {
 			continue
 		}
-		part.items = append(part.items, strs(append([]string{path}, s.standing(path)...)))
+		standing := s.standing(path)
+		if d.fields[path].kind == typeItem {
+			standing = standing[:1] // A-32: the context has no ID of an item.
+		}
+		part.items = append(part.items, strs(append([]string{path}, standing...)))
 	}
 	return part
 }

@@ -57,7 +57,7 @@ func readsShape(c value, third bool, members ...string) bool {
 func calcShapeDeclared(c value, third bool) bool {
 	result, _ := c.get("result")
 	return readsShape(c, third, "id", "digest", "fields", "result") && isString(c, "digest") && isDigest(c.text("digest")) &&
-		isObject(result, "type", "range") && typeShape(result)
+		isObject(result, "type", "range") && typeShape(result, false)
 }
 
 func isYesNo(v value, name string) bool {

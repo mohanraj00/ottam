@@ -1,0 +1,14 @@
+{
+  "id": "context-selection-unknown",
+  "clauses": ["A-32", "CX-11"],
+  "title": "The person does not know who collects the book.",
+  "operation": "context",
+  "declaration": {"file": "fixtures/desk-3-item-selection.declaration.json", "sha256": "fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "5", "facts": [{"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b2.name", "value": "Ben", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "unknown_answers": [{"field": "reservation.collector", "revision": "1", "event": "form-1"}], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": ["borrower.b1.name", "borrower.b2.name", "reservation.collector"], "calculations": [], "facts": ["8", "4"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "unknown_answers": ["2"]}}},
+  "event": {"json": {"id": "reply-5", "source": "desk-app", "type": "desk-reply", "time": "2027-01-02T09:05:00Z", "sequence": "5", "data": {"after": "4", "parts": ["collector-question"], "card": []}}},
+  "call": {"json": {"function": "collector-writer", "message": ["Who is on my card?"]}},
+  "sources": {"json": []},
+  "expected": {"status": "ok", "function": "collector-writer", "event": "reply-5", "sequence": "5", "context": "{\"instructions\":\"Use slots.\",\"declaration\":[\"collector-question\"],\"fields\":[[\"reservation.collector\",\"does-not-know\"],[\"borrower\",\"not-complete\",[[[\"name\",\"admitted\",\"Ada\"]],[[\"name\",\"admitted\",\"Ben\"]]]]],\"route\":[\"plan\",\"clarify\",[[\"clarification\",\"[collector-question]\"]]],\"passages\":[],\"history\":[[],[\"Who is on my card?\"]]}", "sizes": {"instructions": "12", "declaration": "22", "fields": "129", "route": "61", "passages": "2", "history": "27"}, "size": "327"}
+}

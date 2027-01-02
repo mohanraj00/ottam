@@ -1,0 +1,15 @@
+{
+  "id": "select-empty",
+  "clauses": ["A-5", "A-32"],
+  "title": "The value is empty.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-item-selection.declaration.json", "sha256": "fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "event": {"text": "{\"id\":\"form-2\",\"source\":\"desk-app\",\"type\":\"member-form\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"group\":[{\"id\":\"p1\",\"field\":\"reservation.collector\",\"source\":\"user\",\"expected_revision\":\"0\",\"value\":\"\"}],\"checks\":[]}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "select-item",
+  "expected": {"status": "ok", "state": {"ottam": "state/2", "sequence": "2", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}, "effects": [], "record": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "event_tag": "hmac-sha256:0f29c36bb0edcbea918c4931b49d92bcbd40e81145d52745c56f57d9619a59c6", "declaration": {"version": "1", "digest": "sha256:fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a"}, "reads": [], "calls": [], "effects": [], "tasks": [], "facts": [], "needs": [], "codes": [], "calculations": [], "from": ["reservation.collector"], "proofs": [{"outcome": "book-collected", "status": "open"}, {"outcome": "loan-renewed", "status": "open"}], "admission": [{"event": "form-2", "proposal": "p1", "field": "reservation.collector", "result": "refused", "code": "wrong-type"}]}}
+}
