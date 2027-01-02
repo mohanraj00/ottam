@@ -1,0 +1,11 @@
+{
+  "id": "edit-list-ok",
+  "clauses": ["J-5", "J-6", "J-7"],
+  "title": "One edit adds a borrower, gives the birth year, removes a different borrower and confirms the list. The name of the first borrower has edit no, and it is a field of checks.",
+  "operation": "edit",
+  "declaration": {"file": "fixtures/desk-3-item-views.declaration.json", "sha256": "655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "edit": {"json": {"view": "borrowers", "changes": [{"item": "borrower.b3", "add": "yes"}, {"field": "borrower.b3.birth_year", "expected_revision": "0", "value": "2015"}, {"item": "borrower.b2", "remove": "yes"}, {"list": "borrower", "complete": "yes", "items": ["borrower.b1", "borrower.b3"]}], "checks": [{"field": "borrower.b1.name", "expected_revision": "1"}]}},
+  "expected": {"status": "ok", "view": "borrowers", "data": {"group": [{"id": "p1", "source": "user", "item": "borrower.b3", "add": "yes"}, {"id": "p2", "source": "user", "field": "borrower.b3.birth_year", "expected_revision": "0", "value": "2015"}, {"id": "p3", "source": "user", "item": "borrower.b2", "remove": "yes"}, {"id": "p4", "source": "user", "list": "borrower", "complete": "yes", "items": ["borrower.b1", "borrower.b3"]}], "checks": [{"field": "borrower.b1.name", "expected_revision": "1"}]}}
+}

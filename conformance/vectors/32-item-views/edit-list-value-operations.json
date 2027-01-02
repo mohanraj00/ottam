@@ -1,0 +1,11 @@
+{
+  "id": "edit-list-value-operations",
+  "clauses": ["J-5", "J-7"],
+  "title": "The person says that they do not know a birth year, and removes a different one.",
+  "operation": "edit",
+  "declaration": {"file": "fixtures/desk-3-item-views.declaration.json", "sha256": "655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "edit": {"json": {"view": "borrowers", "changes": [{"field": "borrower.b1.birth_year", "expected_revision": "1", "unknown": "yes"}, {"field": "borrower.b2.birth_year", "expected_revision": "1", "remove": "yes"}], "checks": []}},
+  "expected": {"status": "ok", "view": "borrowers", "data": {"group": [{"id": "p1", "source": "user", "field": "borrower.b1.birth_year", "expected_revision": "1", "unknown": "yes"}, {"id": "p2", "source": "user", "field": "borrower.b2.birth_year", "expected_revision": "1", "remove": "yes"}], "checks": []}}
+}

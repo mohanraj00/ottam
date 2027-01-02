@@ -338,7 +338,7 @@ func declarationIDs(top value) bool {
 		}
 	}
 	for _, v := range top.list("views") {
-		if !isID(v.text("id")) || slices.ContainsFunc(v.list("bindings"), func(b value) bool { return !isFieldPath(b.text("field")) }) {
+		if !viewIDs(v) {
 			return false
 		}
 	}
@@ -490,7 +490,7 @@ func twice(items []string, id *smallest) {
 // duplicate is check 11 of C-2. The kinds have the order of the list after C-2 (C-6).
 func duplicate(top value) *refusal {
 	var typeIDs, taskIDs, steps, outcomes, eventTypes, calcIDs, serviceIDs, viewIDs, replyIDs []string
-	var fields, tasks smallest
+	var fields, tasks, first smallest
 	for _, t := range top.list("fact_types") {
 		typeIDs = append(typeIDs, t.text("id"))
 		var paths []string
@@ -530,11 +530,21 @@ func duplicate(top value) *refusal {
 			paths = append(paths, b.text("field"))
 		}
 		twice(paths, &fields)
+		var types []string
+		for _, l := range v.list("lists") {
+			types = append(types, l.text("type"))
+			var names []string
+			for _, b := range l.list("fields") {
+				names = append(names, l.text("type")+"."+b.text("field"))
+			}
+			twice(names, &fields)
+		}
+		twice(types, &first)
 	}
 	for _, t := range top.list("replies") {
 		replyIDs = append(replyIDs, t.text("id"))
 	}
-	var first, outcome, step, eventType, calc, served, shown, reply, functions, passages, sources smallest
+	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources smallest
 	twiceInFunctions(top, &fields, &reply, &functions, &passages, &sources)
 	twice(replyIDs, &reply)
 	twice(viewIDs, &shown)
@@ -871,6 +881,16 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 				unknownField.add(b.field)
 			} else if b.edit && !slices.Contains(f.sources, "user") {
 				notEditable.add(b.field)
+			}
+		}
+		for _, l := range v.lists {
+			typ := d.items[l.typ]
+			for _, b := range l.fields {
+				if typ == nil || typ.fields[b.field] == nil {
+					unknownField.add(l.typ + "." + b.field)
+				} else if b.edit && !slices.Contains(typ.fields[b.field].sources, "user") {
+					notEditable.add(l.typ + "." + b.field)
+				}
 			}
 		}
 	}

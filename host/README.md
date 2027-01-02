@@ -234,7 +234,7 @@ A fact type of a `declaration/3` can have items, with `max_items` (A-27 to A-30)
 - A removed ID does not come back. If the person adds the same thing again, give it a new ID. One type can have 1,024 IDs, active and removed together.
 - To remove an item only when its values did not change, put its fields into `checks`.
 - A removal is not an erase. To erase the values of an item, call `Withdraw` for each of its fields, for example `borrower.b7k2.birth_year`. This is also possible after the removal. The ID stays in the store.
-- `State` has the items in `items` and the removed IDs in `removed_items`. A view and the context of a model call do not use items yet.
+- `State` has the items in `items` and the removed IDs in `removed_items`. The context of a model call does not use items yet.
 
 The number of the items does not tell that the list is complete. Ask the person, and then send a confirmation (A-31):
 
@@ -246,6 +246,18 @@ The number of the items does not tell that the list is complete. Ask the person,
 - Each added or removed item takes the confirmation away. Show the question again then. Do not confirm the list for the person, also when they removed the last item.
 - To take the confirmation back, send `"remove": "yes"` in place of `complete` and `items`.
 - A need rule can test the items with its member `items` (S-4): a number of items, a value in each item or in one item, and a complete list. An empty list meets the test `all` only after the confirmation. If the person must have one item or more, add a test `count`.
+
+A view can show the items with its member `lists` (J-9). `Host.View` then gives each item with its bindings, and `complete`. `Host.SubmitEdit` takes the same changes as the example above, with no `id` and no `source`:
+
+```json
+{"view": "borrowers", "changes": [
+   {"item": "borrower.b7k2", "add": "yes"},
+   {"field": "borrower.b7k2.birth_year", "expected_revision": "0", "value": "1990"},
+   {"list": "borrower", "complete": "yes", "items": ["borrower.b7k2"]}], "checks": []}
+```
+
+- The items are in the byte order of their IDs. This is not the order in which the person added them. If your page needs that order, keep it in the page, or sort the items by a value.
+- An empty list with `complete` `no` is a question that has no answer yet. Do not show it as "none".
 
 ## Withdraw a value
 

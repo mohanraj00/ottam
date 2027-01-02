@@ -84,7 +84,7 @@ In this specification, these terms have one meaning:
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need names a field that no type with items has. | subject | D-6, A-27, S-4, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need or a list of a view names a field that no type with items has. | subject | D-6, A-27, S-4, J-9, M-1, Q-3, J-1, Z-2, CX-2, C-2 |
 | `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -92,7 +92,7 @@ In this specification, these terms have one meaning:
 | `unknown-service` | A proof names a service that the declaration does not have. | subject | Q-2, C-2 |
 | `unknown-calculation` | A proof names a calculation that the declaration does not have. | subject | Q-14, C-2 |
 | `decision-not-possible` | A proof names a calculation whose result is not a choice between `met` and `not-met`. | subject | Q-14, C-2 |
-| `edit-not-possible` | A binding permits an edit of a field that does not permit the source `user`. | subject | J-1, C-2 |
+| `edit-not-possible` | A binding permits an edit of a field that does not permit the source `user`. | subject | J-1, J-9, C-2 |
 | `ask-not-possible` | A reply text asks for a field that its step does not need. | subject | Z-2, C-2 |
 | `unknown-reply-text` | A function names a reply text that the declaration does not have. | subject | CX-2, C-2 |
 | `unknown-source` | A passage names a source that the declaration does not have. | subject | CX-3, C-2 |
@@ -125,8 +125,8 @@ In this specification, these terms have one meaning:
 | `empty-replay` | The range of `replay-2` or `replay-3` has no pass. | | Y-11 |
 | `unknown-view` | The declaration does not have the view. | | J-3, J-6 |
 | `invalid-edit` | The input `edit` does not have the shape of J-5. | | J-6 |
-| `unknown-binding` | An edit names a field that has no binding in its view. | subject | J-6 |
-| `binding-read-only` | An edit changes a field whose binding does not permit an edit. | subject | J-6 |
+| `unknown-binding` | An edit names a field that has no binding in its view, or an item or a list of a type that has no list there. | subject | J-6 |
+| `binding-read-only` | An edit changes a field whose binding does not permit an edit, or an item or the confirmation of a list that does not permit it. | subject | J-6 |
 | `no-reply` | The last event of the state is not a reply, or its plan does not pass the checks of Z-4. | | Z-6, CX-5, MT-3 |
 | `invalid-screen-rules` | The input `rules` does not have the shape of I-2. | | I-1 |
 | `invalid-screen-text` | A text for the screen is not valid UTF-8. | | I-1 |
@@ -368,19 +368,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array (J-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, CX-1 to CX-3). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list (J-9), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, Z-1, CX-1 to CX-3). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, CX-1 to CX-3). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4). | `declaration` | `unknown-field` |
+| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4) and of each list of a view (J-9). | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -388,7 +388,7 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 22 | The declaration has the service of each proof of the kind `confirmed` (Q-2). | `declaration` | `unknown-service` |
 | 23 | The declaration has the calculation of each proof of the kind `decided` (Q-14). | `declaration` | `unknown-calculation` |
 | 24 | The result of each of these calculations is a choice between `met` and `not-met` (Q-14). | `declaration` | `decision-not-possible` |
-| 25 | Each field whose binding permits an edit permits the source `user` (J-1). | `declaration` | `edit-not-possible` |
+| 25 | Each field whose binding permits an edit permits the source `user` (J-1, J-9). | `declaration` | `edit-not-possible` |
 | 26 | Each field that a reply text asks for is a field that its step needs (Z-2). | `declaration` | `ask-not-possible` |
 | 27 | The declaration has each reply text that a function names (CX-2). | `declaration` | `unknown-reply-text` |
 | 28 | The declaration has the source of each passage (CX-3). | `declaration` | `unknown-source` |
@@ -401,7 +401,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, the fact type, with the kind `fact-type`, or the outcome of the need rule, with the kind `outcome`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, `field` for two fields of one fact type or for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types or for two lists of one type in a view, `field` for two fields of one fact type or for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -419,7 +419,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Checks 30 and 31: the field path, with the kind `field`.
 - Check 32: the ID of the type, with the kind `fact-type`.
 
-For a test of a need, the field path is the ID of the type, the character `.` and the field name.
+For a test of a need and for a list of a view, the field path is the ID of the type, the character `.` and the field name.
 
 **C-3.** For check 15, the core MUST call the vazhi `check` operation with the graph bytes and the table bytes (vazhi C-5). If vazhi refuses, the refusal of ottam MUST have the input of the vazhi refusal, `graph` or `table`, and the member `vazhi`, which is the full result of vazhi. The core MUST NOT change that result.
 
@@ -900,7 +900,7 @@ Example: the field `loan.fine` of the library desk has the range from `0` to `50
 - The application gives each item an ID (N-2) that does not change. The ID MUST NOT have a value of the person (V-11) and MUST NOT be a position in a list: after a removal, a position names a different item.
 - The address of an item is the ID of the fact type, the character `.` and the ID of the item, for example `borrower.b1`.
 - The path of a field of an item is the address, the character `.` and the field name, for example `borrower.b1.birth_year`. Each clause about a field path of an event, of a state, of a set (V-3), of a record or of a withdrawal (G-2) also permits this form. A field of a type with items has no other path. The gate refuses each other path with `unknown-field`, also `borrower.birth_year`, and also a path with three parts for a type with no items.
-- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4. The other uses of items are for a later form.
+- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4, and a view uses them with the lists of J-9. The other uses of items are for a later form.
 - Each field of the type counts `max_items` times for the number of the fields in a declaration (C-4).
 
 An item cannot have items. A fact type of the first form or of the second form does not have the member `max_items`.
@@ -1861,7 +1861,7 @@ Example: the library desk decides if a person is a member. The outcome `member-k
 
 A component of a page shows a fact only through a declared binding, and each edit of a value goes through the admission gate (constitution, principle 11). In this section, the owner declares which fields each view shows and which of them the person can edit there. The section does not name a UI kit. The layout, the labels and the texts stay with the application.
 
-**J-1.** `views` of the third form MUST be an array of views. It can be empty. A view MUST be an object with exactly two members: `id`, an ID, and `bindings`, an array of 1 or more bindings. A binding MUST be an object with exactly two members: `field`, a field path, and `edit`, the string `yes` or `no`. There is no default for `edit`. Two views MUST NOT have the same ID, and a path MUST NOT be in one array `bindings` two times. Thus the view and the path name one binding. The same field can have a binding in two views, with a different `edit`. A field with `edit` `yes` MUST have `user` in its `sources`, because the gate refuses each edit of a different field (A-17).
+**J-1.** `views` of the third form MUST be an array of views. It can be empty. A view MUST be an object with exactly two members: `id`, an ID, and `bindings`, an array of 1 or more bindings. It MAY also have the member `lists` (J-9), and then `bindings` can be an empty array. A binding MUST be an object with exactly two members: `field`, a field path, and `edit`, the string `yes` or `no`. There is no default for `edit`. Two views MUST NOT have the same ID, and a path MUST NOT be in one array `bindings` two times. Thus the view and the path name one binding. The same field can have a binding in two views, with a different `edit`. A field with `edit` `yes` MUST have `user` in its `sources`, because the gate refuses each edit of a different field (A-17).
 
 **J-2.** A binding is for a field. It is not for a calculation, an outcome, a task or a proof: the application shows these from the state, by the rules of their sections. A binding gives no permission to a model: a model proposes a value by A-2.
 
@@ -1875,7 +1875,7 @@ A component of a page shows a fact only through a declared binding, and each edi
 
 The operation accepts each state that `pass-3` accepts. A declaration of the first form or of the second form has no view, so it gets `unknown-view`. The operation changes nothing and makes no record.
 
-**J-4.** The result of `view` MUST be `ok` with exactly these members: `status`, `view`, the ID of the view, `sequence`, the sequence of the state, and `bindings`, an array with one object for each binding, in the order of the declaration. An object MUST have these members, and no other:
+**J-4.** The result of `view` MUST be `ok` with exactly these members: `status`, `view`, the ID of the view, `sequence`, the sequence of the state, and `bindings`, an array with one object for each binding, in the order of the declaration. For a view with `lists`, the result also has the member `lists` (J-10). An object of `bindings` MUST have these members, and no other:
 
 | Member | Value | Present |
 |---|---|---|
@@ -1885,17 +1885,17 @@ The operation accepts each state that `pass-3` accepts. A declaration of the fir
 | `revision` | The revision of the field (A-17). | Always |
 | `proposals` | The open proposals for the field, in the order of A-13. Each one is an object with exactly the members `event`, `proposal`, the ID of the proposal, and `value`. The array can be empty. | Always |
 
-A binding with no `value` has no admitted value. The application MUST show it as not given, or with `answer` as an answer "I do not know". It MUST NOT show a default, the value of a proposal or an earlier value as the fact. An application that shows a proposal MUST show that the person did not confirm it. The result has no value of a field with no binding in the view.
+A binding with no `value` has no admitted value. The application MUST show it as not given, or with `answer` as an answer "I do not know". It MUST NOT show a default, the value of a proposal or an earlier value as the fact. An application that shows a proposal MUST show that the person did not confirm it. The result has no value of a field with no binding in the view and in its lists.
 
 Of two results for one user, the result with the larger `sequence` is newer. A page MUST NOT replace a newer result with an older one.
 
 **J-5.** An edit is what a person changed in one view. It MUST be an object with exactly three members:
 
 - `view`, the ID of the view;
-- `changes`, an array of 1 to 1,024 objects, each with exactly the members `field`, `expected_revision`, and `value`, a string, `remove`, the string `yes`, or `unknown`, the string `yes`;
+- `changes`, an array of 1 to 1,024 objects, each with exactly the members `field`, `expected_revision`, and `value`, a string, `remove`, the string `yes`, or `unknown`, the string `yes`. An object can also be a change of an item (A-28) or of a list (A-31), with the members of that clause and no `id` and no `source`;
 - `checks`, an array of 0 to 1,024 objects, each with exactly the members `field` and `expected_revision`: the fields that the person read for the edit and did not change (E-7).
 
-`view` is an ID, `field` is a field path, and `expected_revision` is a count. A path MUST NOT occur two times in the two arrays together. `expected_revision` MUST be the revision that the view had when the person started the edit of that field. A page that gets a newer result during an edit MUST NOT change it. Thus the gate can find that the value changed after the person saw it.
+`view` is an ID, `field` is a field path of N-3 or of A-27, and `expected_revision` is a count. A path MUST NOT occur two times in the two arrays together, and the rules of E-7 for two changes of one item or of one list apply. `expected_revision` MUST be the revision that the view had when the person started the edit of that field. A page that gets a newer result during an edit MUST NOT change it. Thus the gate can find that the value changed after the person saw it.
 
 **J-6.** The operation `edit` changes an edit into the data of a submission. It is a pure function of the inputs `declaration`, `graph`, `table` and `edit`, a JSON text. The core MUST do these checks in this order:
 
@@ -1905,14 +1905,14 @@ Of two results for one user, the result with the larger `sequence` is newer. A p
 | 2 | `edit` has 1,048,576 bytes maximum. The core does this check before it reads the JSON. | `edit` | `file-too-large` |
 | 3 | `edit` is JSON that N-1 permits, and it has the shape of J-5. | `edit` | `invalid-edit` |
 | 4 | The declaration has the view. | `edit` | `unknown-view` |
-| 5 | The view has a binding for each field of `changes` and of `checks`. | `edit` | `unknown-binding` |
-| 6 | The binding of each field of `changes` has `edit` `yes`. | `edit` | `binding-read-only` |
+| 5 | The view has a binding for each field of `changes` and of `checks`. For a field of an item, a list of the view has the type and the field name. For a change of an item or of a list, the view has a list with the type. | `edit` | `unknown-binding` |
+| 6 | The binding of each field of `changes` has `edit` `yes`. For a change of an item or of a list, the list of the type has `edit` `yes`. | `edit` | `binding-read-only` |
 
-The subject of the checks 5 and 6 is the field, with the kind `field`. If a check fails for two fields or more, the subject is the smallest path in byte order.
+The subject of the checks 5 and 6 is the field, with the kind `field`. If a check fails for two fields or more, the subject is the smallest path in byte order. If it fails for no field, the subject is the smallest ID of a type of an item or of a list for which it fails, with the kind `fact-type`.
 
-**J-7.** The result of `edit` MUST be `ok` with exactly the members `status`, `view` and `data`. `data` is a group of E-7: `group` has one change for each entry of `changes`, in the same order, and `checks` is the array `checks` of the edit. A change has the ID `p1` for the first entry, `p2` for the second entry and so on, the source `user`, and `field`, `expected_revision`, and `value`, `remove` or `unknown` of the entry. The core MUST NOT change a value.
+**J-7.** The result of `edit` MUST be `ok` with exactly the members `status`, `view` and `data`. `data` is a group of E-7: `group` has one change for each entry of `changes`, in the same order, and `checks` is the array `checks` of the edit. A change has the ID `p1` for the first entry, `p2` for the second entry and so on, the source `user`, and the members of the entry. The core MUST NOT change a value.
 
-The operation admits nothing. It does not read the state, and it does not check the type or the range of a value, or if the field permits an unknown answer. The application puts `data` in an event of a submission type, and the gate decides by A-17 to A-20. Thus all changes of an edit are admitted or none. A page that saves each field separately makes one edit for each field.
+The operation admits nothing. It does not read the state, and it does not check the type or the range of a value, or if the field permits an unknown answer. It also does not check if the state has an item, or if a list is the present list. The application puts `data` in an event of a submission type, and the gate decides by A-17 to A-20. Thus all changes of an edit are admitted or none. A page that saves each field separately makes one edit for each field.
 
 **J-8.** These are duties of the application:
 
@@ -1921,6 +1921,8 @@ The operation admits nothing. It does not read the state, and it does not check 
 - After a refusal, the page MUST keep the text of the person and show the reason. After `stale-edit`, it MUST also show the new value of the fact before the person sends the edit again.
 - A confirmation of a proposal is an entry of `confirms` (E-6) with `event` and `proposal` of the result of `view`. It MUST come from an action of the person.
 - A draft can have information about a user. The application MUST NOT write it to a store outside the store of the user. After a withdrawal, each page MUST remove the earlier results of `view` and the drafts of that field.
+- A component that asks if a list is complete MUST show each item of that list in the result of `view`, and the edit MUST name these items in `items` (A-31). A page that gets a newer result MUST NOT change `items` of an answer that the person gave before it.
+- After `item-removed` or `unknown-item`, the page MUST NOT send the value for a different item.
 
 Example: the library desk declares one view for the member. The member can edit the card number and the branch, and can read the title of the reservation:
 
@@ -1952,6 +1954,51 @@ The member selects `North`. The edit and its result are:
 ```
 
 An edit of `reservation.title` in this view is refused with `binding-read-only`.
+
+**J-9.** A view shows the items of a fact type (A-27) with the member `lists`: an array of 1 or more lists. A list MUST be an object with exactly three members:
+
+- `type`, the ID of a fact type with items;
+- `edit`, the string `yes` or `no`: if the person can add an item, remove an item, confirm the list and take the confirmation back in this view;
+- `fields`, an array of 1 or more objects, each with exactly the members `field`, a field name, and `edit`, the string `yes` or `no`: the fields of each item that the view shows, and if the person can edit them there.
+
+There is no default for the two members `edit`. They are independent: a view can permit the correction of a value and not the removal of an item. Two lists of one view MUST NOT have the same type, and a list MUST NOT have a field two times. If the declaration does not have the type with items, check 17 of C-2 refuses the fields of the list with `unknown-field`. A field with `edit` `yes` MUST have `user` in its `sources`, as in J-1. A binding of J-1 cannot name a field of an item, because the declaration does not know the items.
+
+**J-10.** The member `lists` of the result of `view` MUST have one object for each list of the view, in the order of the declaration. An object MUST have exactly these members:
+
+| Member | Value |
+|---|---|
+| `type`, `edit` | The values of the list |
+| `complete` | The string `yes` when the person confirmed the list as complete (A-31). In each other case, the string `no`. |
+| `items` | One object for each item of the type in the state, in the byte order of the addresses, with exactly the members `item`, the address, and `bindings`. The array can be empty. |
+
+`bindings` of an item has one object for each field of the list, in the order of the declaration, with the members of J-4. Its `field` is the path of A-27. An item with no value is also in the result, because the person added it.
+
+The order of the items tells nothing about the time when the person added them. The result does not have a removed item. An empty array with `complete` `no` says that the person gave no item until now. It does not say that there is none, and the application MUST NOT tell the person that there is none.
+
+Example: a view for the borrowers of the card.
+
+```json
+{"id": "borrowers", "bindings": [], "lists": [
+  {"type": "borrower", "edit": "yes", "fields": [{"field": "name", "edit": "yes"}, {"field": "birth_year", "edit": "yes"}]}]}
+```
+
+The card has the borrower `b1`, with a name and no birth year. The result of `view` is:
+
+```json
+{"status": "ok", "view": "borrowers", "sequence": "2", "bindings": [], "lists": [
+  {"type": "borrower", "edit": "yes", "complete": "no", "items": [
+    {"item": "borrower.b1", "bindings": [
+      {"field": "borrower.b1.name", "edit": "yes", "value": "Ada", "source": "user", "revision": "1", "proposals": []},
+      {"field": "borrower.b1.birth_year", "edit": "yes", "revision": "0", "proposals": []}]}]}]}
+```
+
+The person gives the birth year and says that the list is complete:
+
+```json
+{"view": "borrowers", "changes": [
+  {"field": "borrower.b1.birth_year", "expected_revision": "0", "value": "1990"},
+  {"list": "borrower", "complete": "yes", "items": ["borrower.b1"]}], "checks": []}
+```
 
 ## 23. Plan of a reply
 

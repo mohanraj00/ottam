@@ -1,0 +1,12 @@
+{
+  "id": "view-list-empty-complete",
+  "clauses": ["J-10", "J-3"],
+  "title": "The person said that there is no borrower.",
+  "operation": "view",
+  "declaration": {"file": "fixtures/desk-3-item-views.declaration.json", "sha256": "655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "2", "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "complete_lists": [{"type": "borrower", "event": "form-2"}], "sources": {"fields": [], "calculations": [], "facts": [], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},
+  "view": {"text": "borrower-names"},
+  "expected": {"status": "ok", "view": "borrower-names", "sequence": "2", "bindings": [], "lists": [{"type": "borrower", "edit": "no", "complete": "yes", "items": []}]}
+}

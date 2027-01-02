@@ -37,6 +37,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-scale.declaration.json` | The declaration `desk-3`, in which the fine has the `scale` `2`. |
 | `desk-3-items.declaration.json` | The declaration `desk-3` with the fact type `borrower`, which has three items maximum with a name and a birth year. It also has the event type `borrower-form`, with the task `reserve` as its listener. |
 | `desk-3-item-needs.declaration.json` | The declaration `desk-3-items` in which the outcome `book-reserved` also needs a complete list of borrowers and a birth year of each one. |
+| `desk-3-item-views.declaration.json` | The declaration `desk-3-item-needs` with two more views. `borrowers` shows one field and the list of the borrowers. `borrower-names` shows only the names, and the person cannot add or remove a borrower there. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -66,6 +67,7 @@ These digests occur in the vectors:
 | `desk-3-scale.declaration.json` | `sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882` |
 | `desk-3-items.declaration.json` | `sha256:0baacd7fc09ca52b19a900b41e17556cdef9fc649091f011545cca1adea8bdcd` |
 | `desk-3-item-needs.declaration.json` | `sha256:a5245b5e1b05a05a7b6699a47297ab19dab7a1c2ac76e7ea809dc6c0a64dd6b2` |
+| `desk-3-item-views.declaration.json` | `sha256:655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |
