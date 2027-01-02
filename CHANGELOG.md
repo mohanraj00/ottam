@@ -66,13 +66,18 @@ Each release has an entry. The newest entry is first.
   - A removal takes each fact, each answer and each open proposal of the item out of the state. The ID does not come back. The state has the new members `items` and `removed_items`, with 1,024 IDs of one type maximum.
   - The inputs of `decide-group` and of a script have `items` when there is one. The input of `decide` has only the facts of the same item. A withdrawal of one value keeps the item.
   - New codes of a receipt: `unknown-item-type`, `unknown-item`, `item-removed`, `item-exists` and `item-limit`. `v0.3.0` cannot read a state with an item.
-  - A service and a reply text of the declaration cannot use a field of an item in this form.
+  - A reply text of the declaration cannot use a field of an item in this form.
 - A local calculation can read the items of a fact type (M-11 and M-12, #56).
   - A calculation has the new optional member `lists`. A list names a fact type, the fields that the calculation reads, and `complete`. With `complete` `yes`, the calculation runs only when the person confirmed the list. There is no default.
   - The request of the calculation and its entry in the state have the member `lists` with the items. `inputs` has the value of each item with its path.
   - The calculation runs again when an item comes or goes, and when the confirmation changes. An item with no value stops it.
   - The new record code `calculation-list-not-complete` names a list with no confirmation.
   - `CalculationRequest` of the core takes the lists as more arguments. A call with no list gives the same bytes as before.
+- A service can get the items of a fact type (Q-19 and Q-20, #56).
+  - A service has the new optional member `lists`, with the form of the lists of a calculation. With `complete` `yes`, an action makes a request only when the person confirmed the list. There is no default.
+  - The request has the member `lists` with the items, and `inputs` has the value of each item with its path. A request for a service with no lists has the same bytes as before.
+  - The new record code `service-list-not-complete` tells that the person did not confirm a list. An item with no value gives `service-input-missing`, as each other field.
+  - A later change of the items does not change a proof.
 - The context of a model call can have the items of a fact type (CX-12, #56).
   - A text of a function, and a function that selects a step, have the new optional member `lists`. A list names a fact type and the fields that the model needs. It can have no field.
   - The part `fields` has one entry for each list after the entries of the fields: the type, `complete` or `not-complete`, and the fields of each item. It has no ID of an item.
@@ -88,7 +93,7 @@ Each release has an entry. The newest entry is first.
   - The state and the inputs of `decide-group` and of a script have the new member `complete_lists` when there is one. New codes: `list-not-complete` in a receipt and `unknown-item-type` in a refusal of a declaration. `v0.3.0` cannot read a state with a confirmed list.
 - The example `examples/library-desk/context/` shows the context of a reply next to its fixed text, the check of two outputs, two displays and a second message with the earlier turn.
 - The list of the subjects after C-2 had a wrong kind for the checks 23 and 24 and no line for the checks 25 and 26. The text now agrees with the vectors, and no result changes.
-- The set has 1,666 conformance vectors. 73 of them show the proof of an outcome, 33 show the proof `decided`, 25 show a new period, 49 show the link, 81 show the plan of a reply, 75 show the screen of a text, 128 show the context of a model call, 93 show the output of a model, 55 show the display of a reply, 72 show the earlier turns of a chat, 58 show the answer "I do not know", 48 show the number of decimals, 112 show the items, 97 show the needs that use items, 64 show the items in a view, 47 show the items in the context of a model call, and 83 show the items in a calculation. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
+- The set has 1,715 conformance vectors. 73 of them show the proof of an outcome, 33 show the proof `decided`, 25 show a new period, 49 show the link, 81 show the plan of a reply, 75 show the screen of a text, 128 show the context of a model call, 93 show the output of a model, 55 show the display of a reply, 72 show the earlier turns of a chat, 58 show the answer "I do not know", 48 show the number of decimals, 112 show the items, 97 show the needs that use items, 64 show the items in a view, 47 show the items in the context of a model call, 83 show the items in a calculation, and 49 show the items in a service. The vector `check-unknown-format-marker` now has the marker `declaration/4`, because `declaration/3` is a form.
 - Two new vectors show that `pass` refuses an event with an old sequence (P-5), and that the `rank` effect comes before the effects of a script (U-7). The core has no change for them (#81).
 - New folder `host/browser`: the host, the ottam core and the vazhi core as one WebAssembly build for a page or a worker, with a JavaScript caller and an example page. Its store is in memory only. [host/browser/README.md](host/browser/README.md) gives the use and a first record of the size and of the start time. The specification, the core and the Go interface of the host have no change (#14). Its `start` takes the services of a `declaration/3`, and a service can give a promise (#50).
 - `make check` also needs Node.js and Chrome or Chromium. `conformance/run.py` has the new option `--jobs` (#14).

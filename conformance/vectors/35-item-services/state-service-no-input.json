@@ -1,0 +1,15 @@
+{
+  "id": "state-service-no-input",
+  "clauses": ["Q-20", "P-6"],
+  "title": "A request has no input and no lists.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-item-services.declaration.json", "sha256": "1f85dd5de352505efd0e11e1a3b751d6e51dfb63160f53375b26cf0f34f0e59f"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "1", "facts": [{"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}, {"field": "borrower.b2.name", "value": "Ben", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "service", "request": {"service": "renewals", "outcome": "loan-renewed", "period": "once", "key": "e1-1", "inputs": []}, "declaration": "sha256:1f85dd5de352505efd0e11e1a3b751d6e51dfb63160f53375b26cf0f34f0e59f", "state": "sent", "event": "act-1", "task": "t1-1"}, {"id": "e1-2", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed", "unavailable": ["renew-loan"]}}, "declaration": "sha256:1f85dd5de352505efd0e11e1a3b751d6e51dfb63160f53375b26cf0f34f0e59f", "state": "sent", "event": "act-1"}], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}, {"item": "borrower.b2", "event": "form-1"}], "complete_lists": [{"type": "borrower", "event": "form-1"}], "sources": {"fields": ["borrower.b1.name", "borrower.b2.name", "member.branch", "member.card_number"], "calculations": [], "facts": ["8", "4", "2", "1"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": ["d", "f"], "proofs": ["d"]}, "proofs": [{"outcome": "loan-renewed", "service": "renewals", "status": "waiting", "key": "e1-1", "effect": "e1-1", "declaration": "sha256:1f85dd5de352505efd0e11e1a3b751d6e51dfb63160f53375b26cf0f34f0e59f"}]}},
+  "event": {"text": "{\"id\":\"result-e1-1\",\"source\":\"host\",\"type\":\"effect-result\",\"time\":\"2027-01-02T09:02:00Z\",\"sequence\":\"2\",\"data\":{\"effect\":\"e1-1\",\"result\":{\"service\":\"confirmed\",\"key\":\"e1-1\",\"reference\":\"r-204\"}}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "service-items-result",
+  "expected": {"status": "refused", "reason": "invalid-state", "input": "state"}
+}

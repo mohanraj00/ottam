@@ -31,7 +31,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 305 clauses, only vectors cite 212, 80 have a test entry, and 3 are exceptions for a later form. 21 clauses have a duty of the application, and 10 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 307 clauses, only vectors cite 213, 81 have a test entry, and 3 are exceptions for a later form. 22 clauses have a duty of the application, and 10 of them have no other rule.
 
 ## Core
 
@@ -43,11 +43,11 @@ The person can answer "I do not know" in a group (A-23 to A-25, #56). The field 
 
 A decimal field can declare its number of decimals (A-26, #56). The gate refuses a value in a different form, and it does not change the value. No example shows it.
 
-A fact type can have items, for example the borrowers of one card (A-27 to A-30, #56). The person adds and removes an item in a group, and the ID of a removed item does not come back. The person can say that the list is complete, and a need can test the items (A-31, S-4). A view can show the items, and an edit can change them (J-9, J-10). The context of a model call can have the items (CX-12), and no run with a model shows how a model uses them. A local calculation can read the items, and it can need a complete list (M-11 and M-12). These parts of #56 are not done: a service and a reply text that use items. No measurement shows the size of a state with 1,024 fields of items (#53), and no example and no page of the browser host shows the items.
+A fact type can have items, for example the borrowers of one card (A-27 to A-30, #56). The person adds and removes an item in a group, and the ID of a removed item does not come back. The person can say that the list is complete, and a need can test the items (A-31, S-4). A view can show the items, and an edit can change them (J-9, J-10). The context of a model call can have the items (CX-12), and no run with a model shows how a model uses them. A local calculation can read the items, and it can need a complete list (M-11 and M-12). A service can get the items in the same way (Q-19 and Q-20). This part of #56 is not done: a reply text that uses items. No measurement shows the size of a state with 1,024 fields of items (#53), and no example and no page of the browser host shows the items.
 
 The core also has the sources (V-1 to V-10, #14). Each item of the state and each pass record has the set of the fields whose value reached it. A test runs two histories that have a different value in one field only. Each item with no such source is equal in the two histories.
 
-The core has the proof of an outcome (Q-1 to Q-18, #50). The proof `decided` uses the local calculations. The example `examples/library-desk/confirm/` shows the proof `confirmed` with a lost answer and a new period. No example shows the proof `decided`. `core.StartServices` also takes the services of the application.
+The core has the proof of an outcome (Q-1 to Q-20, #50). The proof `decided` uses the local calculations. The example `examples/library-desk/confirm/` shows the proof `confirmed` with a lost answer and a new period. No example shows the proof `decided`. `core.StartServices` also takes the services of the application.
 
 The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View` gives the values of a declared view, and `core.Edit` changes an edit into a group for the admission gate. `Host.View` and `Host.SubmitEdit` use them. No example with components of a UI exists.
 
