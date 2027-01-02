@@ -3011,7 +3011,7 @@ Immediately after the pass of `ask-7`, `release` gives this result. After one mo
 
 A person or a program that can write to a store can change a record, for example the agreement in a state. The state has no tag, and the key of each pass is in the same store (P-13). A seal finds such a change, because its key is not in the store. A seal does not encrypt the store, and it does not control the access to the store.
 
-This section has two pure operations: `seal` makes the tags of a content, and `check-seal` checks a content. SL-7 to SL-10 have the rules of the host and of its store. The host of this form has no mark, so it does not find an old copy of the complete store. The mark comes in a later part.
+This section has two pure operations: `seal` makes the tags of a content, and `check-seal` checks a content. SL-7 to SL-11 have the rules of the host, of its store and of the place for the mark.
 
 **SL-1.** The application gives three values, and none of them is in the store:
 
@@ -3077,14 +3077,14 @@ Thus the check finds a record that someone changed, added, removed or moved. Two
 
 **SL-6.** A seal is only as good as the place of its key. The application MUST keep the seal key and the mark outside the store and outside each copy of the store. It MUST NOT write the seal key to a log, to the telemetry or to a record. The seal does not stop a person who controls the process or the page of the application. In a browser with no install, the key and the store are in the same profile, so a program that can change the store can possibly also read the key. The application MUST NOT tell the person that the seal protects more than this.
 
-**SL-7.** A seal is optional for the application. With a seal, the application gives the name of the store and the seal key to the host at each start. The host MUST refuse the start in each of these cases:
+**SL-7.** A seal is optional for the application. With a seal, the application gives the name of the store, the seal key and the place for the mark (SL-11) to the host at each start. The host MUST refuse the start in each of these cases:
 
 - The name or the key does not pass the checks 1 and 2 of SL-3. The refusal has the reason code of that check.
-- The store cannot keep the tags of SL-2.
+- The store cannot keep the tags of SL-2, or the application gives no place for the mark.
 - The store has content and no tags, or the tags do not pass the check of SL-9. Thus a store from before the seal gets `store-changed`. A later part has the first seal of such a store.
 - The application gives no seal, and the store has tags. If the host cannot read whether the store has tags, it MUST NOT start.
 
-A new store has no content and no tags, and it passes. The first write gives it its tags. The host MUST NOT write the seal key to the store, to a record, to a log or to the telemetry.
+A new store has no content and no tags, and it passes when the place has no mark or the mark 0. With a larger mark, a store with no content is an old copy. The first write gives it its tags. The host MUST NOT write the seal key to the store, to a record, to a log or to the telemetry.
 
 **SL-8.** A store for a seal MUST keep the tag of the progress, the number of the records, the tag of each ID and the tag of each record. It MUST write each tag in the same transaction as the part that the tag covers. This applies to each event of the queue, each commit and each write of `sent`. An erase of a record MUST also erase its tag. The store does not have the key. In the transaction, it gives the present numbers with their tag and the new numbers to the host, and the host gives the new tags.
 
@@ -3094,15 +3094,36 @@ Before the host makes a new tag of the progress, it MUST check the earlier tag o
 
 | When | Check |
 |---|---|
-| At the start, and each time that it reads the state | The tag of the progress, the tag of the state, and rule 3 of SL-5 |
-| After it gets the role of the writer (W-1), before its first write, call or pass | The operation `check-seal` with the complete content. In this form each number of the mark is 0. |
-| When it reads one event, for example the event of the next pass | The tag of the progress and the tag of the event. An event that waits in the queue MUST be there. The event of the last commit, or a start record with its sequence, MUST be there. |
-| When it reads many records, for example for a replay or for a withdrawal | The operation `check-seal` with the complete content |
+| At the start, and each time that it reads the state | The tag of the progress, the tag of the state, and rule 3 of SL-5. Then the mark (SL-11) |
+| After it gets the role of the writer (W-1), before its first write, call or pass | The operation `check-seal` with the complete content and the mark |
+| When it reads one event, for example the event of the next pass | The tag of the progress and the tag of the event. An event that waits in the queue MUST be there. The event of the last commit, or a start record with its sequence, MUST be there. Then the mark (SL-11) |
+| When it reads many records, for example for a replay or for a withdrawal | The operation `check-seal` with the complete content and the mark |
+| In the transaction of each write, before the change | The tag of the progress (SL-8). Then the mark (SL-11) |
 
 The host MUST read each part together with its tag and the progress in one consistent read. A program that changes the store between two checks is found at the next check of that part.
 
-**SL-10.** After a check gives `store-changed`, the host MUST NOT do a pass, start a call, take an event or write to the store. It MUST NOT repair the store. Each later operation on the store MUST give the same refusal. The host MUST be able to return the role of the writer, and it MUST return the role when the check after W-1 fails.
+**SL-10.** After a check gives `store-changed` or `store-old`, the host MUST NOT do a pass, start a call, take an event or write to the store. It MUST NOT repair the store. Each later operation on the store MUST give the same refusal. The host MUST be able to return the role of the writer, and it MUST return the role when the check after W-1 fails.
 
 The copy of a user (section 16) has no seal key. It MUST copy each tag as it is, and the target keeps the name of the store. If the target does not have the same tags, the copy MUST refuse with `copy-different`. The next host with the seal checks the target. An operation that reads a store with no host, and with no key, does not check the seal.
 
-Example: the store `desk-member-1` has one pass with one effect, and the progress is `queue` 1, `passes` 1, `effects` 1, `sent` 1 and `records` 5. The message of the progress is `ottam-progress/1`, `desk-member-1`, `1`, `1`, `1`, `1`, `5`, each on its own line. If someone changes the branch in the state, `check-seal` gives `store-changed`. If someone puts back a complete copy from before the last commit, each tag is correct, and the mark has a larger number. The result is then `store-old`.
+**SL-11.** The place for the mark is outside the store, and the application gives it. All hosts of one store MUST use the same place. The place MUST obey these rules:
+
+- It tells if it has a mark. The mark 0 is a mark. If the place cannot tell this, it gives an error.
+- After it keeps a mark with no error, the mark is there also after a stop.
+- If the new mark is older than the mark that it has, it changes nothing and gives no error. The comparison and the write are one step. One mark is older than a second one when a store with its numbers does not pass check 7 of SL-4 with the second one.
+
+The host MUST obey these rules:
+
+1. It reads the mark immediately before each operation on the store, and it compares the numbers of that operation with this mark by check 7 of SL-4. An older store gives `store-old`. The order is important: a different host writes the store first and then the mark, so with the other order a correct store can look old.
+2. It writes the store first and then the mark. After a write with no error, the place MUST have the new mark before the operation gives its result and before a call starts. Thus no copy from before a write of `sent` passes after the call of that effect starts.
+3. After an error of a write, the host does not know if the store has the write. It MUST NOT give that mark to the place, because a mark that is newer than the store makes the store unusable.
+4. When a check shows a correct store that is newer than the mark, the place gets the numbers of the store. Thus a stop between the store and the mark does not make the store unusable. An event that the store has already (E-5) also needs this check.
+5. Before the first write to a new store, the place MUST have the mark 0. If the store has content and the place has no mark, the host MUST refuse the operation, and the store does not change. The application possibly lost the mark, so the host cannot find an old copy.
+
+An error of the place is an error of the operation. The store can then have the write, for example the event of the application. The application can send the event again, and the result is then `duplicate`.
+
+One case stays. After an error or a stop between the store and the place, the last write is not in the mark. Until the next operation of a host, a copy from before that write is not found. No call of an effect started from that write, and the operation gave no result to the application.
+
+Example: the store `desk-member-1` has `queue` 4, `passes` 4 and `sent` 1, and the place has the same numbers. An operator restores the backup of the day before, with `queue` 2 and `passes` 2. Each tag in the backup is correct. The next event of the member gives `store-old`, and the event does not go into the store.
+
+Example of a tag: the store `desk-member-1` has one pass with one effect, and the progress is `queue` 1, `passes` 1, `effects` 1, `sent` 1 and `records` 5. The message of the progress is `ottam-progress/1`, `desk-member-1`, `1`, `1`, `1`, `1`, `5`, each on its own line. If someone changes the branch in the state, `check-seal` gives `store-changed`. If someone puts back a complete copy from before the last commit, each tag is correct, and the mark has a larger number. The result is then `store-old`.

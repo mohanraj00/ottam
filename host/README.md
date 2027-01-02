@@ -218,26 +218,36 @@ storetest.RunSeal(t, storetest.SealOptions{New: newSealStore, Reopen: reopenSeal
 - In the transaction of each write, read the numbers and the tag of the progress, call `Progress` of the tagger, and write the result. If it gives an error, end the transaction with no change and return that error.
 - Do not check a tag in the store. The host does it, and only the host has the key.
 
-## Find a change of the store
+## Find a change or an old copy of the store
 
-A person or a program that can write to the database can change a record, for example an agreement of the person. With a seal, the host finds it (SL-7 to SL-10, #134):
+A person or a program that can write to the database can change a record, for example an agreement of the person. A restored backup can have an agreement that the person withdrew. With a seal, the host finds the two (SL-7 to SL-11, #134):
 
 ```go
 host.Config{
 	Store: store, // It must have the interface SealStore. Memory has it.
-	Seal:  &host.Seal{Store: storeName, Key: key},
+	Seal:  &host.Seal{Store: storeName, Key: key, Mark: place},
 }
 ```
 
 1. For each new user, make a key of 32 bytes with a cryptographic random source, and a random name for the store. Keep the two outside the database and outside its backups. Do not write the key to a log.
-2. Give the same two values at each start. With no seal, a host refuses a store that has one (`ErrSealed`).
-3. If the error is a `*host.Refusal` with the operation `check-seal` and the reason `store-changed`, stop the work with this store. The host does no pass and no call, and it repairs nothing. Call `Release`, and examine who wrote to the database.
+2. Make a `MarkPlace` for the store. It keeps three numbers, for example in the key store of the platform or in a different database. It is outside the database of the store and outside its backups. Each process that opens the store uses the same place.
+3. Give the same three values at each start. With no seal, a host refuses a store that has one (`ErrSealed`). If the store has content and the place has no mark, the host gives `ErrNoMark`.
+4. If the error is a `*host.Refusal` with the operation `check-seal` and the reason `store-changed` or `store-old`, stop the work with this store. The host does no pass and no call, and it repairs nothing. Call `Release`, and examine who wrote to the database or restored it.
+
+The host reads the mark before each operation on the store, and it keeps the new mark after each write. A pass with no effect has two writes: the event and the commit. An effect adds two: `sent` and its result. Thus use a fast place. An error of the place is an error of the operation, also when the store has the write. Send the event again: the status is then `duplicate`.
+
+`storetest.RunMark` has the contract tests of a place. `host.MemoryMark` is a place in memory, for a test or for a store in memory:
+
+```go
+storetest.RunMark(t, storetest.MarkOptions{New: newPlace, Reopen: reopenPlace})
+```
 
 The host checks the complete store each time that it gets the role of the writer, and then each part that it reads. In one measurement with `Memory`, the complete check of a store with 4,000 passes and 15 MB needed 0.1 seconds. Your database adds the time to read the store.
 
 These limits apply now:
 
-- The host does not find an old copy of the complete store, for example a restored backup. Also an empty store in place of a store with data gets no refusal.
+- A host that stops with `store-old` cannot continue with the restored copy. A later part lets the person confirm the restore.
+- A place that goes back together with the store, for example in one backup, does not show an old copy.
 - A store that has content and no seal cannot get one. The host refuses it with `store-changed`.
 - A person who has the key, or who controls the process, can make correct tags.
 
