@@ -3,7 +3,7 @@
   "clauses": ["Z-10", "Z-11"],
   "title": "One borrower gives only the name. The number is correct, and the words are the duty of the application.",
   "operation": "reply",
-  "declaration": {"file": "fixtures/desk-3-item-replies.declaration.json", "sha256": "cbbd0cae6b7ce29ff4f8e0fc6cf08ea4d05bf18d525b9fd616f1f37a7a776790"},
+  "declaration": {"file": "fixtures/desk-3-item-replies.declaration.json", "sha256": "67c5501ea17be8f9c353b98f8febd6df240bbfe64b2b1a5a3d1e85e849c94b8d"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
   "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
   "state": {"json": {"ottam": "state/2", "sequence": "5", "facts": [{"field": "borrower.b1.name", "value": "Ada", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": [], "items": [{"item": "borrower.b1", "event": "form-1"}], "complete_lists": [{"type": "borrower", "event": "form-2"}], "sources": {"fields": ["borrower.b1.name"], "calculations": [], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": []}}},

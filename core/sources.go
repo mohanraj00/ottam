@@ -360,13 +360,17 @@ func (p *pass) eventSources() set {
 		}
 		from = union(sets...)
 	case "reply", "display":
-		if len(p.e.data.list("output"))+len(p.e.data.list("message"))+len(p.s.turns) > 0 {
-			return unknown // The words of a person and of a model can tell each field (HT-7).
+		if len(p.e.data.list("output"))+len(p.e.data.list("message")) > 0 {
+			return unknown // The words of a person and of a model can tell each field (DS-8).
 		}
-		// The application can read the full state before it makes the plan.
-		var sets []set
-		p.s.each(func(one *set) { sets = append(sets, *one) })
-		return union(sets...)
+		return p.planSources()
+	case "disclosure":
+		if len(p.e.data.list("parts"))+len(p.e.data.list("card")) > 0 {
+			return p.planSources()
+		}
+		if f, code := p.remoteFunction(); code == "" && f.use == useSelect {
+			return p.requestSources(f)
+		}
 	case "period":
 		at := slices.IndexFunc(p.s.proofs, func(e proof) bool { return e.outcome == p.e.data.text("outcome") && e.key == p.e.data.text("proof") })
 		if at < 0 {
@@ -389,6 +393,16 @@ func (p *pass) eventSources() set {
 		from, _ = effect(p.e.data.text("effect"))
 	}
 	return from
+}
+
+// planSources gives the set of a plan: the application can read the full state before it makes the plan (V-5).
+func (p *pass) planSources() set {
+	if len(p.s.turns) > 0 {
+		return set{all: true} // The words of a turn can tell each field (HT-7).
+	}
+	var sets []set
+	p.s.each(func(one *set) { sets = append(sets, *one) })
+	return union(sets...)
 }
 
 // factSources gives the union of the sets of the facts of a fact type or of an item, or of all facts with an empty text.

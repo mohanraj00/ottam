@@ -89,6 +89,30 @@ func (p *pass) release() (release, string) {
 	return out, ""
 }
 
+// selected adds the members fields, lists and passages of a record (DS-5, DG-6).
+func (d *declaration) selected(result value, chosen selection) value {
+	fields, passages := arr(), arr()
+	for _, path := range d.order {
+		if slices.Contains(chosen.fields, path) {
+			fields.items = append(fields.items, str(path))
+		}
+	}
+	for _, one := range d.passages {
+		if slices.Contains(chosen.passages, one.id) {
+			passages.items = append(passages.items, str(one.id))
+		}
+	}
+	result = result.with("fields", fields)
+	if lists := d.mergeLists(chosen.lists); len(lists) > 0 {
+		selected := arr()
+		for _, l := range lists {
+			selected.items = append(selected.items, obj("type", l.typ, "fields", strs(l.fields)))
+		}
+		result = result.with("lists", selected)
+	}
+	return result.with("passages", passages)
+}
+
 // display is the pass of a display (DS-3 to DS-5). It tells if the display is accepted.
 func (p *pass) display() bool {
 	parts, _ := p.e.data.get("parts")
@@ -106,26 +130,7 @@ func (p *pass) display() bool {
 		result = result.with("result", str("refused")).with("code", str(code))
 	} else {
 		if shown.function != "" {
-			fields, passages := arr(), arr()
-			for _, path := range p.d.order {
-				if slices.Contains(shown.chosen.fields, path) {
-					fields.items = append(fields.items, str(path))
-				}
-			}
-			for _, one := range p.d.passages {
-				if slices.Contains(shown.chosen.passages, one.id) {
-					passages.items = append(passages.items, str(one.id))
-				}
-			}
-			result = result.with("fields", fields)
-			if lists := p.d.mergeLists(shown.chosen.lists); len(lists) > 0 {
-				selected := arr()
-				for _, l := range lists {
-					selected.items = append(selected.items, obj("type", l.typ, "fields", strs(l.fields)))
-				}
-				result = result.with("lists", selected)
-			}
-			result = result.with("passages", passages).with("cites", arr(shown.cites...))
+			result = p.d.selected(result, shown.chosen).with("cites", arr(shown.cites...))
 			if shown.turns != nil {
 				result = result.with("turns", arr(shown.turns...))
 			}

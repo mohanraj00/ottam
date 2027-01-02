@@ -49,7 +49,7 @@ A declaration of the third form says which proof each outcome needs (section 21 
 - A service with the member `lists` gets the items of a fact type (Q-19 and Q-20). The request then has `lists` with the items of each type, and `inputs` has the path of each value, for example `borrower.b1.name`. Do not read a meaning in the order of the items.
 - Declare `"complete": "yes"` for each work that is wrong when an item is not there. With the code `service-list-not-complete`, show the items, and ask if the list is complete.
 - The proof stays when the person changes the items later. If the work must then occur again, use the period `repeated`.
-- Send no data of a user through a network connection. The disclosure gate is for a later form.
+- Send no data of a user through a network connection. The disclosure gate has no request of a service.
 
 The member `proofs` of the state gives the status. With `waiting`, the person cannot repeat the action. With `uncertain`, tell the person that the result is not known. The host sends nothing again by itself. If the person does the action again, the request has the same key. A script that keeps its task `active` after the result blocks that action, so end the task.
 
@@ -288,7 +288,7 @@ A model can get the items with the member `lists` of a text of a function (CX-12
 
 ## Keep the agreements of the person
 
-Some uses of data need the agreement of the person. The declaration names each destination and each agreement (section 29 of `SPEC.md`), and the store keeps what the person agreed to. This form sends nothing. The disclosure gate of a later form reads the agreements.
+Some uses of data need the agreement of the person. The declaration names each destination and each agreement (section 29 of `SPEC.md`), and the store keeps what the person agreed to. This form sends nothing. The disclosure gate reads the agreements.
 
 Send an event of the kind `agreement` after the person pressed the button for this agreement:
 
@@ -304,6 +304,29 @@ Send an event of the kind `agreement` after the person pressed the button for th
 - The entry in the state is the receipt that stays. The withdrawal of a value can erase the event and the pass record of an agreement, because the record also tells the needs that are met.
 - Withdraw the agreement of a chat when the chat ends. The state has 256 agreements maximum.
 - Get the agreement to process data before you start the host. It has no event, because the store does not exist at that time.
+
+## Ask if a request to a remote model is permitted
+
+The disclosure gate decides about one request to a remote model (section 30 of `SPEC.md`), and the pass record keeps the decision. This form sends nothing. An accepted request is not a permission to send it.
+
+Declare the destination, the agreements and the fields that a request can tell without their value:
+
+```json
+{"id": "cloud-step", "use": "select", "route": "remote", "destination": "cloud-model", "agreements": ["cloud-chat"],
+ "derived": ["member.card_number"], "instructions": "Select one step.", "limits": {}, "fields": ["member.branch"]}
+```
+
+Then send an event of the kind `disclosure`. `after` is the sequence of the present state:
+
+```json
+{"id": "ask-7", "source": "desk-app", "type": "desk-disclosure",
+ "data": {"after": "6", "function": "cloud-step", "parts": [], "card": [], "chat": ["chat-1"]}}
+```
+
+- After `agreement-missing`, show the present text of the agreement in `subject` and ask the person.
+- After `disclosure-undeclared`, the field in `subject` can reach the request, and the function does not declare it. Read why it does. Then add it to `derived` only when the remote model can find out something about this field, or change the function.
+- A fact has each field that your decision function got with it. Thus one fact of an early form can put its field into many requests.
+- Put the plan into `parts` and `card` for a function with the use `reply`.
 
 ## Withdraw a value
 

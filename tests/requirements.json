@@ -731,6 +731,13 @@
         "reason": "The application shows the text, and ottam does not see the page. The clause has more duties: the check immediately before the display, no second call for one plan, plain text, no intent from a selected step, no output in a log, and a comparison by a person."
       }
     },
+    "DG-8": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST NOT send a request to a remote model in this form, also after an accepted disclosure.",
+        "reason": "The application has its own network, and ottam gives only the decision. The clause has more duties: a person reads the fields of derived before the activation, and the application asks the person again after the code agreement-missing."
+      }
+    },
     "DS-5": {
       "tests": [
         {"tier": "unit", "test": "host/display_test.go::TestDisplay"},

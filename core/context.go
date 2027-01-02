@@ -45,6 +45,8 @@ type function struct {
 	fields                       []string       // Only for the use select.
 	lists                        []neededList   // Only for the use select.
 	limits                       map[string]int
+	destination                  string // Only for the route remote (DG-1), as the next two.
+	agreements, derived          []string
 	turns                        int // The largest number of earlier turns (HT-1). 0 for a function with no such member.
 }
 
@@ -89,6 +91,9 @@ func functionShape(f value) bool {
 		}
 		members = append(members, "turns")
 	}
+	if f.text("route") == routeRemote {
+		members = append(members, "destination", "agreements", "derived")
+	}
 	if _, has := f.get("lists"); has && needs == "fields" {
 		members = append(members, "lists")
 	}
@@ -97,6 +102,9 @@ func functionShape(f value) bool {
 		return false
 	}
 	if (f.text("use") != useReply && f.text("use") != useSelect) || (f.text("route") != routeDevice && f.text("route") != routeRemote) {
+		return false
+	}
+	if f.text("route") == routeRemote && !remoteShape(f) {
 		return false
 	}
 	limits, _ := f.get("limits")
@@ -137,7 +145,7 @@ func functionsIDs(top value) bool {
 	badPath := func(path value) bool { return !isFieldPath(path.str) }
 	badID := func(id value) bool { return !isID(id.str) }
 	for _, f := range top.list("functions") {
-		if !isID(f.text("id")) || slices.ContainsFunc(f.list("fields"), badPath) || !neededIDs(f) {
+		if !isID(f.text("id")) || slices.ContainsFunc(f.list("fields"), badPath) || !neededIDs(f) || !remoteIDs(f) {
 			return false
 		}
 		for _, t := range f.list("texts") {
@@ -161,7 +169,8 @@ func (d *declaration) readFunctions(top value) bool {
 	}
 	for _, item := range top.list("functions") {
 		f := function{id: item.text("id"), use: item.text("use"), route: item.text("route"), instructions: item.text("instructions"),
-			fields: texts(value{items: item.list("fields")}), lists: neededLists(item), limits: map[string]int{}}
+			fields: texts(value{items: item.list("fields")}), lists: neededLists(item), limits: map[string]int{},
+			destination: item.text("destination"), agreements: texts(value{items: item.list("agreements")}), derived: texts(value{items: item.list("derived")})}
 		for _, t := range item.list("texts") {
 			f.texts = append(f.texts, functionText{t.text("id"), texts(value{items: t.list("fields")}), texts(value{items: t.list("passages")}), neededLists(t)})
 		}
@@ -188,7 +197,7 @@ func (d *declaration) readFunctions(top value) bool {
 }
 
 // twiceInFunctions is the part of check 11 of C-2 for the functions, the passages and the sources.
-func twiceInFunctions(top value, types, fields, replies, functions, passages, sources *smallest) {
+func twiceInFunctions(top value, types, fields, replies, functions, passages, sources, agreements *smallest) {
 	ids := func(items []value) (out []string) {
 		for _, v := range items {
 			out = append(out, v.text("id"))
@@ -201,6 +210,8 @@ func twiceInFunctions(top value, types, fields, replies, functions, passages, so
 	for _, f := range top.list("functions") {
 		twice(texts(value{items: f.list("fields")}), fields)
 		twiceInLists(f, types, fields)
+		twice(texts(value{items: f.list("derived")}), fields)
+		twice(texts(value{items: f.list("agreements")}), agreements)
 		twice(ids(f.list("texts")), replies)
 		for _, t := range f.list("texts") {
 			twice(texts(value{items: t.list("fields")}), fields)

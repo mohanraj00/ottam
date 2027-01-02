@@ -574,6 +574,11 @@
       "id": "hours-remote",
       "use": "reply",
       "route": "remote",
+      "destination": "cloud-model",
+      "agreements": [
+        "cloud-chat"
+      ],
+      "derived": [],
       "instructions": "Use slots.",
       "limits": {},
       "texts": [
@@ -741,6 +746,23 @@
       "id": "desk-rules",
       "version": "v2",
       "digest": "sha256:eeb5798406dd9f455614fac66f522647a5b84355de5517005b24306c1a8b7aed"
+    }
+  ],
+  "destinations": [
+    {
+      "id": "cloud-model",
+      "party": "provider",
+      "retention": "30"
+    }
+  ],
+  "agreements": [
+    {
+      "id": "cloud-chat",
+      "text": "sha256:df71accff127d75b2ce68beadeafe64a1a75ecd0cd411c26088a131594e8ffbb",
+      "span": "chat",
+      "destinations": [
+        "cloud-model"
+      ]
     }
   ]
 }

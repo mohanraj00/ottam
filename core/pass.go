@@ -152,6 +152,7 @@ type pass struct {
 	proved      bool   // The pass changed an entry of proofs (Q-10).
 	period      *value // The member period of the record (Q-18).
 	agreed      *value // The member agreement of the record (AG-6).
+	disclosed   *value // The member disclosure of the record (DG-6).
 	settled     bool   // A decision calculation got a value or failed (Q-15).
 	codes       []string
 	admission   []value
@@ -805,6 +806,10 @@ func (p *pass) run() {
 		if p.agree() {
 			p.listen("")
 		}
+	case "disclosure":
+		if p.disclose() {
+			p.listen("")
+		}
 	case "timer":
 		if p.timer() {
 			p.listen("")
@@ -878,6 +883,9 @@ func (p *pass) record(reads value, routerBefore string) value {
 	}
 	if p.agreed != nil {
 		r = r.with("agreement", *p.agreed)
+	}
+	if p.disclosed != nil {
+		r = r.with("disclosure", *p.disclosed)
 	}
 	if p.failures != nil {
 		r = r.with("check_failures", arr(p.failures...))
