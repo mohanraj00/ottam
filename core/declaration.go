@@ -66,6 +66,7 @@ type declaration struct {
 	passages       []passage  // In the order of the declaration (CX-1).
 	destinations   map[string]destination
 	agreements     map[string]agreement
+	screen         *screenRules // The rules of DG-9, or nil.
 	passageSources map[string]passageSource
 
 	stepMeets map[string]string // The outcome that each step meets. Only in the third form.
@@ -76,7 +77,7 @@ var topParts = map[string]bool{"ottam": true, "version": true, "graph": true, "t
 	"fact_types": true, "needs": true, "tasks": true, "events": true, "policies": true}
 
 // thirdParts are the parts that only the third form has (D-11).
-var thirdParts = map[string]bool{"services": true, "views": true, "replies": true, "functions": true, "passages": true, "passage_sources": true, "destinations": true, "agreements": true}
+var thirdParts = map[string]bool{"services": true, "views": true, "replies": true, "functions": true, "passages": true, "passage_sources": true, "destinations": true, "agreements": true, "screen": true}
 
 var eventKinds = map[string]bool{"submission": true, "action": true, "suggestion": true, "timer": true}
 
@@ -274,6 +275,11 @@ func declarationShape(top value) bool {
 	}
 	if !functionsShape(top) || !agreementsShape(top) {
 		return false
+	}
+	if screen, has := top.get("screen"); has {
+		if _, ok := screenRulesOf(screen); !ok {
+			return false
+		}
 	}
 	if third && (!isArray(top, "services") || !isArray(top, "views") || slices.ContainsFunc(top.list("views"), func(v value) bool { return !viewShape(v) })) {
 		return false
@@ -751,6 +757,10 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	}
 	numbers = d.readFunctions(top) && numbers
 	numbers = d.readAgreements(top) && numbers
+	if screen, has := top.get("screen"); has {
+		rules, _ := screenRulesOf(screen) // Check 5 of C-2 accepted the rules.
+		d.screen = &rules
+	}
 	tests := map[string][]itemTest{} // By the outcome of the need rule.
 	for _, n := range top.list("needs") {
 		for _, item := range n.list("items") {

@@ -47,7 +47,8 @@ type function struct {
 	limits                       map[string]int
 	destination                  string // Only for the route remote (DG-1), as the next two.
 	agreements, derived          []string
-	turns                        int // The largest number of earlier turns (HT-1). 0 for a function with no such member.
+	derivedTurns                 bool // A request can tell words of the earlier turns (DG-1).
+	turns                        int  // The largest number of earlier turns (HT-1). 0 for a function with no such member.
 }
 
 // functionText is a reply text that a function can use, with the fields and the passages that the model needs for it.
@@ -93,6 +94,12 @@ func functionShape(f value) bool {
 	}
 	if f.text("route") == routeRemote {
 		members = append(members, "destination", "agreements", "derived")
+	}
+	if _, has := f.get("derived_turns"); has {
+		if !turnsShape(f) {
+			return false
+		}
+		members = append(members, "derived_turns")
 	}
 	if _, has := f.get("lists"); has && needs == "fields" {
 		members = append(members, "lists")
@@ -170,7 +177,7 @@ func (d *declaration) readFunctions(top value) bool {
 	for _, item := range top.list("functions") {
 		f := function{id: item.text("id"), use: item.text("use"), route: item.text("route"), instructions: item.text("instructions"),
 			fields: texts(value{items: item.list("fields")}), lists: neededLists(item), limits: map[string]int{},
-			destination: item.text("destination"), agreements: texts(value{items: item.list("agreements")}), derived: texts(value{items: item.list("derived")})}
+			destination: item.text("destination"), agreements: texts(value{items: item.list("agreements")}), derived: texts(value{items: item.list("derived")}), derivedTurns: item.text("derived_turns") == "yes"}
 		for _, t := range item.list("texts") {
 			f.texts = append(f.texts, functionText{t.text("id"), texts(value{items: t.list("fields")}), texts(value{items: t.list("passages")}), neededLists(t)})
 		}

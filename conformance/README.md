@@ -44,7 +44,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-item-replies.declaration.json` | The declaration `desk-3-item-context` with five more reply texts, which show the names, the birth years and the number of the borrowers. One more function names three of these texts. |
 | `desk-3-item-selection.declaration.json` | The declaration `desk-3-item-context` with the field `reservation.collector`, which selects one borrower. It also has a view, a reply text and a function for this field. |
 | `desk-3-agreements.declaration.json` | The declaration `desk-3-repeated` with two destinations, three agreements and an event type of the kind `agreement`. |
-| `desk-3-disclosure.declaration.json` | The declaration `desk-3-item-context` with two destinations, two agreements, three functions with the route `remote` and an event type of the kind `disclosure`. |
+| `desk-3-disclosure.declaration.json` | The declaration `desk-3-item-context` with two destinations, two agreements, three functions with the route `remote`, the rules of the screen and an event type of the kind `disclosure`. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -81,7 +81,7 @@ These digests occur in the vectors:
 | `desk-3-item-replies.declaration.json` | `sha256:67c5501ea17be8f9c353b98f8febd6df240bbfe64b2b1a5a3d1e85e849c94b8d` |
 | `desk-3-item-selection.declaration.json` | `sha256:a340181dab4c54c960294f3381b52546d3ba8dfebf77a9cd28089cc807e18afe` |
 | `desk-3-agreements.declaration.json` | `sha256:b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652` |
-| `desk-3-disclosure.declaration.json` | `sha256:a33d6b8bb1ae39588831029a3907301ad23e87dfe6344bf54f97583c6b8be0cc` |
+| `desk-3-disclosure.declaration.json` | `sha256:2fe4e737a217f0ea0c34d165892331fada57a4db747ec81ecc276d2b548a3897` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |

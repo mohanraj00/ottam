@@ -3,10 +3,10 @@
   "clauses": ["E-3", "E-6", "DG-2"],
   "title": "The event has two cards.",
   "operation": "intake",
-  "declaration": {"file": "fixtures/desk-3-disclosure.declaration.json", "sha256": "a33d6b8bb1ae39588831029a3907301ad23e87dfe6344bf54f97583c6b8be0cc"},
+  "declaration": {"file": "fixtures/desk-3-disclosure.declaration.json", "sha256": "2fe4e737a217f0ea0c34d165892331fada57a4db747ec81ecc276d2b548a3897"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
   "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
-  "event": {"json": {"id": "ask-1", "source": "desk-app", "type": "desk-disclosure", "data": {"after": "6", "function": "cloud-step", "parts": [], "card": ["renew-reason", "title-reason"], "chat": ["chat-1"]}}},
+  "event": {"json": {"id": "ask-1", "source": "desk-app", "type": "desk-disclosure", "data": {"after": "6", "function": "cloud-step", "parts": [], "card": ["renew-reason", "title-reason"], "chat": ["chat-1"], "message": []}}},
   "pair": "intake-disclosure-ok",
   "expected": {"status": "refused", "reason": "invalid-event", "input": "event"}
 }

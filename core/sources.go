@@ -365,6 +365,9 @@ func (p *pass) eventSources() set {
 		}
 		return p.planSources()
 	case "disclosure":
+		if len(p.e.data.list("message")) > 0 {
+			return unknown // The words of the person can tell each field (V-5).
+		}
 		if len(p.e.data.list("parts"))+len(p.e.data.list("card")) > 0 {
 			return p.planSources()
 		}
@@ -400,6 +403,11 @@ func (p *pass) planSources() set {
 	if len(p.s.turns) > 0 {
 		return set{all: true} // The words of a turn can tell each field (HT-7).
 	}
+	return p.stateSources()
+}
+
+// stateSources gives the union of each set in sources of the state.
+func (p *pass) stateSources() set {
 	var sets []set
 	p.s.each(func(one *set) { sets = append(sets, *one) })
 	return union(sets...)
