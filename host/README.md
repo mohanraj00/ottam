@@ -307,7 +307,7 @@ Send an event of the kind `agreement` after the person pressed the button for th
 
 ## Ask if a request to a remote model is permitted
 
-The disclosure gate decides about one request to a remote model (section 30 of `SPEC.md`), and the pass record keeps the decision. This form sends nothing. An accepted request is not a permission to send it.
+The disclosure gate decides about one request to a remote model (section 30 of `SPEC.md`), and the pass record keeps the decision. This form sends nothing. An accepted request is not a permission to send it. The operation `core.Release` tells if the decision is still current, and each later event ends it (DG-10). The host has no method for it, because no part sends a request.
 
 Declare the destination, the agreements and the fields that a request can tell without their value:
 

@@ -293,3 +293,35 @@ func (p *pass) disclose() bool {
 	p.disclosed = &result
 	return r.code == ""
 }
+
+// Release tells if the decision of a disclosure is still current (DG-10). state is the state after the last pass, and event, record
+// and key are the event, the record and the key of that pass. It sends nothing, and the result has no bytes of a request.
+func Release(declaration, graph, table, state, event, record, key []byte) Result {
+	d, _, e, fault := lastPass(declaration, graph, table, state, event)
+	if fault != nil {
+		return fault.result()
+	}
+	if e.kind != "disclosure" {
+		return refuse("no-disclosure", "event").result()
+	}
+	v, err := readJSON(record)
+	if err != nil || !recordShape(v, form{second: true, third: true}) {
+		return refuse("invalid-release-record", "record").result()
+	}
+	if len(key) != keyBytes {
+		return refuse("invalid-key", "key").result()
+	}
+	named, _ := v.get("event")
+	receipt, has := v.get("disclosure")
+	if named.text("id") != e.id || named.text("type") != e.typ || named.text("sequence") != countText(e.sequence) || !sameTag(key, event, v) || !has {
+		return refuse("record-mismatch", "record").result()
+	}
+	if pinned, _ := v.get("declaration"); pinned.text("version") != d.version || pinned.text("digest") != d.digest {
+		return refuse("declaration-mismatch", "record").result()
+	}
+	if receipt.text("result") != "accepted" {
+		return refuse("disclosure-refused", "record").result()
+	}
+	return Result{Status: "ok", json: obj("status", "ok", "disclosure", e.id, "sequence", countText(e.sequence),
+		"function", receipt.text("function"), "destination", receipt.text("destination"))}
+}

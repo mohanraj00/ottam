@@ -738,6 +738,13 @@
         "reason": "The application has its own network, and ottam gives only the decision. The clause has more duties: a person reads the fields of derived before the activation, and the application asks the person again after the code agreement-missing."
       }
     },
+    "DG-11": {
+      "duty": {
+        "party": "the part that sends a request",
+        "text": "It MUST make a new request key for each request, with 128 random bits or more, and it MUST write the key in the same transaction as `sent`.",
+        "reason": "No part of this form sends a request to a remote model, so no test can observe the clause. The clause has more duties: the operation release immediately before the sending, no repeat of a request with no answer, and a notice to the person before the first request of a session with a store in memory."
+      }
+    },
     "DS-5": {
       "tests": [
         {"tier": "unit", "test": "host/display_test.go::TestDisplay"},

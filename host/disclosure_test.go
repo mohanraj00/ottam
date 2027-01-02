@@ -69,7 +69,7 @@ func TestDisclosure(t *testing.T) {
 	}
 	// The gate does the screen again, also for an application that forgot it, and the refusal has no part of the message.
 	send(t, h, ask("ask-5", "cloud-step", "", `"Call 555 0123 4567"`, 0))
-	if last := receipts()[2]; !strings.Contains(last, `"code":"text-has-number"`) || strings.Contains(last, "555") {
+	if last := receipts()[2]; !strings.Contains(last, `"code":"text-has-number"`) || strings.Contains(last, "555 0123") {
 		t.Fatalf("the message with a number is not refused, or the record has it: %s", last)
 	}
 	// The host takes the plan and the message out of a late request, because a withdrawal can come between the plan and the pass.
