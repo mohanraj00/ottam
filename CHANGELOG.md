@@ -79,6 +79,7 @@ Each release has an entry. The newest entry is first.
   - A request can tell a field without its value, for example with a step of the list. The gate finds these fields with the sets of section 18. It refuses a request with a field that is not in `fields`, in `lists` or in `derived`.
   - The pass record has the new member `disclosure`, the receipt of the decision. It has no value and no text.
   - New codes of a refusal: `unknown-agreement` and `destination-not-agreed`. New codes of a pass record: `stale-disclosure`, `function-not-remote`, `agreement-missing` and `disclosure-undeclared`.
+- The new example `examples/library-desk/disclosure/` shows the disclosure gate (#125). It shows a request with no agreement, an accepted request with its receipt, a message with a number, and the withdrawal of the agreement and of a value. It is the last part of the gate. The example sends nothing.
 - The new operation `release` tells if the decision about a request is still current (DG-10, #125). Each later event ends the decision. The receipt in the record must be complete, and it must agree with the event and the declaration. It is the fourth part of the gate, and nothing is sent. Only the vectors and a test call it.
   - New codes: `no-disclosure`, `invalid-release-record`, `record-mismatch` and `disclosure-refused`.
   - DG-11 has the duties of the later part that sends a request: the check immediately before the sending, a new random key for each request, and a notice about a store in memory.

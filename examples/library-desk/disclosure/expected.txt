@@ -1,0 +1,25 @@
+The member has a card and the branch North.
+The application asks: can cloud-step send a request?
+  refused: agreement-missing cloud-chat
+
+The page shows: A model of a provider reads this chat. The provider keeps it for 30 days.
+The member agrees for this chat and writes: Can I renew a book in 2027?
+  accepted: cloud-step to cloud-model
+    fields: member.branch
+    the list can tell: member.card_number
+    message: screened
+    agreement: cloud-chat from the event agree-1
+  nothing is sent: context-disclosure
+
+The member writes: Call 555 0123 4567
+  refused: text-has-number
+
+The member withdraws the agreement. The application asks again.
+  refused: agreement-missing cloud-chat
+
+4 receipts, and no receipt has a value or a text of the member
+Replay: 8 equal
+
+The member withdraws the card number.
+0 receipts
+Replay: 8 erased, 1 start, 1 equal
