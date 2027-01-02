@@ -71,7 +71,15 @@ type screenRules struct {
 
 func readScreenRules(rules []byte) (screenRules, bool) {
 	v, err := readJSON(rules)
-	if err != nil || !isObject(v, "mode", "digits", "permitted", "identifiers") || !isString(v, "mode") || !isString(v, "digits") ||
+	if err != nil {
+		return screenRules{}, false
+	}
+	return screenRulesOf(v)
+}
+
+// screenRulesOf reads the rules of I-2 from a file or from the member screen of a declaration (DG-9).
+func screenRulesOf(v value) (screenRules, bool) {
+	if !isObject(v, "mode", "digits", "permitted", "identifiers") || !isString(v, "mode") || !isString(v, "digits") ||
 		!isArray(v, "permitted") || !isArray(v, "identifiers") {
 		return screenRules{}, false
 	}
@@ -128,10 +136,7 @@ func Screen(rules, text []byte) Result {
 	}
 	normal := normalText(string(text))
 	found, complete := r.find(normal)
-	first := func(found []finding) Result {
-		kind := slices.MinFunc(found, func(a, b finding) int { return a.kind - b.kind }).kind
-		return refuse(findingTypes[kind].code, "text").result()
-	}
+	first := func(found []finding) Result { return refuse(firstCode(found), "text").result() }
 	removed := arr()
 	if len(found) > 0 {
 		if !r.remove {
@@ -152,6 +157,11 @@ func Screen(rules, text []byte) Result {
 		}
 	}
 	return Result{Status: "ok", Text: string(normal), json: obj("status", "ok", "text", string(normal), "removed", removed)}
+}
+
+// firstCode gives the code of the first type of I-9 in the findings.
+func firstCode(found []finding) string {
+	return findingTypes[slices.MinFunc(found, func(a, b finding) int { return a.kind - b.kind }).kind].code
 }
 
 // normalText has one space for each sequence of white space, and no space at the two ends (I-3).

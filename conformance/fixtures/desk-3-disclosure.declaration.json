@@ -596,7 +596,8 @@
             }
           ]
         }
-      ]
+      ],
+      "derived_turns": "yes"
     },
     {
       "id": "borrower-advice",
@@ -679,5 +680,16 @@
         "desk-server"
       ]
     }
-  ]
+  ],
+  "screen": {
+    "mode": "remove",
+    "digits": "5",
+    "permitted": [
+      "2026",
+      "2027"
+    ],
+    "identifiers": [
+      "LIB####"
+    ]
+  }
 }

@@ -320,13 +320,15 @@ Then send an event of the kind `disclosure`. `after` is the sequence of the pres
 
 ```json
 {"id": "ask-7", "source": "desk-app", "type": "desk-disclosure",
- "data": {"after": "6", "function": "cloud-step", "parts": [], "card": [], "chat": ["chat-1"]}}
+ "data": {"after": "6", "function": "cloud-step", "parts": [], "card": [], "chat": ["chat-1"], "message": ["Can I renew a book in 2027?"]}}
 ```
 
 - After `agreement-missing`, show the present text of the agreement in `subject` and ask the person.
 - After `disclosure-undeclared`, the field in `subject` can reach the request, and the function does not declare it. Read why it does. Then add it to `derived` only when the remote model can find out something about this field, or change the function.
 - A fact has each field that your decision function got with it. Thus one fact of an early form can put its field into many requests.
 - Put the plan into `parts` and `card` for a function with the use `reply`.
+- For a message, declare `screen` with the rules of `core.Screen`. Do the screen with these rules first, show a changed text to the person, and put the text of the result into `message`. The gate does the screen again and refuses a text with a finding.
+- After `turns-undeclared`, the person has earlier turns, and your choice of a reply can tell something of them. Declare `"derived_turns": "yes"` only when the text of the agreement tells the person about this.
 
 ## Withdraw a value
 

@@ -11,6 +11,11 @@ func remoteShape(f value) bool {
 	return isString(f, "destination") && allStrings(agreements) && len(agreements.items) > 0 && allStrings(derived)
 }
 
+// turnsShape tells if the member derived_turns of a function has its shape (DG-1).
+func turnsShape(f value) bool {
+	return isString(f, "derived_turns") && f.text("derived_turns") == "yes" && f.text("route") == routeRemote && f.text("use") == useReply
+}
+
 // remoteIDs is the part of check 6 of C-2 for the members of DG-1.
 func remoteIDs(f value) bool {
 	return f.text("route") != routeRemote || isID(f.text("destination")) &&
@@ -44,12 +49,19 @@ func (d *declaration) remoteFaults() (field, agreement, function smallest) {
 	return field, agreement, function
 }
 
+// messageShape tells if the member message has one message maximum. A message needs a chat (E-6).
+func messageShape(data value) bool {
+	message, _ := data.get("message")
+	return allStrings(message) && len(message.items) <= len(data.list("chat")) &&
+		!slices.ContainsFunc(message.items, func(m value) bool { return !messageFits(m.str) })
+}
+
 // disclosureShape tells if data is the data of a disclosure (E-6).
 func disclosureShape(data value) bool {
 	after, _ := data.get("after")
 	parts, _ := data.get("parts")
 	card, _ := data.get("card")
-	return isObject(data, "after", "function", "parts", "card", "chat") && isIDMember(data, "function") && chatShape(data) &&
+	return isObject(data, "after", "function", "parts", "card", "chat", "message") && isIDMember(data, "function") && chatShape(data) && messageShape(data) &&
 		planShape(obj("after", after, "parts", parts, "card", card))
 }
 
@@ -113,8 +125,14 @@ func (p *pass) request() request {
 		}
 		out.events = append(out.events, obj("agreement", id, "event", a.event))
 	}
+	if code = p.messageCode(); code != "" {
+		return refused(code)
+	}
 	if out.chosen, code = p.requested(f); code != "" {
 		return refused(code)
+	}
+	if f.use == useReply && len(p.s.turns) > 0 && !f.derivedTurns {
+		return refused("turns-undeclared")
 	}
 	from := p.requestSources(f)
 	if from.all {
@@ -139,7 +157,24 @@ func (p *pass) request() request {
 	return out
 }
 
-// requested does the checks 6 to 10 of DG-3 and gives the selection of CX-6.
+// messageCode does the checks 6 to 8 of DG-3. The gate never changes a message: each finding refuses the request (DG-9).
+func (p *pass) messageCode() string {
+	for _, message := range p.e.data.list("message") {
+		if p.d.screen == nil {
+			return "screen-missing"
+		}
+		normal := normalText(message.str)
+		if found, _ := p.d.screen.find(normal); len(found) > 0 {
+			return firstCode(found)
+		}
+		if string(normal) != message.str {
+			return "message-not-normal"
+		}
+	}
+	return ""
+}
+
+// requested does the checks 9 to 13 of DG-3 and gives the selection of CX-6.
 func (p *pass) requested(f function) (selection, string) {
 	if f.use == useSelect {
 		if len(p.e.data.list("parts"))+len(p.e.data.list("card")) > 0 {
@@ -197,7 +232,7 @@ func (f function) declares(path string) bool {
 // requestSources gives the set of a request (DG-4).
 func (p *pass) requestSources(f function) set {
 	if f.use == useReply {
-		return p.planSources()
+		return p.stateSources()
 	}
 	var sets []set
 	if p.s.router != nil {
@@ -242,8 +277,18 @@ func (p *pass) disclose() bool {
 			result = result.with("subject", *r.subject)
 		}
 	} else {
-		result = p.d.selected(result.with("destination", str(r.function.destination)), r.chosen).
-			with("derived", strs(r.derived)).with("agreements", arr(r.events...)).with("result", str("accepted"))
+		result = p.d.selected(result.with("destination", str(r.function.destination)), r.chosen).with("derived", strs(r.derived))
+		if r.function.use == useReply && len(p.s.turns) > 0 {
+			turns := arr()
+			for _, t := range p.s.turns {
+				turns.items = append(turns.items, str(countText(t.sequence)))
+			}
+			result = result.with("turns", turns)
+		}
+		if len(p.e.data.list("message")) > 0 {
+			result = result.with("message", str("screened"))
+		}
+		result = result.with("agreements", arr(r.events...)).with("result", str("accepted"))
 	}
 	p.disclosed = &result
 	return r.code == ""

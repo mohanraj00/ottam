@@ -323,6 +323,8 @@ func noPlan(v value) value {
 	names := []string{"parts", "card"}
 	if dataShape("display", data) {
 		names = append(names, "function", "output", "chat", "message")
+	} else if dataShape("disclosure", data) {
+		names = append(names, "message")
 	}
 	for _, name := range names {
 		data = data.with(name, arr())
