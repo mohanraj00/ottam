@@ -24,6 +24,9 @@ type Contents struct {
 	// records, not in the open store. Each Enqueue, Commit and WriteSent must give a new version, also after a stop.
 	// Two stores can have different versions for the same content, and the copy does not compare them.
 	Version string
+
+	// Tags has the tags of a store with a seal (SL-8). It is nil for a store with no seal. A copy keeps each tag.
+	Tags *Tags
 }
 
 // CopyStore is a store that can be the source or the target of a copy. It is optional: a store with only the
@@ -242,7 +245,7 @@ func kindsOf(records []Record, kinds ...Kind) []Record {
 
 // same tells if the two stores have the same content (B-5, step 5). The version is not a part of it.
 func same(a, b Contents) bool {
-	if a.Progress != b.Progress || !slices.Equal(a.IDs, b.IDs) || len(a.Records) != len(b.Records) {
+	if a.Progress != b.Progress || !slices.Equal(a.IDs, b.IDs) || len(a.Records) != len(b.Records) || !a.Tags.same(b.Tags) {
 		return false
 	}
 	records := map[Ref][]byte{}

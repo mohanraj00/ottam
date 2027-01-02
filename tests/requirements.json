@@ -752,6 +752,66 @@
         "reason": "The application has the key and the place for it, and ottam cannot see that place. The clause has more duties: the key goes into no log, no telemetry and no record, and the application does not tell the person that the seal protects more than the clause says."
       }
     },
+    "SL-7": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestStartWithSeal"
+        },
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestSealedLoop"
+        }
+      ],
+      "fault": "The start does not refuse a host with no seal on a store with tags. Then the case no seal of TestStartWithSeal gives no error, and the comparison fails."
+    },
+    "SL-8": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "host/storetest/seal_test.go::TestMemorySeal"
+        },
+        {
+          "tier": "unit",
+          "test": "host/storetest/seal_test.go::TestPlantedSealFaults"
+        },
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestChangeWhileTheHostHasTheRole"
+        }
+      ],
+      "fault": "The host makes a new tag of the progress and does not check the earlier one. Then the case an event after a change of the progress gives no store-changed, and the comparison fails. TestPlantedSealFaults has a store with a planted fault for each contract test."
+    },
+    "SL-9": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestChangedStore"
+        },
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestChangeWhileTheHostHasTheRole"
+        }
+      ],
+      "fault": "The host does not check the complete content after it gets the role. Then the case removed key of TestChangedStore gives no store-changed, and the comparison fails."
+    },
+    "SL-10": {
+      "tests": [
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestChangedStore"
+        },
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestCopyLosesTheTags"
+        },
+        {
+          "tier": "unit",
+          "test": "host/seal_test.go::TestSealedLoop"
+        }
+      ],
+      "fault": "The host keeps the role after a check that fails. Then TestChangedStore finds that the role is not free."
+    },
     "DS-5": {
       "tests": [
         {"tier": "unit", "test": "host/display_test.go::TestDisplay"},

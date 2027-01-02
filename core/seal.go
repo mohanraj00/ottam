@@ -97,6 +97,12 @@ func Seal(store string, key []byte, c Content) Result {
 	return Result{Status: "ok", json: obj("status", "ok", "progress", ProgressTag(store, key, c), "ids", ids, "records", records)}
 }
 
+// EqualTags compares two tags in a time that does not depend on the position of the first different byte (SL-4).
+func EqualTags(a, b string) bool { return hmac.Equal([]byte(a), []byte(b)) }
+
+// StoreChanged gives the refusal of a store that someone changed (SL-4). The host uses it for a check of one part (SL-9).
+func StoreChanged() Result { return refuse("store-changed", "content").result() }
+
 // CheckSeal tells if a content agrees with its tags, is complete and is not older than the mark (SL-4).
 func CheckSeal(store string, key []byte, mark Mark, c Content) Result {
 	if fault := sealInput(store, key); fault != nil {
@@ -106,7 +112,7 @@ func CheckSeal(store string, key []byte, mark Mark, c Content) Result {
 		return refuse("invalid-seal-input", "mark").result()
 	}
 	if !c.countsAndKinds() || !c.tagged(store, key) || !c.complete() {
-		return refuse("store-changed", "content").result()
+		return StoreChanged()
 	}
 	if c.Queue < mark.Queue || c.Passes < mark.Passes || (c.Passes == mark.Passes && c.Sent < mark.Sent) {
 		return refuse("store-old", "content").result()
@@ -116,16 +122,15 @@ func CheckSeal(store string, key []byte, mark Mark, c Content) Result {
 
 // tagged tells if each tag of a content is correct (SL-4, check 5).
 func (c Content) tagged(store string, key []byte) bool {
-	equal := func(want, tag string) bool { return hmac.Equal([]byte(want), []byte(tag)) }
-	if !equal(ProgressTag(store, key, c), c.Tag) {
+	if !EqualTags(ProgressTag(store, key, c), c.Tag) {
 		return false
 	}
 	for i, one := range c.IDs {
-		if !equal(IDTag(store, key, i+1, one.ID), one.Tag) {
+		if !EqualTags(IDTag(store, key, i+1, one.ID), one.Tag) {
 			return false
 		}
 	}
-	return !slices.ContainsFunc(c.Records, func(r SealedRecord) bool { return !equal(RecordTag(store, key, r), r.Tag) })
+	return !slices.ContainsFunc(c.Records, func(r SealedRecord) bool { return !EqualTags(RecordTag(store, key, r), r.Tag) })
 }
 
 // complete tells if a content has each part that a store must have (SL-5). When passes is more than queue, the state of the last
