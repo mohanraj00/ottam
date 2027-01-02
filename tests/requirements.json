@@ -607,6 +607,19 @@
         "reason": "A component is code of the application. Ottam gives the values of a view and takes an edit, and it does not see the page. The clause has four more duties of the page: when it shows an edit as saved, what it shows after a refusal, the action of the person for a confirmation, and the drafts."
       }
     },
+    "Z-10": {
+      "tests": [
+        {"tier": "unit", "test": "host/reply_test.go::TestReplyWithItems"}
+      ],
+      "fault": "The core leaves out an item with no value. Then the plan after the withdrawal of a name in TestReplyWithItems is accepted, and the check of the text fails."
+    },
+    "Z-11": {
+      "duty": {
+        "party": "application",
+        "text": "The words near a slot with `count` MUST be correct for each number.",
+        "reason": "The words are content of the declaration. Ottam puts the number between them, and it does not read them. The clause has two more duties: no word about the order of the items, and a view when each value must be apart."
+      }
+    },
     "Z-9": {
       "duty": {
         "party": "application",

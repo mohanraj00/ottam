@@ -33,7 +33,7 @@ func readOutput(v value) ([]modelText, bool) {
 // split finds the slots of the text (MT-4). The result is false when a bracket is not a part of a slot of r, or when a slot of r is
 // not in the text.
 func (m *modelText) split(r replyText) bool {
-	slots := r.fields()[len(r.ask):]
+	slots := r.slotNames()
 	var found []string
 	start, open := 0, -1
 	for i := 0; i < len(m.text); i++ {
@@ -47,19 +47,20 @@ func (m *modelText) split(r replyText) bool {
 			if open < 0 || !slices.Contains(slots, m.text[open+1:i]) {
 				return false
 			}
-			path := m.text[open+1 : i]
-			m.spans = append(m.spans, entry{words: m.text[start:open]}, entry{field: path})
-			if !slices.Contains(found, path) {
-				found = append(found, path)
+			name := m.text[open+1 : i]
+			at := slices.IndexFunc(r.entries, func(e entry) bool { return e.name() == name })
+			m.spans = append(m.spans, entry{words: m.text[start:open]}, r.entries[at])
+			if !slices.Contains(found, name) {
+				found = append(found, name)
 			}
 			start, open = i+1, -1
 		}
 	}
 	m.spans = append(m.spans, entry{words: m.text[start:]})
-	return open < 0 && !slices.ContainsFunc(slots, func(path string) bool { return !slices.Contains(found, path) })
+	return open < 0 && !slices.ContainsFunc(slots, func(name string) bool { return !slices.Contains(found, name) })
 }
 
-// questions tells if the question marks of the text obey MT-5. A slot has no question mark, because a field path has none.
+// questions tells if the question marks of the text obey MT-5. A slot has no question mark, because the name of a slot has none.
 func (m *modelText) questions(kind string) bool {
 	n := 0
 	for _, c := range m.text {
@@ -165,8 +166,7 @@ func (d *declaration) modelParts(f function, s *state, plan []string, card *valu
 		size = len(card.text("text"))
 	}
 	for _, m := range written {
-		n, _ := s.filledSize(replyText{entries: m.spans}) // Check 4 of Z-4 found a fact for each slot.
-		size += n
+		size += s.filledSize(replyText{entries: m.spans})
 	}
 	if size > maxReplyContent {
 		return nil, refuse("output-too-large", "output")
