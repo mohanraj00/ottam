@@ -51,4 +51,22 @@ go run ./context
 
 `context/declaration.json` is an exact copy of the fixture `desk-3-chat.declaration.json`. `context/expected.txt` comes from the specification, by hand.
 
+## The decision about a request to a cloud model
+
+The folder `disclosure/` has a fifth program, also with the third form of the declaration. It shows the disclosure gate. The program sends no request, and it has no model. It shows these rules:
+
+- Without an agreement of the member, the gate refuses the request.
+- The page shows the statement, and the member agrees for this chat. The gate then accepts the request. The receipt names the destination, the declared field, the field that the list can tell, and the agreement.
+- An accepted request is only a decision. Ottam gives no context for a remote function (`context-disclosure`).
+- The member writes a telephone number, and the gate refuses the request.
+- The member withdraws the agreement, and the gate refuses the next request.
+- No receipt has a value or a text of the member. The program searches each receipt for them.
+- The member withdraws the card number. Each earlier pass used this value, so the store erases each pass and its receipt.
+
+```sh
+go run ./disclosure
+```
+
+`disclosure/declaration.json` is an exact copy of the fixture `desk-3-disclosure.declaration.json`. `disclosure/expected.txt` comes from the specification, by hand. The example does not show the check immediately before the sending (`core.Release`), because no part sends a request. A test of the host shows it.
+
 Each name and each number is synthetic. The example calls no model, and it opens no network connection.
