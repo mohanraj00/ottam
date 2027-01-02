@@ -31,7 +31,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 311 clauses, only vectors cite 213, 83 have a test entry, and 3 are exceptions for a later form. 24 clauses have a duty of the application, and 12 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 319 clauses, only vectors cite 220, 83 have a test entry, and 3 are exceptions for a later form. 25 clauses have a duty of the application, and 13 of them have no other rule.
 
 ## Core
 
@@ -62,6 +62,8 @@ The core has the check of the output of a model (MT-1 to MT-9, #58). `core.Model
 The core has the display of a reply (DS-1 to DS-9, #58). The application asks ottam to release a text, and the pass record says if it is the fixed text or the text of a model, with the selected fields and passages. `core.Display` and `Host.Display` give the released text. The record has no size and no digest of the context.
 
 The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A turn is a message of the person and the released reply with its slots. A function can get 1 to 4 turns of one chat. A turn that used an earlier value of a field does not go to the model, and each withdrawal removes all turns. Ottam does not know which values the words of a message tell.
+
+The core has the agreements of the person (AG-1 to AG-8, #125). The declaration names the destinations and the agreements, and an event gives or withdraws one. This is the first part of the disclosure gate (#15). No rule reads the agreements at this time, and each remote route stays refused. No example shows an agreement.
 
 These parts of #58 are not done: the states of a field for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 

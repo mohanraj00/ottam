@@ -1,0 +1,10 @@
+{
+  "id": "check-agreements-ok",
+  "clauses": ["AG-1", "AG-2", "C-2"],
+  "title": "Two destinations and three agreements. One agreement names no destination.",
+  "operation": "check",
+  "declaration": {"file": "fixtures/desk-3-agreements.declaration.json", "sha256": "b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "expected": {"status": "ok", "version": "1", "digest": "sha256:b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652", "list_limit": "2", "warnings": []}
+}

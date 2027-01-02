@@ -26,7 +26,7 @@ var (
 	recordSome   = []string{"router", "admission", "action", "suggestion", "result", "ranked", "vazhi_reason", "router_after"}
 	// The members that the part record of Y-4 compares, in the order of the table of L-1.
 	recordOthers = []string{"event", "declaration", "reads", "router", "calls", "admission", "action", "suggestion", "result",
-		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations", "proofs", "period", "reply", "display", "check_failures", "from"}
+		"vazhi_reason", "effects", "tasks", "router_after", "codes", "calculations", "proofs", "period", "reply", "display", "agreement", "check_failures", "from"}
 )
 
 // eachObject tells if the member is an array of objects with exactly these members, each a string.
@@ -97,13 +97,16 @@ func recordShape(v value, f form) bool {
 		if shown, has := v.get("display"); has && shown.kind != kindObject {
 			return false
 		}
+		if agreed, has := v.get("agreement"); has && agreed.kind != kindObject {
+			return false
+		}
 		if opened, has := v.get("period"); has && opened.kind != kindObject {
 			return false
 		}
 		if list, has := v.get("proofs"); has && !proofListShape(list) {
 			return false
 		}
-		always, some, marker = append(always, "from"), append(slices.Clone(some), "proofs", "period", "reply", "display"), "record/3"
+		always, some, marker = append(always, "from"), append(slices.Clone(some), "proofs", "period", "reply", "display", "agreement"), "record/3"
 	}
 	for _, name := range always {
 		if _, ok := v.get(name); !ok {

@@ -43,6 +43,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-item-context.declaration.json` | The declaration `desk-3-item-views` with the reply texts, the functions and the sources of `desk-3-chat`, and three more reply texts. Three more functions get the list of the borrowers. |
 | `desk-3-item-replies.declaration.json` | The declaration `desk-3-item-context` with five more reply texts, which show the names, the birth years and the number of the borrowers. One more function names three of these texts. |
 | `desk-3-item-selection.declaration.json` | The declaration `desk-3-item-context` with the field `reservation.collector`, which selects one borrower. It also has a view, a reply text and a function for this field. |
+| `desk-3-agreements.declaration.json` | The declaration `desk-3-repeated` with two destinations, three agreements and an event type of the kind `agreement`. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -78,6 +79,7 @@ These digests occur in the vectors:
 | `desk-3-item-context.declaration.json` | `sha256:71d607ec8577df7743f668e43b5bc8c8a60feb88a9c5e5fddebf7d2009d390a7` |
 | `desk-3-item-replies.declaration.json` | `sha256:cbbd0cae6b7ce29ff4f8e0fc6cf08ea4d05bf18d525b9fd616f1f37a7a776790` |
 | `desk-3-item-selection.declaration.json` | `sha256:fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a` |
+| `desk-3-agreements.declaration.json` | `sha256:b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |
@@ -126,7 +128,7 @@ The inputs of each operation have these names. The specification uses the same n
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6), and one with no member `services` is a start with no registered service (Q-13). The inputs `scripts`, `calculations`, `services` and `calls` are JSON texts: the array of H-5, the array of H-6, the array of Q-13 and the array of P-8.
 
-The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action`, of `suggestion`, of `period`, of `reply` and of `display`, and each entry of `codes`.
+The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action`, of `suggestion`, of `period`, of `reply`, of `display` and of `agreement`, and each entry of `codes`.
 
 ## Input
 

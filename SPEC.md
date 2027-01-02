@@ -58,7 +58,7 @@ In this specification, these terms have one meaning:
 
 **X-2.** A result with the status `refused` is a refusal. A refusal MUST have exactly one reason code of X-6, in the member `reason`. A refusal MUST have the member `input`, which names the input that has the fault.
 
-**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service`, `view`, `text`, `function`, `passage` and `source`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
+**X-3.** A refusal MUST have the member `subject` if X-6 marks its reason code with "subject". A refusal with a different reason code MUST NOT have this member. The subject MUST be an object with exactly two members: `kind` and `id`. `kind` MUST be one of `fact-type`, `field`, `outcome`, `step`, `task`, `event-type`, `calculation`, `service`, `view`, `text`, `function`, `passage`, `source`, `destination` and `agreement`. `id` MUST be a full match of the grammar of that kind (N-2, N-3). For the kind `field`, `id` is the field path (N-3), because a field name alone does not name one field. The core MUST NOT copy text that failed a grammar into a result.
 
 **X-4.** A result MAY have the member `detail`, a string for a person. This text is not normative. A comparison of two results MUST ignore it. A result MUST NOT have a member that this specification does not define for it. A refusal with the code `context-part-too-large` MUST have the member `part` (CX-4).
 
@@ -101,6 +101,7 @@ In this specification, these terms have one meaning:
 | `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
 | `unknown-item-type` | A test of a need, a list of a function, of a calculation or of a service, or the range of a field names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, Q-19, D-4, C-2 |
 | `slot-not-possible` | A reply text has a slot with a field of the type `item`. | subject | Z-2, A-32, C-2 |
+| `unknown-destination` | An agreement names a destination that the declaration does not have. | subject | AG-2, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
@@ -229,6 +230,11 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `output-question` | A text in a display has a question mark that its kind does not permit. | MT-3, DS-3 |
 | `output-citation` | A text in a display has a wrong or a missing citation. | MT-3, DS-3 |
 | `output-too-large` | The texts of a display, with the values and the card, are above the limit. | MT-3, DS-3 |
+| `unknown-agreement` | A person gives an agreement that the declaration does not have. | AG-4 |
+| `agreement-chat` | An agreement for one chat has no chat, or a different agreement has one. | AG-4 |
+| `agreement-text-changed` | The person read a text that is not the text of the agreement in the declaration. | AG-4 |
+| `agreement-limit` | The state would have more than 256 agreements. | AG-4 |
+| `agreement-not-given` | A person withdraws an agreement that the state does not have. | AG-4 |
 
 ## 3. Names, values and JSON
 
@@ -282,6 +288,7 @@ A-32 gives the rules of the type `item`. The length of a text value is the numbe
 | `reply` | The plan of one reply. Only in the third form (Z-3). |
 | `display` | The display of one reply. Only in the third form (DS-1). |
 | `period` | The start of a new period for an outcome. Only in the third form (Q-17). |
+| `agreement` | An agreement that the person gives or withdraws. Only in the third form (AG-3). |
 
 A listener is a task that reads each event of the type.
 
@@ -294,7 +301,7 @@ A listener is a task that reads each event of the type.
 - the models and the disclosure gate;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages` and `passage_sources`, and the event kinds `reply`, `display` and `period` with the code `unknown-kind`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages`, `passage_sources`, `destinations` and `agreements`, and the event kinds `reply`, `display`, `period` and `agreement` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -375,13 +382,13 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the form of the declaration defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
@@ -404,12 +411,13 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2, CX-12). | `declaration` | `remote-identifier` |
 | 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19), of each slot with `items` or `count` (Z-10) and of the range of each field of the type `item` (D-4). | `declaration` | `unknown-item-type` |
 | 33 | The field of each slot with `field` of a reply text does not have the type `item` (Z-2, A-32). | `declaration` | `slot-not-possible` |
+| 34 | The declaration has each destination that an agreement names (AG-2). | `declaration` | `unknown-destination` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, the fact type, with the kind `fact-type`, or the outcome of the need rule, with the kind `outcome`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, for two lists of one type in a view, in a function, in a calculation or in a service, or for two slots with `count` of one type in a reply text, `field` for two fields of one fact type, for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, or for two slots with `items` of one field in a reply text, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, for two lists of one type in a view, in a function, in a calculation or in a service, or for two slots with `count` of one type in a reply text, `field` for two fields of one fact type, for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, or for two slots with `items` of one field in a reply text, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, `source` for two sources with one ID, `destination` for two destinations with one ID or for one destination two times in an agreement, and `agreement` for two agreements with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -428,6 +436,7 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 31: the field path, with the kind `field`.
 - Check 32: the ID of the type, with the kind `fact-type`.
 - Check 33: the field path, with the kind `field`.
+- Check 34: the unknown ID of a destination, with the kind `destination`.
 
 For a test of a need, for a list of a view, of a function, of a calculation or of a service, and for a slot with `items`, the field path is the ID of the type, the character `.` and the field name.
 
@@ -461,6 +470,8 @@ For a test of a need, for a list of a view, of a function, of a calculation or o
 | Passages of a reply text of a function | 3 |
 | Passages | 1024 |
 | Sources of passages | 256 |
+| Destinations | 64 |
+| Agreements | 64 |
 | The part `instructions` and the part `declaration` of a function, and each value of `limits` | The ceiling of CX-4 |
 | Sum of `max_length` of the text fields that the calculations and the services read | 1,048,576 |
 
@@ -524,6 +535,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `reply` | The application, for the plan of one reply | `after`, `parts` and `card` | E-6, Z-3 |
 | `display` | The application, for the display of one reply | `after`, `parts`, `card`, `function`, `output`, `chat` and `message` | E-6, DS-1 |
 | `period` | The application, for a new period of an outcome | `outcome` and `proof` | E-6, Q-17 |
+| `agreement` | The application, for an agreement that the person gives or withdraws | `agreement`, `chat`, and `text` or `withdraw` | E-6, AG-3 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
 
@@ -537,7 +549,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
 | 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
-| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply`, `display` or `period`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply`, `display`, `period` or `agreement`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
 A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
@@ -556,6 +568,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `reply` | `after`, a count, `parts`, an array of 0 to 8 IDs, and `card`, an array with 0 or 1 ID |
 | `display` | The members of `reply`, and `function`, an array with 0 or 1 ID, and `output`, an array with 0 or 1 object in the shape of MT-1. The two arrays have the same number of entries. `chat` is an array with 0 or 1 ID, and `message` is an array with 0 or 1 string of 1 to 4,096 bytes. With a message, `chat` has an ID. |
 | `period` | `outcome` and `proof`, each an ID |
+| `agreement` | `agreement`, an ID, `chat`, an array with 0 or 1 ID, and one of these two members: `text`, a digest in the form of N-6, or `withdraw`, the string `yes` |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
@@ -626,6 +639,7 @@ A refusal of `pass` is a fault of the host, of the store or of the input `calls`
 | `complete_lists` | Each list that the person confirmed as complete, in the byte order of the types. Only when there is one. Only in a `state/2`. | A-31 |
 | `proofs` | The proof entries, in the byte order of the outcomes, then of the services. Only when there is one. Only in a `state/2`. | Q-5 |
 | `turns` | The last turns of the chats, in the order of their sequences. Only when there is one. Only in a `state/2`. | HT-3 |
+| `agreements` | The agreements that the person gave and did not withdraw, in the byte order of the agreements, then of the chats. Only when there is one. Only in a `state/2`. | AG-5 |
 
 Later sections add members to this table.
 
@@ -635,7 +649,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply, of a refused display or of a refused group to a listener (U-2, U-6, Z-5, DS-4, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply, of a refused display, of a refused agreement or of a refused group to a listener (U-2, U-6, Z-5, DS-4, AG-4, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -1505,7 +1519,7 @@ Each clause of this specification that gives a rule for `pass-2`, for `record/2`
 | `calculations` | An array with one object for each entry of `calculations`, in the same order, with exactly two members: `result`, a set, and `marks`, an array with one set for each mark of the entry, in the same order | Only when the state has `calculations` |
 | `router` | A set | Only when the state has `router` |
 
-The other members of a state have no value of a field, so they have no set. Examples are `items`, `removed_items` and `complete_lists` (A-30, A-31).
+The other members of a state have no value of a field, so they have no set. Examples are `items`, `removed_items`, `complete_lists` and `agreements` (A-30, A-31, AG-7).
 
 **V-3.** A set MUST be a string in one of these two forms:
 
@@ -1533,6 +1547,7 @@ The set of each fact, of each open proposal and of each entry of `unknown_answer
 | `reply` | The union of each set in `sources` of the state. The application can read the full state before it makes the plan, and the ID of a text can tell a value. If the state has `turns`, the set is `all` (HT-7). |
 | `display` | With an output or a message: `all`, because ottam does not know which fields the words tell. With neither: the set of `reply`. |
 | `period` | The set of the entry of `proofs` with the outcome and the key of the event. If the state has no such entry, `all`. |
+| `agreement` | The empty set. The agreement is a new input of the person, and it has no value of a field (AG-7). |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
 
@@ -1773,7 +1788,7 @@ Note: A host must document which of the stages and which part of each stage it m
 
 An admitted fact is a statement of the person. It proves that the person gave a value. It does not prove that a service did some work. In this section, the owner declares which proof each outcome needs. This section has the proofs `saved`, `decided` and `confirmed`. With the proof `confirmed`, an outcome can occur again, for example a new loan.
 
-**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the members `replies` (Z-1), `functions`, `passages` and `passage_sources` (CX-1). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section and of the sections 22, 23 and 25. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
+**Q-1.** The third form of the declaration has the marker `declaration/3`. It has the parts of the second form, and it MUST also have the members `services` (Q-3) and `views` (J-1). It MAY have the members `replies` (Z-1), `functions`, `passages` and `passage_sources` (CX-1), `destinations` (AG-1) and `agreements` (AG-2). Each rule of this specification for a declaration of the second form is also a rule for the third form, apart from the differences of this section and of the sections 22, 23, 25 and 29. Only `pass-3` and the operations that use its rules do a pass with the third form: `pass` and `pass-2` MUST refuse it with `unknown-format` (C-2, check 3). The results for the first form and for the second form do not change.
 
 **Q-2.** In the third form, a need rule MUST be an object with exactly three members: `outcome`, `fields` and `proof`. It MAY also have the member `items` (S-4). `proof` MUST be an object with the members of the row of its `kind`, and no other:
 
@@ -2712,3 +2727,94 @@ The member then asks "And tomorrow?". The part `history` of the next context has
 ```
 
 If the member changes the branch first, the part is `[[],["And tomorrow?"]]`.
+
+## 29. Destinations and agreements
+
+Some uses of the data of a person need the agreement of that person, for example a chat with a model of a provider (constitution, principle 4). The declaration names each such use, and the state keeps each agreement. This form sends nothing: a function with the route `remote` stays refused (CX-5, MT-3, DS-3). The disclosure gate of a later form reads the agreements.
+
+**AG-1.** The third form MAY have the member `destinations`, an array of the places outside the store that can get data of a person. A destination MUST be an object with these members and no other. There is no default.
+
+| Member | Value |
+|---|---|
+| `id` | An ID |
+| `party` | `operator`, for a server of the operator of the application, or `provider`, for a different organization |
+| `retention` | The number of days that the destination keeps the data, a count. `0` says that it does not keep the data after the answer |
+
+Two destinations MUST NOT have the same ID. Ottam cannot examine what a destination keeps. The value is a statement of the owner of the application, and the person reads it in the text of the agreement.
+
+**AG-2.** The third form MAY have the member `agreements`, an array. An agreement MUST be an object with these members and no other. There is no default.
+
+| Member | Value |
+|---|---|
+| `id` | An ID |
+| `text` | The digest (N-6) of the bytes of the text that the person reads, in UTF-8 |
+| `span` | `store`: the agreement applies until the person withdraws it. `chat`: it applies to one chat |
+| `destinations` | An array of the IDs of the destinations that the text names. It can be empty, for example for the storage on the device |
+
+Two agreements MUST NOT have the same ID, and an ID MUST NOT be in `destinations` two times. One agreement never gives a different one.
+
+**AG-3.** An event of the kind `agreement` tells that the person gave or withdrew one agreement. The third form adds this kind to D-8. The members of `data` are `agreement`, the ID of the agreement, `chat`, an array with the ID of the chat or an empty array, and one of these two members:
+
+- `text`: the person agreed. The value is the digest of the text that the page showed to the person.
+- `withdraw`, the string `yes`: the person withdrew the agreement.
+
+**AG-4.** For an event with `text`, the pass MUST do these checks in this order. The first check that fails refuses the event and gives the code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | The declaration has the agreement. | `unknown-agreement` |
+| 2 | `chat` has an ID when `span` is `chat`, and it is empty when `span` is `store`. | `agreement-chat` |
+| 3 | `text` of the event is `text` of the agreement. | `agreement-text-changed` |
+| 4 | The state has an entry with this agreement and this chat, or it has less than 256 entries. | `agreement-limit` |
+
+If each check passes, the pass MUST write the entry of AG-5. It replaces an entry with the same agreement and the same chat.
+
+For an event with `withdraw`, the one check is that the state has an entry with this agreement and this chat. If it does not, the code is `agreement-not-given`. If it does, the pass MUST remove the entry. The pass does not read the declaration for this check. Thus a person can withdraw an agreement that a later declaration changed or does not have.
+
+An accepted event goes to the listeners of its type. The pass changes no other part of the state, and it makes no `rank` effect. If a check fails, the pass changes only the sequence, and no listener gets the event.
+
+**AG-5.** An entry of the member `agreements` of the state MUST be an object with exactly these members:
+
+| Member | Value |
+|---|---|
+| `agreement` | The ID of the agreement |
+| `chat` | An array with the ID of the chat, or an empty array |
+| `text` | The digest of the text that the person read |
+| `destinations` | The destinations of the agreement as the declaration of the pass had them, in the byte order of their IDs: an array of 0 to 64 objects with the members of AG-1, in which no ID is two times |
+| `event` | The ID of the event with which the person gave the agreement |
+| `time` | The time of that event, in the form of N-7 |
+
+Thus the state shows the terms to which the person agreed. A later declaration can have a different text, party or retention with the same IDs, and a comparison with the entry finds this. The entries have the byte order of the agreements. For one agreement, they have the byte order of the chats, and an entry with no chat is the first one. Two entries MUST NOT have the same agreement and the same chat, and the state has 256 entries maximum. A state with a different form is refused with `invalid-state`.
+
+**AG-6.** The record of the pass MUST have the member `agreement`, an object with the members `agreement` and `chat` of the event, `answer`, the string `given` or `withdrawn`, and `result`, `accepted` or `refused`. A refused event also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `display`.
+
+**AG-7.** An agreement has no value of a field, so its event has the empty set (V-5), and its entry has no set in `sources`. A withdrawal of a value (section 19) changes no agreement, and the withdrawal of an agreement erases no value.
+
+The record of the pass also has the needs, the proofs and the calculations after the pass, and a value of a field can reach them. Then `from` has that field (V-9), and the withdrawal of the field erases the record and the event of the agreement (G-6). Thus the entry of AG-5 is the receipt that stays: it has the text, the destinations, the event ID and the time. An agreement that the person withdrew has no entry, so the store possibly does not show it after the withdrawal of a value.
+
+**AG-8.** These are duties of the application:
+
+- It MUST show the exact text with the digest of the event. The text MUST name each destination of the agreement with its party and its retention, and it MUST tell what goes there.
+- It MUST send the event only after an action of the person for this agreement. The words of a message, the output of a model and an action for a step do not give an agreement.
+- A change of a use, of a destination or of its retention MUST change the text.
+- The person MUST be able to withdraw each agreement at all times. Before the person agrees, the text MUST tell that a withdrawal does not bring back the data that went out.
+- It MUST withdraw the agreement of a chat when that chat ends. It MUST NOT put data of a person in the ID of a chat (HT-9).
+- The agreement to process data in a session comes before the first event, so it has no event. The application MUST get it before it starts the host.
+
+Example: a library desk uses a model of a provider in a chat. The declaration has these members:
+
+```json
+{"destinations": [{"id": "cloud-model", "party": "provider", "retention": "30"}],
+ "agreements": [{"id": "cloud-chat", "text": "sha256:<64 lowercase hex digits>", "span": "chat", "destinations": ["cloud-model"]}]}
+```
+
+The member reads the text in the chat `chat-1` and agrees. The application gives the event `agree-1`. The state has this entry after the pass:
+
+```json
+{"agreement": "cloud-chat", "chat": ["chat-1"], "text": "sha256:<64 lowercase hex digits>",
+ "destinations": [{"id": "cloud-model", "party": "provider", "retention": "30"}], "event": "agree-1", "time": "2027-01-02T09:01:00Z"}
+```
+
+The record has the member `{"agreement": "cloud-chat", "chat": ["chat-1"], "answer": "given", "result": "accepted"}`. In the chat `chat-2`, the person agrees again, because this agreement is for one chat.
+
+The owner then changes the retention to 60 days and writes a new text. A page that is older sends the digest of the earlier text, and the code is `agreement-text-changed`. The member withdraws the agreement for `chat-1` with `{"agreement": "cloud-chat", "chat": ["chat-1"], "withdraw": "yes"}`. This event is accepted, and the state has no agreement.
