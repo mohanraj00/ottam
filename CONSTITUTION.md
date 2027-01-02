@@ -1,6 +1,6 @@
 # Ottam constitution
 
-Version 4, 2026-12-29.
+Version 5, 2027-01-02.
 
 This document has authority over the specification.
 
@@ -97,6 +97,9 @@ These items are out of scope:
     - A function or an external server that a model can call returns no such information to the model.
     - The declaration names each use of the data that needs the agreement of the user, and the store keeps each agreement.
     - The application screens each chat message before a function or a remote call uses the text. The screen removes the identifiers that it finds. An application does not claim more than that.
+    - A server of the operator processes what the user enters only with a permission of the user for the present session. One answer is sufficient for that session, and the permission ends with the session. The application defines the start and the end of a session.
+    - An application can offer a separate agreement for the later sessions on that one device. It is off at the start, the application shows that it is on, and the user can end it.
+    - The necessary data for the login and the payment does not need the permission for a session. The permission to process is different from the permission to keep data on a server, and one does not give the other.
     - The user agrees one time for a chat before screened text goes to a cloud model.
     - Each other text of the user in a request to a remote model passes the same screen, for example a part of the history.
     - A model on the device can use such information.
@@ -155,6 +158,10 @@ Change this constitution when the owner changes direction or evidence changes a 
 Change the governance block only with a new version of the template in `mohanraj00/.github`.
 
 ## Version log
+
+### Version 5, 2027-01-02
+
+Principle 4 gets the rule for the permission of a session. Reason: the earlier text needs the permission of the user for a server of the operator, but it does not say how long that permission continues. A permission with no end can surprise a user in a later session, for example on a shared browser (#129).
 
 ### Version 4, 2026-12-29
 
