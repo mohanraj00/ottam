@@ -1,0 +1,13 @@
+{
+  "id": "restore-new-store",
+  "clauses": ["SL-12", "SL-13"],
+  "title": "A store with no content and no earlier event. The start record has the sequence 1.",
+  "operation": "restore",
+  "cause": {"text": "first-seal"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "records": [],
+  "last": {"text": "0"},
+  "time": {"text": "2027-01-03T08:30:00Z"},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {"status": "ok", "start": {"ottam": "start/2", "cause": "first-seal", "time": "2027-01-03T08:30:00Z", "before": "0", "sequence": "1", "erased": [], "state": {"ottam": "state/2", "sequence": "1", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "sources": {"fields": [], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}}, "tag": "hmac-sha256:22707896d4c667be570574885f22879cabe8950bc805b171ab67c4046f335bde"}}
+}

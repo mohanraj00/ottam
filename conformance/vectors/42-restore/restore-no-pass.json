@@ -1,0 +1,13 @@
+{
+  "id": "restore-no-pass",
+  "clauses": ["SL-12", "SL-13"],
+  "title": "The copy is from before the first pass. Each earlier sequence is lost.",
+  "operation": "restore",
+  "cause": {"text": "restore"},
+  "state": {"json": {"ottam": "state/1", "sequence": "0", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}},
+  "records": [],
+  "last": {"text": "3"},
+  "time": {"text": "2027-01-03T08:30:00Z"},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {"status": "ok", "start": {"ottam": "start/2", "cause": "restore", "time": "2027-01-03T08:30:00Z", "before": "0", "sequence": "4", "erased": [{"first": "1", "last": "3"}], "state": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": [], "sources": {"fields": [], "timers": [], "notifications": [], "effects": [], "facts": [], "proposals": [], "tasks": []}}, "tag": "hmac-sha256:0789dc479a683c7250e28591fc15d98a1f41cb2a2fa720398d38f841b017ede8"}}
+}

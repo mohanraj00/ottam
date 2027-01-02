@@ -1,0 +1,13 @@
+{
+  "id": "restore-earlier-release-lost",
+  "clauses": ["SL-12", "SL-13"],
+  "title": "The erased sequences 1 and 2 and the lost sequences 3 and 4 are one part.",
+  "operation": "restore",
+  "cause": {"text": "restore"},
+  "state": {"json": {"ottam": "state/1", "sequence": "2", "timers": [], "notifications": [], "effects": [{"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-2"}], "facts": [{"field": "loan.fine", "value": "4", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}], "proposals": [], "tasks": []}},
+  "records": [{"json": {"ottam": "record/1", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}}}, {"json": {"ottam": "record/2", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}}}],
+  "last": {"text": "4"},
+  "time": {"text": "2027-01-03T08:30:00Z"},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "expected": {"status": "ok", "start": {"ottam": "start/2", "cause": "restore", "time": "2027-01-03T08:30:00Z", "before": "2", "sequence": "5", "erased": [{"first": "1", "last": "4"}], "state": {"ottam": "state/2", "sequence": "5", "timers": [], "notifications": [], "effects": [{"id": "e2-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": [], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:04d4b5fa09dbeaaa0eec24dbacea95cfae86c746c5e9d86be085360e2408d927", "state": "sent", "event": "form-2"}], "facts": [{"field": "loan.fine", "value": "4", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "2", "source": "user", "event": "form-2"}], "proposals": [], "tasks": [], "sources": {"fields": [], "timers": [], "notifications": [], "effects": ["all"], "facts": ["all", "all"], "proposals": [], "tasks": []}}, "tag": "hmac-sha256:45ab46d71c79359d269bb24c0213401ff310e4cc427d47c7947011fc137a1513"}}
+}

@@ -167,6 +167,7 @@ In this specification, these terms have one meaning:
 | `invalid-seal-input` | The name of the store, the mark or the content does not have its form. | | SL-3, SL-4 |
 | `store-changed` | The content of a store does not agree with its tags, or a part is missing or is there two times. | | SL-4, SL-5 |
 | `store-old` | The content of a store is from before the mark. | | SL-4 |
+| `invalid-restore-input` | The cause, the records, the largest sequence or the time of a restore is not correct. | | SL-12 |
 
 The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an event (E-3).
 
@@ -1681,7 +1682,7 @@ A field that the declaration does not name is permitted, because the store can h
 | 2 | V-4 accepts the state. | `state` | `invalid-state` |
 | 3 | The event is a withdrawal event (G-2). | `event` | `invalid-event` |
 | 4 | `sequence` of the event is `sequence` of the state plus 1. | `event` | `out-of-order` |
-| 5 | Each record is an object with a marker `record/1`, `record/2`, `record/3` or `start/1`, and with `event` in the form of L-1. A `record/3` has `from` in the form of V-9. A `start/1` has the form of G-7. Each sequence from 1 to the sequence of the state occurs one time: in a record, or in `erased` of the last start record. No other sequence occurs. | `records` | `invalid-withdrawal-input` |
+| 5 | Each record is an object with a marker `record/1`, `record/2`, `record/3` or `start/1`, and with `event` in the form of L-1, or it is a `start/2` (SL-13). A `record/3` has `from` in the form of V-9. A `start/1` has the form of G-7. Each sequence from 1 to the sequence of the state occurs one time: in a record, or in `erased` of the last start record. No other sequence occurs. | `records` | `invalid-withdrawal-input` |
 | 6 | Each event of `queued` has the envelope of E-1, and the sequences follow the sequence of the withdrawal event with no gap. | `queued` | `invalid-withdrawal-input` |
 | 7 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
 | 8 | `data` of the event has `unknown_sources`, or each fact, each open proposal and each unknown answer with the set `all`, after the conversion of V-4, is of the field of the withdrawal. | `event` | `sources-unknown` |
@@ -1699,7 +1700,7 @@ The check 8 reads only facts, open proposals and unknown answers, because only t
 
 Each other item stays with its value, its revision and its set. An effect that stays keeps its state, and its result comes later. The `event`, the `task` and the `effect` of an item can name a record or an instance that is not there now. They are only IDs, and no operation reads that record. After these changes, no set of the state has the field, and no set is `all`.
 
-**G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
+**G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field. A `start/2` is also affected if its state has a set `all` (SL-13).
 
 The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply`, `display` or `disclosure` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
 
@@ -3011,7 +3012,7 @@ Immediately after the pass of `ask-7`, `release` gives this result. After one mo
 
 A person or a program that can write to a store can change a record, for example the agreement in a state. The state has no tag, and the key of each pass is in the same store (P-13). A seal finds such a change, because its key is not in the store. A seal does not encrypt the store, and it does not control the access to the store.
 
-This section has two pure operations: `seal` makes the tags of a content, and `check-seal` checks a content. SL-7 to SL-11 have the rules of the host, of its store and of the place for the mark.
+This section has three pure operations: `seal` makes the tags of a content, `check-seal` checks a content, and `restore` makes the record from which a user continues after an old copy (SL-12 to SL-14). SL-7 to SL-11 have the rules of the host, of its store and of the place for the mark.
 
 **SL-1.** The application gives three values, and none of them is in the store:
 
@@ -3024,7 +3025,7 @@ The content of a store has three parts:
 | Part | Value |
 |---|---|
 | The progress | The numbers of P-15 and one more number: `queue`, `passes`, `effects` and `sent`, and `records`, the number of the records in the store |
-| The IDs | The ID of each event, in the order of the sequence, from 1. An erase removes no ID (P-18). |
+| The IDs | The ID of each event, in the order of the sequence, from 1. An erase removes no ID (P-18). A lost sequence and the sequence of a `start/2` have the empty string (SL-14). |
 | The records | Each record with its reference (P-17) and its exact bytes |
 
 **SL-2.** The seal has one tag for the progress, one for each ID and one for each record. A tag MUST be the string `hmac-sha256:` and the HMAC-SHA-256 value (RFC 2104) of a message with the seal key, as 64 lowercase hex digits. A message has these lines. Each line except the last one ends with the byte `0x0A`, and no byte comes after the last one. Each number is a count (N-5).
@@ -3068,7 +3069,7 @@ A store that is newer than the mark passes. The host can stop after it wrote the
 1. `passes` is not more than `queue`, `sent` is not more than `effects`, and `records` is the number of the records. The number of the IDs is `queue`.
 2. No two records have the same reference. The number of a record is 1 or more. For each kind except `effect` and `delivery`, it is 1.
 3. With `passes` `0`, no record has the kind `state`. In each other case, one record has the kind `state`, and its sequence is `passes`.
-4. Each record of the kind `start` has the form of G-7. Each sequence from 1 to `passes` is in one of these cases: it is in `erased` of the last start record, and no record has it; or it has a record `start` and a record `key`, and no record `event` or `pass`; or it has a record `event`, a record `pass` and a record `key`, and no record `start`.
+4. Each record of the kind `start` has the form of G-7 or of SL-13. Each sequence from 1 to `passes` is in one of these cases: it is in `erased` of the last start record, and no record has it; or it has a record `start` and a record `key`, and no record `event` or `pass`; or it has a record `event`, a record `pass` and a record `key`, and no record `start`.
 5. Each sequence after `passes` up to `queue` has one record of the kind `event` and no other record. No record has the sequence 0 or a sequence after `queue`.
 6. The effects of the last commit are there: with `passes` not `0`, the records of the kind `effect` with the sequence `passes` have exactly the numbers from 1 to `effects`.
 7. For each record of the kind `delivery`, a record of the kind `effect` has the same sequence and the same number.
@@ -3123,6 +3124,52 @@ The host MUST obey these rules:
 An error of the place is an error of the operation. The store can then have the write, for example the event of the application. The application can send the event again, and the result is then `duplicate`.
 
 One case stays. After an error or a stop between the store and the place, the last write is not in the mark. Until the next operation of a host, a copy from before that write is not found. No call of an effect started from that write, and the operation gave no result to the application.
+
+**SL-12.** The operation `restore` makes a new start for a user in two cases: an old copy of the store comes back and the person accepts it, or a store from before the seal gets its first seal. It takes these inputs: `cause`, the string `restore` or `first-seal`, `state`, the state of the store with each `sent` of F-13, or the state of P-6 for a store with no pass, `records`, each pass record and each start record of the store in the order of their sequences, `last`, the largest sequence that the user had, `time`, the time of the restore, and `key`, a new key of 32 bytes (P-13). For an old copy, `last` is the larger one of `queue` of the mark and `queue` of the store. The operation MUST do these checks in this order. The first check that fails gives the refusal:
+
+| Order | Check | Input | Reason code |
+|---|---|---|---|
+| 1 | `cause` is `restore` or `first-seal`. | `cause` | `invalid-restore-input` |
+| 2 | V-4 accepts the state. | `state` | `invalid-state` |
+| 3 | The records pass the check 5 of G-4. | `records` | `invalid-restore-input` |
+| 4 | `last` is a count that is not less than `sequence` of the state, and `last` plus 1 is a count. | `last` | `invalid-restore-input` |
+| 5 | `time` has the form of N-7. | `time` | `invalid-restore-input` |
+| 6 | `key` has exactly 32 bytes. | `key` | `invalid-key` |
+
+The result MUST be `ok` with exactly the members `status` and `start`, the start record of SL-13. The operation reads no declaration, and it makes no call and no effect.
+
+**SL-13.** The operation MUST convert the state by V-4 and then make these changes and no other:
+
+1. Each agreement ends: the member `agreements` goes out of the state. The person possibly withdrew an agreement after the copy, and the copy does not show this. For a first seal, no tag shows that the person gave the agreement.
+2. Each effect that is `pending` becomes `sent`. The host possibly did its call after the copy, so it MUST NOT start that call again as a new one. F-9 and F-10 then give the result. For a delivery and for a service, the result is unknown.
+3. `sequence` becomes `last` plus 1.
+
+The start record MUST be an object with exactly these members:
+
+| Member | Value |
+|---|---|
+| `ottam` | The string `start/2` |
+| `cause` | The input `cause` |
+| `time` | The input `time` |
+| `before` | `sequence` of the state before the operation |
+| `sequence` | `last` plus 1 |
+| `erased` | In the form of G-7: each sequence of `erased` of the last start record, each sequence with a `record/1` or a `record/2`, and each sequence after `before` up to `last`. |
+| `state` | The complete state after the changes. V-4 accepts it as a `state/2`, and it has no `agreements` and no `pending` effect. It can have the set `all`. |
+| `tag` | The tag of G-7, with the input `key` |
+
+The sequences after `before` up to `last` are lost. No pass uses them again, so the ID of no effect comes back (F-3). This is important for the request key of a service (Q-7): a service can take a new request with an earlier key for a repeat.
+
+A `record/1` and a `record/2` have no `from`, and `replay-4` cannot run them. Thus the store erases their sequences, as in G-6. The facts that came from them stay in the state.
+
+**SL-14.** A `start/2` is a start record in each rule of sections 16 and 19 and of this section, with these differences:
+
+- It has no event. The sequence of a `start/2` and each lost sequence have the empty string as their ID. An application can send a lost event again with its ID, because the store does not know that ID (E-5).
+- For a withdrawal, it is also affected if its state has a set `all` (G-6).
+- `replay-4` gives the result `start` for it. This proves only that the record has its tag.
+
+After a restore or a first seal, the store has `queue` and `passes` equal to `sequence` of the start record, and `effects` and `sent` are 0. An event that waited in the queue of the copy does not get a pass. It can be an earlier agreement, and its sequence is a lost sequence. In this form no host does the operation. A later part has the rules of the host.
+
+Example: the store of a member has 6 passes and the agreement `cloud-chat`. The member withdraws the agreement with event 7, and events 8 and 9 follow. An operator restores the copy with 6 passes, and the host stops with `store-old`. The member accepts the restore. The start record has `cause` `restore`, `before` 6, `sequence` 10 and `erased` from 7 to 9. The branch of the member is in the state, and the agreement is not. The next event has the sequence 11.
 
 Example: the store `desk-member-1` has `queue` 4, `passes` 4 and `sent` 1, and the place has the same numbers. An operator restores the backup of the day before, with `queue` 2 and `passes` 2. Each tag in the backup is correct. The next event of the member gives `store-old`, and the event does not go into the store.
 

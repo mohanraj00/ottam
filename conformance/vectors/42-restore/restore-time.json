@@ -1,0 +1,14 @@
+{
+  "id": "restore-time",
+  "clauses": ["SL-12"],
+  "title": "The time does not have the form of N-7.",
+  "operation": "restore",
+  "cause": {"text": "restore"},
+  "state": {"json": {"ottam": "state/2", "sequence": "6", "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [{"id": "e1-1", "kind": "rank", "request": {"graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "request": {"state": {"met": ["member-known"], "ruled_out": []}, "policy": "listed"}}, "declaration": "sha256:2fe4e737a217f0ea0c34d165892331fada57a4db747ec81ecc276d2b548a3897", "state": "done", "event": "form-1"}], "calculations": [], "sources": {"fields": ["member.branch", "member.card_number"], "facts": ["8", "4"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": ["c"], "calculations": [], "router": "c"}, "router": {"effect": "e1-1", "state": {"met": ["member-known"], "ruled_out": []}, "receipt": {"vazhi": "receipt/1", "rule": "2", "graph": "sha256:d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db", "table": "sha256:1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4", "state": {"met": ["member-known"], "ruled_out": []}, "unavailable": [], "policy": "listed", "list": []}, "list": []}, "agreements": [{"agreement": "cloud-chat", "chat": ["chat-1"], "text": "sha256:df71accff127d75b2ce68beadeafe64a1a75ecd0cd411c26088a131594e8ffbb", "destinations": [{"id": "cloud-model", "party": "provider", "retention": "30"}], "event": "agree-2", "time": "2027-01-02T09:02:00Z"}]}},
+  "records": [{"json": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-3", "type": "member-form", "sequence": "3"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-4", "type": "member-form", "sequence": "4"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-5", "type": "member-form", "sequence": "5"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-6", "type": "member-form", "sequence": "6"}, "from": []}}],
+  "last": {"text": "9"},
+  "time": {"text": "2027-01-03 08:30"},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "restore-copy",
+  "expected": {"status": "refused", "reason": "invalid-restore-input", "input": "time"}
+}

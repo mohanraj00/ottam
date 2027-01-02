@@ -1,0 +1,14 @@
+{
+  "id": "restore-state-json",
+  "clauses": ["SL-12"],
+  "title": "The state is not JSON.",
+  "operation": "restore",
+  "cause": {"text": "restore"},
+  "state": {"text": "{"},
+  "records": [{"json": {"ottam": "record/3", "event": {"id": "form-1", "type": "member-form", "sequence": "1"}, "from": ["member.branch"]}}, {"json": {"ottam": "record/3", "event": {"id": "form-2", "type": "member-form", "sequence": "2"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-3", "type": "member-form", "sequence": "3"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-4", "type": "member-form", "sequence": "4"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-5", "type": "member-form", "sequence": "5"}, "from": []}}, {"json": {"ottam": "record/3", "event": {"id": "form-6", "type": "member-form", "sequence": "6"}, "from": []}}],
+  "last": {"text": "9"},
+  "time": {"text": "2027-01-03T08:30:00Z"},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "restore-copy",
+  "expected": {"status": "refused", "reason": "invalid-state", "input": "state"}
+}

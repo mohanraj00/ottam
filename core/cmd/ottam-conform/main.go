@@ -34,6 +34,7 @@ type call struct {
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
 	Key, After, Sourced, Calculations, Services, Last, View, Edit       *[]byte
 	Rules, Text, Call, Sources, Output, Record, Store, Mark, Content    *[]byte
+	Cause, Time                                                         *[]byte
 	Files, Events, Records, Keys, Queued, Starts                        *[][]byte
 	StartKeys                                                           *[][]byte `json:"start_keys"`
 }
@@ -66,7 +67,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text, c.Call, c.Sources, c.Output, c.Record, c.Store, c.Mark, c.Content}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text, c.Call, c.Sources, c.Output, c.Record, c.Store, c.Mark, c.Content, c.Cause, c.Time}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	later := c.Queued != nil || c.Starts != nil || c.StartKeys != nil // Only for the operations of section 19.
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
@@ -194,6 +195,11 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, err
 		}
 		return core.CheckSeal(string(*c.Store), *c.Key, core.Mark{Queue: number(mark.Queue), Passes: number(mark.Passes), Sent: number(mark.Sent)}, content), nil
+	case "restore":
+		if c.Cause == nil || c.State == nil || c.Records == nil || c.Last == nil || c.Time == nil || c.Key == nil {
+			return core.Result{}, fault
+		}
+		return core.Restore(string(*c.Cause), *c.State, *c.Records, string(*c.Last), string(*c.Time), *c.Key), nil
 	case "withdraw":
 		if c.Declaration == nil || c.Graph == nil || c.Table == nil || c.State == nil || c.Event == nil || c.Records == nil || c.Queued == nil || c.Key == nil {
 			return core.Result{}, fault

@@ -59,7 +59,7 @@ func IsWithdrawal(event []byte) bool {
 	return ok
 }
 
-// startRecord is a start record (G-7).
+// startRecord is a start record of a withdrawal (G-7) or of a restore (SL-13).
 type startRecord struct {
 	full     value
 	sequence int
@@ -67,16 +67,27 @@ type startRecord struct {
 	state    *state
 }
 
-// readStart reads a start record and checks its form (G-7). It does not check the tag.
+// readStart reads a start record and checks its form (G-7, SL-13). It does not check the tag.
 func readStart(v value) (startRecord, bool) {
 	named, _ := v.get("event")
 	parts, _ := v.get("erased")
 	held, _ := v.get("state")
-	if !isObject(v, "ottam", "event", "erased", "state", "tag") || v.text("ottam") != "start/1" || !eventMember(named) ||
-		!hasPrefix(named.text("id"), withdrawPrefix) || named.text("type") != withdrawType || parts.kind != kindArray || !isTag(v.text("tag")) {
+	restored := v.text("ottam") == restoreMarker
+	if restored {
+		if !isObject(v, "ottam", "cause", "time", "before", "sequence", "erased", "state", "tag") || !isCause(v.text("cause")) || !isTime(v.text("time")) {
+			return startRecord{}, false
+		}
+	} else if !isObject(v, "ottam", "event", "erased", "state", "tag") || v.text("ottam") != "start/1" || !eventMember(named) ||
+		!hasPrefix(named.text("id"), withdrawPrefix) || named.text("type") != withdrawType {
+		return startRecord{}, false
+	}
+	if parts.kind != kindArray || !isTag(v.text("tag")) {
 		return startRecord{}, false
 	}
 	r := startRecord{full: v}
+	if restored {
+		named = v
+	}
 	r.sequence, _ = count(named.text("sequence"))
 	end := -1 // The last sequence of the part before. A gap of one sequence or more follows it.
 	for _, part := range parts.items {
@@ -91,9 +102,11 @@ func readStart(v value) (startRecord, bool) {
 	if !ok || held.text("ottam") != "state/2" || s.sequence != r.sequence {
 		return startRecord{}, false
 	}
+	r.state, s.sourced = s, true
+	if restored {
+		return r, r.restored()
+	}
 	s.each(func(from *set) { ok = ok && !from.all })
-	r.state = s
-	s.sourced = true
 	return r, ok
 }
 
@@ -173,7 +186,14 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 	if sequence != s.sequence+1 {
 		return refuse("out-of-order", "event").result()
 	}
-	erase, erased, ok := erasedBy(field, records, s.sequence)
+	erase, erased, ok := erasedBy(records, s.sequence, func(from value) bool {
+		return from.str == "all" || slices.Contains(texts(from), field)
+	}, func(start startRecord) bool {
+		all := false // Only the state of a restore can have the set all (SL-13).
+		start.state.each(func(from *set) { all = all || from.all })
+		_, named := start.state.names.at[field]
+		return all || named
+	})
 	if !ok {
 		return refuse("invalid-withdrawal-input", "records").result()
 	}
@@ -190,12 +210,9 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 	}
 	p.withdraw(field)
 	r := Result{Status: "ok", Effects: [][]byte{}, Erase: append(erase, sequence)}
-	parts, effects, erases, events := arr(), arr(), arr(), arr()
-	for _, part := range erased {
-		parts.items = append(parts.items, obj("first", countText(part[0]), "last", countText(part[1])))
-	}
+	effects, erases, events := arr(), arr(), arr()
 	state := s.json()
-	start := obj("ottam", "start/1", "event", obj("id", p.e.id, "type", withdrawType, "sequence", countText(sequence)), "erased", parts, "state", state)
+	start := obj("ottam", "start/1", "event", obj("id", p.e.id, "type", withdrawType, "sequence", countText(sequence)), "erased", erasedParts(erased), "state", state)
 	start = start.with("tag", str(startTag(key, start)))
 	r.State, r.Start = state.json(), start.json()
 	for _, e := range p.made {
@@ -211,16 +228,28 @@ func Withdraw(declaration, graph, table, held, queuedEvent []byte, records, queu
 	return r
 }
 
+// erasedParts gives the member erased of a start record (G-7).
+func erasedParts(erased [][2]int) value {
+	parts := arr()
+	for _, part := range erased {
+		parts.items = append(parts.items, obj("first", countText(part[0]), "last", countText(part[1])))
+	}
+	return parts
+}
+
 // erasedBy checks the records (G-4, check 5). It gives the sequences of the affected records (G-6) and the parts of
-// erased of the new start record (G-7).
-func erasedBy(field string, records [][]byte, last int) (erase []int, erased [][2]int, ok bool) {
+// erased of the new start record (G-7). pass tells if a record/3 with this from is affected, and start tells it for a start
+// record.
+func erasedBy(records [][]byte, last int, pass func(from value) bool, start func(startRecord) bool) (erase []int, erased [][2]int, ok bool) {
 	var present []int
 	var starts []startRecord
 	stays := map[int]bool{}
 	for _, data := range records {
 		v, err := readJSON(data)
 		named, _ := v.get("event")
-		if err != nil || v.kind != kindObject || !isString(v, "ottam") || !eventMember(named) {
+		if v.text("ottam") == restoreMarker {
+			named = v
+		} else if err != nil || v.kind != kindObject || !isString(v, "ottam") || !eventMember(named) {
 			return nil, nil, false
 		}
 		sequence, _ := count(named.text("sequence"))
@@ -232,14 +261,14 @@ func erasedBy(field string, records [][]byte, last int) (erase []int, erased [][
 			if !has || !fromShape(from) {
 				return nil, nil, false
 			}
-			affected = from.str == "all" || slices.Contains(texts(from), field)
-		case "start/1":
-			start, ok := readStart(v)
+			affected = pass(from)
+		case "start/1", restoreMarker:
+			read, ok := readStart(v)
 			if !ok {
 				return nil, nil, false
 			}
-			_, affected = start.state.names.at[field]
-			starts = append(starts, start)
+			affected = start(read)
+			starts = append(starts, read)
 		default:
 			return nil, nil, false
 		}
