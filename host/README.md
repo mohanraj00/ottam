@@ -286,6 +286,24 @@ A model can get the items with the member `lists` of a text of a function (CX-12
 - Name only the fields that the model needs. If the list of a person is too long for the limit, `Context` gives `context-part-too-large`, and the page shows the fixed text.
 - A model writes a value of an item in its own words, and ottam does not check it. Show the exact values in a view.
 
+## Keep the agreements of the person
+
+Some uses of data need the agreement of the person. The declaration names each destination and each agreement (section 29 of `SPEC.md`), and the store keeps what the person agreed to. This form sends nothing. The disclosure gate of a later form reads the agreements.
+
+Send an event of the kind `agreement` after the person pressed the button for this agreement:
+
+```json
+{"id": "agree-1", "source": "desk-app", "type": "desk-agreement",
+ "data": {"agreement": "cloud-chat", "chat": ["chat-1"], "text": "sha256:<64 lowercase hex digits>"}}
+```
+
+- Show the text, and send the digest of exactly that text. After `agreement-text-changed`, show the present text and ask again.
+- Put the party and the retention of each destination into the text. Ottam cannot examine what a destination keeps.
+- Do not make the event from the words of a message or from the output of a model.
+- Give the person a button that withdraws the agreement: `{"agreement": "cloud-chat", "chat": ["chat-1"], "withdraw": "yes"}`. The data that went out does not come back. The text must say this before the person agrees.
+- Withdraw the agreement of a chat when the chat ends. The state has 256 agreements maximum.
+- Get the agreement to process data before you start the host. It has no event, because the store does not exist at that time.
+
 ## Withdraw a value
 
 A person can take back a value that they gave. `Host.Withdraw` puts the withdrawal of one field in the queue. In its turn, the host erases each value of the field, each fact that was made from it, and each event and record that it reached (section 19). Check the person before this call. Do not call it from a script or for a model.

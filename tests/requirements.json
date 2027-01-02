@@ -607,6 +607,13 @@
         "reason": "A component is code of the application. Ottam gives the values of a view and takes an edit, and it does not see the page. The clause has four more duties of the page: when it shows an edit as saved, what it shows after a refusal, the action of the person for a confirmation, and the drafts."
       }
     },
+    "AG-8": {
+      "duty": {
+        "party": "application",
+        "text": "It MUST send the event only after an action of the person for this agreement.",
+        "reason": "The page is code of the application, and ottam gets only the event. The clause has more duties of the page: the exact text with each destination, a new text after a change of the terms, a withdrawal at all times, and the agreement that comes before the first event."
+      }
+    },
     "A-32": {
       "tests": [
         {"tier": "unit", "test": "host/selection_test.go::TestSelectedItem"}

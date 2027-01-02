@@ -1,0 +1,15 @@
+{
+  "id": "agreement-state-id",
+  "clauses": ["AG-5", "P-6"],
+  "title": "The ID of an agreement has a capital letter.",
+  "operation": "pass-3",
+  "declaration": {"file": "fixtures/desk-3-agreements.declaration.json", "sha256": "b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652"},
+  "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
+  "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
+  "state": {"json": {"ottam": "state/2", "sequence": "4", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "calculations": [], "sources": {"fields": ["member.branch"], "facts": ["8"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}, "agreements": [{"agreement": "Mail", "chat": [], "text": "sha256:59518b086e4dfebfd0428d784edc3b2e435a23fac809c368856e4c4e6d78edd6", "destinations": [{"id": "desk-server", "party": "operator", "retention": "0"}], "event": "agree-3"}]}},
+  "event": {"text": "{\"id\":\"agree-5\",\"source\":\"desk-app\",\"type\":\"desk-agreement\",\"time\":\"2027-01-02T09:05:00Z\",\"sequence\":\"5\",\"data\":{\"agreement\":\"keep-data\",\"chat\":[],\"text\":\"sha256:a7c18ca3a1e1ec06877eee2f4006af523226aa60f24215a358c41adf69b4bf02\"}}"},
+  "calls": {"json": []},
+  "key": {"base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="},
+  "pair": "agreement-given-between",
+  "expected": {"status": "refused", "reason": "invalid-state", "input": "state"}
+}

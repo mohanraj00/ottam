@@ -64,6 +64,8 @@ type declaration struct {
 
 	functions      []function // In the order of the declaration (CX-1).
 	passages       []passage  // In the order of the declaration (CX-1).
+	destinations   map[string]destination
+	agreements     map[string]agreement
 	passageSources map[string]passageSource
 
 	stepMeets map[string]string // The outcome that each step meets. Only in the third form.
@@ -74,7 +76,7 @@ var topParts = map[string]bool{"ottam": true, "version": true, "graph": true, "t
 	"fact_types": true, "needs": true, "tasks": true, "events": true, "policies": true}
 
 // thirdParts are the parts that only the third form has (D-11).
-var thirdParts = map[string]bool{"services": true, "views": true, "replies": true, "functions": true, "passages": true, "passage_sources": true}
+var thirdParts = map[string]bool{"services": true, "views": true, "replies": true, "functions": true, "passages": true, "passage_sources": true, "destinations": true, "agreements": true}
 
 var eventKinds = map[string]bool{"submission": true, "action": true, "suggestion": true, "timer": true}
 
@@ -270,7 +272,7 @@ func declarationShape(top value) bool {
 	if replies, has := top.get("replies"); has && (replies.kind != kindArray || slices.ContainsFunc(replies.items, func(t value) bool { return !textShape(t) })) {
 		return false
 	}
-	if !functionsShape(top) {
+	if !functionsShape(top) || !agreementsShape(top) {
 		return false
 	}
 	if third && (!isArray(top, "services") || !isArray(top, "views") || slices.ContainsFunc(top.list("views"), func(v value) bool { return !viewShape(v) })) {
@@ -346,7 +348,7 @@ func declarationIDs(top value) bool {
 			return false
 		}
 	}
-	if slices.ContainsFunc(top.list("replies"), func(t value) bool { return !textIDs(t) }) || !functionsIDs(top) {
+	if slices.ContainsFunc(top.list("replies"), func(t value) bool { return !textIDs(t) }) || !functionsIDs(top) || !agreementsIDs(top) {
 		return false
 	}
 	for _, t := range top.list("tasks") {
@@ -393,7 +395,7 @@ func unknownKind(top value) *refusal {
 		return refuseSubject("unknown-kind", "declaration", "task", id.id)
 	}
 	for _, e := range top.list("events") {
-		if !eventKinds[e.text("kind")] && !(slices.Contains([]string{"reply", "display", "period"}, e.text("kind")) && top.text("ottam") == thirdForm) {
+		if !eventKinds[e.text("kind")] && !(slices.Contains([]string{"reply", "display", "period", "agreement"}, e.text("kind")) && top.text("ottam") == thirdForm) {
 			id.add(e.text("type"))
 		}
 	}
@@ -555,7 +557,8 @@ func duplicate(top value) *refusal {
 		replyIDs = append(replyIDs, t.text("id"))
 		twiceInSlots(t, &first, &fields)
 	}
-	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources smallest
+	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources, destinations, agreements smallest
+	twiceInAgreements(top, &destinations, &agreements)
 	twiceInFunctions(top, &first, &fields, &reply, &functions, &passages, &sources)
 	twice(replyIDs, &reply)
 	twice(viewIDs, &shown)
@@ -569,7 +572,7 @@ func duplicate(top value) *refusal {
 		kind string
 		id   smallest
 	}{{"fact-type", first}, {"field", fields}, {"outcome", outcome}, {"task", tasks}, {"step", step}, {"event-type", eventType}, {"calculation", calc}, {"service", served}, {"view", shown}, {"text", reply},
-		{"function", functions}, {"passage", passages}, {"source", sources}} {
+		{"function", functions}, {"passage", passages}, {"source", sources}, {"destination", destinations}, {"agreement", agreements}} {
 		if found.id.found {
 			return refuseSubject("duplicate-id", "declaration", found.kind, found.id.id)
 		}
@@ -613,7 +616,7 @@ func inLimits(top value) bool {
 	if len(top.list("replies")) > maxReplyTexts || slices.ContainsFunc(top.list("replies"), func(t value) bool { return !textInLimits(t) }) {
 		return false
 	}
-	return len(top.list("calculations")) <= maxCalculations && len(top.list("services")) <= maxServices && len(top.list("views")) <= maxViews && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
+	return len(top.list("calculations")) <= maxCalculations && len(top.list("services")) <= maxServices && len(top.list("views")) <= maxViews && len(top.list("destinations")) <= maxDestinations && len(top.list("agreements")) <= maxAgreements && len(top.list("fact_types")) <= maxFactTypes && total <= maxFields && len(top.list("needs")) <= maxNeedRules &&
 		len(top.list("tasks")) <= maxTasks && len(top.list("events")) <= maxEventTypes
 }
 
@@ -747,6 +750,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		d.replies[r.id] = r // Check 11 refuses a second text with this ID.
 	}
 	numbers = d.readFunctions(top) && numbers
+	numbers = d.readAgreements(top) && numbers
 	tests := map[string][]itemTest{} // By the outcome of the need rule.
 	for _, n := range top.list("needs") {
 		for _, item := range n.list("items") {
@@ -998,7 +1002,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
 		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked},
 		{"unknown-reply-text", "text", faults.text}, {"unknown-source", "source", faults.source}, {"unknown-passage", "passage", faults.passage},
-		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}, {"slot-not-possible", "field", notSlot}} {
+		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}, {"slot-not-possible", "field", notSlot}, {"unknown-destination", "destination", d.unknownDestination()}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

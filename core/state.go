@@ -66,6 +66,7 @@ type state struct {
 	calcs         []calcState     // In the byte order of their IDs (M-3).
 	proofs        []proof         // In the byte order of the outcomes, then of the services (Q-5).
 	turns         []turn          // The last turns of the chats, in the order of their sequences (HT-3).
+	agreements    []agreed        // In the byte order of the agreements, then of the chats (AG-5).
 	removed       []input         // The next revision of each field whose fact a group removed (A-21).
 	unknown       []unknownAnswer // The fields with the answer "I do not know" (A-25).
 	items         []item          // The items of the person, in the byte order of the addresses (A-30).
@@ -241,6 +242,10 @@ func readState(data []byte, f form) (*state, bool) {
 	if hasTurns && sourced {
 		members = append(members, "turns")
 	}
+	agreements, hasAgreements := v.get("agreements")
+	if hasAgreements && sourced {
+		members = append(members, "agreements")
+	}
 	if sourced {
 		members = append(members, "sources")
 	}
@@ -392,7 +397,7 @@ func readState(data []byte, f form) (*state, bool) {
 			return nil, false
 		}
 	}
-	if !s.readProofs(proofs, hasProofs) || (hasTurns && !s.readTurns(turns)) {
+	if !s.readProofs(proofs, hasProofs) || (hasTurns && !s.readTurns(turns)) || (hasAgreements && !s.readAgreed(agreements)) {
 		return nil, false
 	}
 	if hasRouter {
@@ -621,6 +626,9 @@ func (s *state) json() value {
 			turns.items = append(turns.items, t.json())
 		}
 		v = v.with("turns", turns)
+	}
+	if len(s.agreements) > 0 {
+		v = v.with("agreements", s.agreedList())
 	}
 	if len(s.removed) > 0 {
 		removed := arr()
