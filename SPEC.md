@@ -2782,12 +2782,15 @@ An accepted event goes to the listeners of its type. The pass changes no other p
 | `text` | The digest of the text that the person read |
 | `destinations` | The destinations of the agreement as the declaration of the pass had them, in the byte order of their IDs: an array of 0 to 64 objects with the members of AG-1, in which no ID is two times |
 | `event` | The ID of the event with which the person gave the agreement |
+| `time` | The time of that event, in the form of N-7 |
 
 Thus the state shows the terms to which the person agreed. A later declaration can have a different text, party or retention with the same IDs, and a comparison with the entry finds this. The entries have the byte order of the agreements. For one agreement, they have the byte order of the chats, and an entry with no chat is the first one. Two entries MUST NOT have the same agreement and the same chat, and the state has 256 entries maximum. A state with a different form is refused with `invalid-state`.
 
 **AG-6.** The record of the pass MUST have the member `agreement`, an object with the members `agreement` and `chat` of the event, `answer`, the string `given` or `withdrawn`, and `result`, `accepted` or `refused`. A refused event also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `display`.
 
-**AG-7.** An agreement has no value of a field, so its event has the empty set (V-5), and its entry has no set in `sources`. A withdrawal of a value (section 19) changes no agreement and erases no event of this kind, unless a call of the same pass had the field. Thus the store can show after the withdrawal that the person agreed at that time. The withdrawal of an agreement erases no value.
+**AG-7.** An agreement has no value of a field, so its event has the empty set (V-5), and its entry has no set in `sources`. A withdrawal of a value (section 19) changes no agreement, and the withdrawal of an agreement erases no value.
+
+The record of the pass also has the needs, the proofs and the calculations after the pass, and a value of a field can reach them. Then `from` has that field (V-9), and the withdrawal of the field erases the record and the event of the agreement (G-6). Thus the entry of AG-5 is the receipt that stays: it has the text, the destinations, the event ID and the time. An agreement that the person withdrew has no entry, so the store possibly does not show it after the withdrawal of a value.
 
 **AG-8.** These are duties of the application:
 
@@ -2809,7 +2812,7 @@ The member reads the text in the chat `chat-1` and agrees. The application gives
 
 ```json
 {"agreement": "cloud-chat", "chat": ["chat-1"], "text": "sha256:<64 lowercase hex digits>",
- "destinations": [{"id": "cloud-model", "party": "provider", "retention": "30"}], "event": "agree-1"}
+ "destinations": [{"id": "cloud-model", "party": "provider", "retention": "30"}], "event": "agree-1", "time": "2027-01-02T09:01:00Z"}
 ```
 
 The record has the member `{"agreement": "cloud-chat", "chat": ["chat-1"], "answer": "given", "result": "accepted"}`. In the chat `chat-2`, the person agrees again, because this agreement is for one chat.

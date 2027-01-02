@@ -34,9 +34,9 @@ type agreement struct {
 
 // agreed is an agreement that the person gave (AG-5).
 type agreed struct {
-	agreement, text, event string
-	chat                   []string // Empty, or the ID of one chat.
-	destinations           []destination
+	agreement, text, event, time string
+	chat                         []string // Empty, or the ID of one chat.
+	destinations                 []destination
 }
 
 // key gives the place of an entry. No ID has a zero byte, so an entry with no chat is the first one.
@@ -145,7 +145,7 @@ func (p *pass) agree() bool {
 		case !held && len(p.s.agreements) >= maxAgreed:
 			code = "agreement-limit"
 		default:
-			entry := agreed{agreement: id, chat: chat, text: declared.text, event: p.e.id}
+			entry := agreed{agreement: id, chat: chat, text: declared.text, event: p.e.id, time: p.e.full.text("time")}
 			for _, name := range declared.destinations {
 				entry.destinations = append(entry.destinations, p.d.destinations[name])
 			}
@@ -173,11 +173,11 @@ func (s *state) readAgreed(list value) bool {
 	var keys []string
 	for _, v := range list.items {
 		destinations, _ := v.get("destinations")
-		if !isObject(v, "agreement", "chat", "text", "destinations", "event") || !isIDMember(v, "agreement") || !isIDMember(v, "event") || !chatShape(v) ||
-			!isString(v, "text") || !isDigest(v.text("text")) || !listOfObjects(destinations, destinationShape) || len(destinations.items) > maxDestinations {
+		if !isObject(v, "agreement", "chat", "text", "destinations", "event", "time") || !isIDMember(v, "agreement") || !isIDMember(v, "event") || !chatShape(v) ||
+			!isString(v, "text") || !isDigest(v.text("text")) || !isString(v, "time") || !isTime(v.text("time")) || !listOfObjects(destinations, destinationShape) || len(destinations.items) > maxDestinations {
 			return false
 		}
-		a := agreed{agreement: v.text("agreement"), chat: texts(value{items: v.list("chat")}), text: v.text("text"), event: v.text("event")}
+		a := agreed{agreement: v.text("agreement"), chat: texts(value{items: v.list("chat")}), text: v.text("text"), event: v.text("event"), time: v.text("time")}
 		var ids []string
 		for _, t := range destinations.items {
 			if _, ok := count(t.text("retention")); !ok || !isID(t.text("id")) {
@@ -201,7 +201,7 @@ func (s *state) agreedList() value {
 		for _, t := range a.destinations {
 			destinations.items = append(destinations.items, t.json())
 		}
-		out.items = append(out.items, obj("agreement", a.agreement, "chat", strs(a.chat), "text", a.text, "destinations", destinations, "event", a.event))
+		out.items = append(out.items, obj("agreement", a.agreement, "chat", strs(a.chat), "text", a.text, "destinations", destinations, "event", a.event, "time", a.time))
 	}
 	return out
 }

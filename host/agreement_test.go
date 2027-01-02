@@ -41,15 +41,10 @@ func TestAgreement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := false
 	for _, r := range records {
 		if strings.Contains(string(r.Bytes), `"member-form"`) {
 			t.Fatalf("the store has the form with the branch: %s", r.Bytes)
 		}
-		kept = kept || strings.Contains(string(r.Bytes), `"id":"agree-1"`)
-	}
-	if !kept {
-		t.Fatal("the store does not have the event of the agreement")
 	}
 	agree("agree-2", `"withdraw": "yes"`)
 	if held := state(); strings.Contains(held, "cloud-chat") {

@@ -301,6 +301,7 @@ Send an event of the kind `agreement` after the person pressed the button for th
 - Put the party and the retention of each destination into the text. Ottam cannot examine what a destination keeps.
 - Do not make the event from the words of a message or from the output of a model.
 - Give the person a button that withdraws the agreement: `{"agreement": "cloud-chat", "chat": ["chat-1"], "withdraw": "yes"}`. The data that went out does not come back. The text must say this before the person agrees.
+- The entry in the state is the receipt that stays. The withdrawal of a value can erase the event and the pass record of an agreement, because the record also tells the needs that are met.
 - Withdraw the agreement of a chat when the chat ends. The state has 256 agreements maximum.
 - Get the agreement to process data before you start the host. It has no event, because the store does not exist at that time.
 
