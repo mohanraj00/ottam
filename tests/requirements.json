@@ -745,6 +745,13 @@
         "reason": "No part of this form sends a request to a remote model, so no test can observe the clause. The clause has more duties: the operation release immediately before the sending, no repeat of a request with no answer, and a notice to the person before the first request of a session with a store in memory."
       }
     },
+    "SL-6": {
+      "duty": {
+        "party": "application",
+        "text": "The application MUST keep the seal key and the mark outside the store and outside each copy of the store.",
+        "reason": "The application has the key and the place for it, and ottam cannot see that place. The clause has more duties: the key goes into no log, no telemetry and no record, and the application does not tell the person that the seal protects more than the clause says."
+      }
+    },
     "DS-5": {
       "tests": [
         {"tier": "unit", "test": "host/display_test.go::TestDisplay"},

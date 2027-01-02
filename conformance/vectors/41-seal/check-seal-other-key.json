@@ -1,0 +1,12 @@
+{
+  "id": "check-seal-other-key",
+  "clauses": ["SL-4"],
+  "title": "The content has the tags of a different key.",
+  "operation": "check-seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "mark": {"json": {"queue": "1", "passes": "1", "sent": "1"}},
+  "content": {"json": {"progress": {"queue": "1", "passes": "1", "effects": "1", "sent": "1", "records": "5", "tag": "hmac-sha256:5bb6f15ebeb8d65bc7ee72aab0ae11b0936efb3318beb841ee5fd81f9e1cbfb8"}, "ids": [{"id": "form-1", "tag": "hmac-sha256:c8e2746bbcf6957fc8241bf688a459130dcbdb41d15ff2b38c6c346860f63ad1"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": "ZXZlbnQgMS0x", "tag": "hmac-sha256:3e74a8aee38b03e3f0b64080c5b31344f40d6677c85874e4d50b10a13f957270"}, {"kind": "pass", "sequence": "1", "number": "1", "bytes": "cGFzcyAxLTE=", "tag": "hmac-sha256:b2b4fdc514a0b2dccd2e8a7a3ca3e98e42d32c8c5202c17d5d212f8373c073a4"}, {"kind": "key", "sequence": "1", "number": "1", "bytes": "a2V5IDEtMQ==", "tag": "hmac-sha256:32f71350bbaf560ed43e05a4d103c872953f642e89bf0f9be0dccb40bfb27b11"}, {"kind": "state", "sequence": "1", "number": "1", "bytes": "eyJicmFuY2giOiAiV2VzdCJ9", "tag": "hmac-sha256:b3b6841ed69225eaeadf60611c384a28b8632df0360d032c5d5f089835cbda2a"}, {"kind": "effect", "sequence": "1", "number": "1", "bytes": "ZWZmZWN0IDEtMQ==", "tag": "hmac-sha256:8f0aabc47bddc6ec305bdc33045c4cb08e2a93001a9c6a63e3a15ba30885afe7"}]}},
+  "pair": "check-seal-one",
+  "expected": {"status": "refused", "reason": "store-changed", "input": "content"}
+}

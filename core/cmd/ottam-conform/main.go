@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 
 	"github.com/mohanraj00/ottam/core"
 )
@@ -32,7 +33,7 @@ type call struct {
 	Operation                                                           string
 	Activation, Declaration, Graph, Table, Scripts, State, Event, Calls *[]byte
 	Key, After, Sourced, Calculations, Services, Last, View, Edit       *[]byte
-	Rules, Text, Call, Sources, Output, Record                          *[]byte
+	Rules, Text, Call, Sources, Output, Record, Store, Mark, Content    *[]byte
 	Files, Events, Records, Keys, Queued, Starts                        *[][]byte
 	StartKeys                                                           *[][]byte `json:"start_keys"`
 }
@@ -65,7 +66,7 @@ func run(in io.Reader, out io.Writer) error {
 
 // operate does the operation of the call. The call must have exactly the inputs of its operation.
 func operate(c call) (core.Result, error) {
-	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text, c.Call, c.Sources, c.Output, c.Record}
+	single := []*[]byte{c.Activation, c.Declaration, c.Graph, c.Table, c.Scripts, c.State, c.Event, c.Calls, c.Key, c.After, c.Sourced, c.Calculations, c.Services, c.Last, c.View, c.Edit, c.Rules, c.Text, c.Call, c.Sources, c.Output, c.Record, c.Store, c.Mark, c.Content}
 	lists := []*[][]byte{c.Files, c.Events, c.Records}
 	later := c.Queued != nil || c.Starts != nil || c.StartKeys != nil // Only for the operations of section 19.
 	// exact tells if the call has exactly the wanted inputs. The names are in the order of single.
@@ -177,6 +178,22 @@ func operate(c call) (core.Result, error) {
 			return core.Result{}, fault
 		}
 		return core.Pass3JSON(*c.Declaration, *c.Graph, *c.Table, *c.State, *c.Event, *c.Calls, *c.Key), nil
+	case "seal", "check-seal":
+		if c.Operation == "seal" && !exact(c.Store, c.Key, c.Content) || c.Operation == "check-seal" && !exact(c.Store, c.Key, c.Mark, c.Content) {
+			return core.Result{}, fault
+		}
+		content, err := readContent(*c.Content)
+		if err != nil {
+			return core.Result{}, err
+		}
+		if c.Operation == "seal" {
+			return core.Seal(string(*c.Store), *c.Key, content), nil
+		}
+		var mark struct{ Queue, Passes, Sent string }
+		if err := strict(*c.Mark, &mark); err != nil {
+			return core.Result{}, err
+		}
+		return core.CheckSeal(string(*c.Store), *c.Key, core.Mark{Queue: number(mark.Queue), Passes: number(mark.Passes), Sent: number(mark.Sent)}, content), nil
 	case "withdraw":
 		if c.Declaration == nil || c.Graph == nil || c.Table == nil || c.State == nil || c.Event == nil || c.Records == nil || c.Queued == nil || c.Key == nil {
 			return core.Result{}, fault
@@ -215,4 +232,44 @@ func operate(c call) (core.Result, error) {
 		return core.Replay(*c.Files, *c.Events, *c.Records), nil
 	}
 	return core.Result{}, fmt.Errorf("the operation %q is not an operation of the core", c.Operation)
+}
+
+// strict reads one JSON value with no unknown member.
+func strict(data []byte, v any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(v)
+}
+
+// number gives the value of a count (N-5), or -1, which is not a count.
+func number(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil || strconv.Itoa(n) != s {
+		return -1
+	}
+	return n
+}
+
+// readContent reads the content of a store for the operations of section 31. The bytes of a record are a base64 string.
+func readContent(data []byte) (core.Content, error) {
+	var in struct {
+		Progress struct{ Queue, Passes, Effects, Sent, Records, Tag string }
+		IDs      []struct{ ID, Tag string }
+		Records  []struct {
+			Kind, Sequence, Number, Tag string
+			Bytes                       []byte
+		}
+	}
+	if err := strict(data, &in); err != nil {
+		return core.Content{}, err
+	}
+	p := in.Progress
+	c := core.Content{Queue: number(p.Queue), Passes: number(p.Passes), Effects: number(p.Effects), Sent: number(p.Sent), Count: number(p.Records), Tag: p.Tag}
+	for _, one := range in.IDs {
+		c.IDs = append(c.IDs, core.SealedID{ID: one.ID, Tag: one.Tag})
+	}
+	for _, r := range in.Records {
+		c.Records = append(c.Records, core.SealedRecord{Kind: r.Kind, Sequence: number(r.Sequence), Number: number(r.Number), Bytes: r.Bytes, Tag: r.Tag})
+	}
+	return c, nil
 }

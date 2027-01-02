@@ -1,0 +1,12 @@
+{
+  "id": "check-seal-old-empty",
+  "clauses": ["SL-4"],
+  "title": "An empty store in place of a store with data. Each tag is correct.",
+  "operation": "check-seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "mark": {"json": {"queue": "1", "passes": "0", "sent": "0"}},
+  "content": {"json": {"progress": {"queue": "0", "passes": "0", "effects": "0", "sent": "0", "records": "0", "tag": "hmac-sha256:e048cfd5124581c774f936ff2638b49d2ad904197dc6386d5a108e3a8d5bf930"}, "ids": [], "records": []}},
+  "pair": "check-seal-empty",
+  "expected": {"status": "refused", "reason": "store-old", "input": "content"}
+}

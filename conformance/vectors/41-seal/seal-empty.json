@@ -1,0 +1,10 @@
+{
+  "id": "seal-empty",
+  "clauses": ["SL-2", "SL-3"],
+  "title": "A new store. The progress has the number 0 five times.",
+  "operation": "seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "content": {"json": {"progress": {"queue": "0", "passes": "0", "effects": "0", "sent": "0", "records": "0"}, "ids": [], "records": []}},
+  "expected": {"status": "ok", "progress": "hmac-sha256:e048cfd5124581c774f936ff2638b49d2ad904197dc6386d5a108e3a8d5bf930", "ids": [], "records": []}
+}

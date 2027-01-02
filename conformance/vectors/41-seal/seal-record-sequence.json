@@ -1,0 +1,11 @@
+{
+  "id": "seal-record-sequence",
+  "clauses": ["SL-3"],
+  "title": "The sequence of a record does not have its form.",
+  "operation": "seal",
+  "store": {"text": "desk-member-1"},
+  "key": {"base64": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8="},
+  "content": {"json": {"progress": {"queue": "1", "passes": "1", "effects": "1", "sent": "1", "records": "5"}, "ids": [{"id": "form-1"}], "records": [{"kind": "event", "sequence": "1", "number": "1", "bytes": "ZXZlbnQgMS0x"}, {"kind": "pass", "sequence": "-1", "number": "1", "bytes": "cGFzcyAxLTE="}, {"kind": "key", "sequence": "1", "number": "1", "bytes": "a2V5IDEtMQ=="}, {"kind": "state", "sequence": "1", "number": "1", "bytes": "eyJicmFuY2giOiAiV2VzdCJ9"}, {"kind": "effect", "sequence": "1", "number": "1", "bytes": "ZWZmZWN0IDEtMQ=="}]}},
+  "pair": "seal-record",
+  "expected": {"status": "refused", "reason": "invalid-seal-input", "input": "content"}
+}
