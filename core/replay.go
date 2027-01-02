@@ -79,7 +79,7 @@ func recordShape(v value, f form) bool {
 		if _, has := v.get("check_failures"); has && !eachObject(v, "check_failures", "field", "code") {
 			return false
 		}
-		if list, has := v.get("calculations"); has && !calcListShape(list, false) {
+		if list, has := v.get("calculations"); has && !calcListShape(list, false, f.third) {
 			return false
 		}
 		always, marker = append(slices.Clone(recordAlways), "event_tag"), "record/2"

@@ -23,11 +23,13 @@ type input struct {
 type calcState struct {
 	id, declaration, status string
 	inputs                  []input
+	lists                   []calcItems // Only for a calculation with lists (M-12).
 	marks                   []mark
 	effect                  string // Only with the status waiting or current.
 	value                   string // Only with the status current.
 	code                    string // Only with the status failed.
 	field                   string // Only with the code calculation-input-missing.
+	list                    string // Only with the code calculation-list-not-complete.
 	from                    set    // The sources of the result. Each mark has its own set (V-2).
 }
 
@@ -47,7 +49,7 @@ func (p *pass) waiting(effect string) *calcState {
 func (p *pass) selects(c calculation) bool {
 	held := p.s.calcOf(c.id)
 	inputs, _, _, _ := p.inputs(c)
-	return held == nil || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || (held.status == "waiting" && held.effect == "")
+	return held == nil || held.declaration != p.d.digest || !slices.Equal(held.inputs, inputs) || !sameItems(held.lists, p.s.itemsRead(c)) || (held.status == "waiting" && held.effect == "")
 }
 
 // calculate starts each calculation that M-4 selects, and applies the marks of the pass
@@ -62,17 +64,20 @@ func (p *pass) calculate() {
 		}
 		if p.selects(c) {
 			inputs, values, from, missing := p.inputs(c)
-			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, marks: held.marks}
+			held = calcState{id: c.id, declaration: p.d.digest, inputs: inputs, lists: p.s.itemsRead(c), marks: held.marks}
 			if missing != "" {
 				held.fail("calculation-input-missing")
 				held.field = missing
 				p.codes = append(p.codes, held.code)
+			} else if held.list = p.s.notConfirmed(c); held.list != "" {
+				held.fail("calculation-list-not-complete")
+				p.codes = append(p.codes, held.code)
 			} else {
-				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values), from: from})
+				p.effect(effect{kind: "calculate", request: calculationRequest(c.id, c.digest, values, held.lists), from: from})
 				held.status, held.effect, held.from = "waiting", p.made[len(p.made)-1].id, from
 			}
 		}
-		held.marks = marksAfter(c, held.marks, p.offers)
+		held.marks = marksAfter(p.s.readPaths(c), held.marks, p.offers)
 		calcs = append(calcs, held)
 	}
 	p.s.calcs = calcs
@@ -81,18 +86,33 @@ func (p *pass) calculate() {
 // CalculationInput is one input of a calculation: a field, the revision of its fact and the value (M-4).
 type CalculationInput struct{ Field, Revision, Value string }
 
+// CalculationList is a list that a calculation reads: the type, yes or no for a complete list, and the addresses of
+// the items in byte order (M-12).
+type CalculationList struct {
+	Type, Complete string
+	Items          []string
+}
+
 // CalculationRequest gives the bytes of the request of a calculate effect (M-4). The inputs have the byte
-// order of their fields. A check of a current result needs the same bytes as the first call (M-9).
-func CalculationRequest(id, digest string, inputs []CalculationInput) []byte {
+// order of their fields, and the lists have the byte order of their types. A check of a current result needs the same bytes as the first call (M-9).
+func CalculationRequest(id, digest string, inputs []CalculationInput, lists ...CalculationList) []byte {
 	values := arr()
 	for _, in := range inputs {
 		values.items = append(values.items, obj("field", in.Field, "revision", in.Revision, "value", in.Value))
 	}
-	return calculationRequest(id, digest, values).json()
+	var read []calcItems
+	for _, l := range lists {
+		read = append(read, calcItems{typ: l.Type, complete: l.Complete == "yes", items: l.Items})
+	}
+	return calculationRequest(id, digest, values, read).json()
 }
 
-func calculationRequest(id, digest string, inputs value) value {
-	return obj("calculation", id, "digest", digest, "inputs", inputs)
+func calculationRequest(id, digest string, inputs value, lists []calcItems) value {
+	request := obj("calculation", id, "digest", digest, "inputs", inputs)
+	if len(lists) > 0 {
+		request = request.with("lists", itemsValue(lists))
+	}
+	return request
 }
 
 // inputs gives the facts of the fields of a calculation, their values for the request, the union of their sets, and
@@ -100,7 +120,7 @@ func calculationRequest(id, digest string, inputs value) value {
 func (p *pass) inputs(c calculation) (inputs []input, values value, from set, missing string) {
 	var sets []set
 	values = arr()
-	for _, path := range c.fields {
+	for _, path := range p.s.readPaths(c) {
 		at := slices.IndexFunc(p.s.facts, func(f fact) bool { return f.field == path })
 		if at < 0 {
 			if missing == "" {
@@ -115,14 +135,15 @@ func (p *pass) inputs(c calculation) (inputs []input, values value, from set, mi
 	return inputs, values, union(sets...), missing
 }
 
-// marksAfter gives the marks of a calculation after the offers of a pass, in the byte order of the fields.
-func marksAfter(c calculation, marks, offers []mark) []mark {
+// marksAfter gives the marks of a calculation after the offers of a pass, in the byte order of the paths that the
+// calculation reads.
+func marksAfter(paths []string, marks, offers []mark) []mark {
 	last := map[string]mark{}
 	for _, m := range slices.Concat(marks, offers) {
 		last[m.field] = m
 	}
 	var out []mark
-	for _, path := range c.fields {
+	for _, path := range paths {
 		if m := last[path]; m.code != "" {
 			out = append(out, m)
 		}
@@ -154,6 +175,12 @@ func calcList(calcs []calcState, values bool) value {
 		if c.field != "" {
 			v = v.with("field", str(c.field))
 		}
+		if len(c.lists) > 0 {
+			v = v.with("lists", itemsValue(c.lists))
+		}
+		if c.list != "" {
+			v = v.with("list", str(c.list))
+		}
 		out.items = append(out.items, v)
 	}
 	return out
@@ -175,6 +202,8 @@ func calcMembers(v value, values bool) (names []string, ok bool) {
 		switch v.text("code") {
 		case "calculation-input-missing":
 			return append(names, "code", "field"), true
+		case "calculation-list-not-complete":
+			return append(names, "code", "lists", "list"), true
 		case "calculation-failed", "invalid-result":
 			return append(names, "code"), true
 		}
@@ -182,15 +211,22 @@ func calcMembers(v value, values bool) (names []string, ok bool) {
 	return nil, false
 }
 
-// calcShape tells if v is an entry of M-3, or of M-8 when values is false.
-func calcShape(v value, values bool) bool {
+// calcShape tells if v is an entry of M-3, or of M-8 when values is false. Only an entry of pass-3 can have lists (M-12).
+func calcShape(v value, values, third bool) bool {
 	names, ok := calcMembers(v, values)
+	lists, valid := readCalcItems(v)
+	if len(lists) > 0 && !slices.Contains(names, "lists") {
+		names = append(names, "lists")
+	}
+	if !valid || (len(lists) > 0 && !third) {
+		return false
+	}
 	if !ok || !isObject(v, names...) || !isIDMember(v, "id") || !isString(v, "declaration") || !isDigest(v.text("declaration")) ||
 		!revisionList(v, "inputs") || !eachObject(v, "marks", "field", "event", "code") {
 		return false
 	}
 	for _, name := range names {
-		if name != "inputs" && name != "marks" && !isString(v, name) {
+		if name != "inputs" && name != "marks" && name != "lists" && !isString(v, name) {
 			return false
 		}
 	}
@@ -199,18 +235,21 @@ func calcShape(v value, values bool) bool {
 			return false
 		}
 	}
-	if _, has := v.get("field"); has && !isFieldPath(v.text("field")) {
+	if _, has := v.get("field"); has && !readable(v.text("field"), lists) {
+		return false
+	}
+	if _, has := v.get("list"); has && !slices.ContainsFunc(lists, func(l calcItems) bool { return l.typ == v.text("list") && !l.complete }) {
 		return false
 	}
 	var fields, marked []string
 	for _, in := range v.list("inputs") {
-		if in.text("revision") == "0" {
+		if in.text("revision") == "0" || !readable(in.text("field"), lists) {
 			return false
 		}
 		fields = append(fields, in.text("field"))
 	}
 	for _, m := range v.list("marks") {
-		if !isFieldPath(m.text("field")) || !isID(m.text("event")) || !isID(m.text("code")) {
+		if !readable(m.text("field"), lists) || !isID(m.text("event")) || !isID(m.text("code")) {
 			return false
 		}
 		marked = append(marked, m.text("field"))
@@ -219,13 +258,13 @@ func calcShape(v value, values bool) bool {
 }
 
 // calcListShape tells if v is an array of these entries in the byte order of their IDs.
-func calcListShape(v value, values bool) bool {
+func calcListShape(v value, values, third bool) bool {
 	if v.kind != kindArray {
 		return false
 	}
 	var ids []string
 	for _, item := range v.items {
-		if !calcShape(item, values) {
+		if !calcShape(item, values, third) {
 			return false
 		}
 		ids = append(ids, item.text("id"))
@@ -234,13 +273,14 @@ func calcListShape(v value, values bool) bool {
 }
 
 // readCalcs reads the member calculations of a state (P-6, M-3).
-func (s *state) readCalcs(v value) bool {
-	if !calcListShape(v, true) {
+func (s *state) readCalcs(v value, third bool) bool {
+	if !calcListShape(v, true, third) {
 		return false
 	}
 	for _, item := range v.items {
 		c := calcState{id: item.text("id"), declaration: item.text("declaration"), status: item.text("status"), effect: item.text("effect"),
-			value: item.text("value"), code: item.text("code"), field: item.text("field")}
+			value: item.text("value"), code: item.text("code"), field: item.text("field"), list: item.text("list")}
+		c.lists, _ = readCalcItems(item)
 		for _, in := range item.list("inputs") {
 			revision, _ := count(in.text("revision"))
 			c.inputs = append(c.inputs, input{field: in.text("field"), revision: revision})

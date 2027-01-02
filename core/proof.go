@@ -101,7 +101,7 @@ func (p *pass) decided(rule needRule) bool {
 	}
 	at := slices.IndexFunc(p.d.calcs, func(o calculation) bool { return o.id == rule.calculation })
 	inputs, _, _, _ := p.inputs(p.d.calcs[at])
-	return slices.Equal(c.inputs, inputs)
+	return slices.Equal(c.inputs, inputs) && sameItems(c.lists, p.s.itemsRead(p.d.calcs[at]))
 }
 
 // isDecision tells if a proof of the kind decided names the calculation (Q-15).

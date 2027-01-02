@@ -270,3 +270,59 @@ func Example_calculation() {
 	// current 7.00
 	// 7 passes equal, 2 calls, <nil>
 }
+
+// M-11 and M-12: a fee for each borrower of a complete list. The calculation runs again after each change of the list, and the
+// check of M-9 and the replay find no difference.
+func TestCalculationWithItems(t *testing.T) {
+	store, requests := &Memory{}, []string{}
+	c := proofDesk(t, store, (&counter{}).renew)
+	c.Declaration = fixture(t, "desk-3-item-calculations.declaration.json")
+	c.Activation = activation("1", c.Declaration)
+	c.DecideGroup = func([]byte) []byte { return []byte(`{"decision": "admit"}`) }
+	c.Calculations = map[string]Calculation{"borrower-fee": {Digest: "sha256:e631f6c2f0a7ada13e17c52efadb52871b4515ec85c4603c78305c7f04168ded", Run: func(request []byte) (string, error) {
+		requests = append(requests, string(request))
+		var in struct {
+			Inputs []struct{ Value string }
+			Lists  []struct {
+				Complete string
+				Items    []string
+			}
+		}
+		if err := json.Unmarshal(request, &in); err != nil || len(in.Lists) != 1 || in.Lists[0].Complete != "yes" || len(in.Lists[0].Items) != len(in.Inputs) {
+			return "", fmt.Errorf("the request is %s", request)
+		}
+		fee := 0
+		for _, i := range in.Inputs {
+			if i.Value < "2010" {
+				fee += 2
+			}
+		}
+		return fmt.Sprintf("%d.00", fee), nil
+	}}}
+	h := start(t, c)
+	send := func(id, changes, want string, calls int) {
+		t.Helper()
+		submit(t, h, fmt.Sprintf(`{"id": %q, "source": "desk-app", "type": "member-form", "data": {"group": [%s], "checks": []}}`, id, changes), "queued")
+		if err := h.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := shownPrice(t, h); got != want || len(requests) != calls {
+			t.Fatalf("after %s, the calculation is %q with %d calls, want %q with %d", id, got, len(requests), want, calls)
+		}
+	}
+	add := `{"id": "p1", "item": "borrower.%s", "source": "user", "add": "yes"}, {"id": "p2", "field": "borrower.%[1]s.birth_year", "source": "user", "expected_revision": "0", "value": %q}`
+	confirm := `{"id": "p3", "list": "borrower", "source": "user", "complete": "yes", "items": [%s]}`
+	send("form-1", fmt.Sprintf(add, "b1", "1990"), "failed calculation-list-not-complete", 0)
+	send("form-2", fmt.Sprintf(confirm, `"borrower.b1"`), "current 2.00", 1)
+	send("form-3", fmt.Sprintf(add, "b2", "1985")+", "+fmt.Sprintf(confirm, `"borrower.b1", "borrower.b2"`), "current 4.00", 2)
+	if different, err := h.CheckCalculations(ctx); err != nil || len(different) != 0 || len(requests) != 3 || requests[1] != requests[2] {
+		t.Fatalf("the check gave %v, %v, and the requests are %q", different, err, requests)
+	}
+	send("form-4", `{"id": "p1", "item": "borrower.b1", "source": "user", "remove": "yes"}`, "failed calculation-list-not-complete", 3)
+	send("form-5", fmt.Sprintf(confirm, `"borrower.b2"`), "current 2.00", 4)
+	passes, _ := store.Passes()
+	replay, err := h.Replay(ctx)
+	if err != nil || strings.Count(string(replay.JSON()), `"result":"equal"`) != len(passes) || len(requests) != 4 {
+		t.Fatalf("the replay gave %s, %v with %d calls", replay.JSON(), err, len(requests))
+	}
+}

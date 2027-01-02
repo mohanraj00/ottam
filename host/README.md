@@ -26,7 +26,13 @@ The member `calculations` of the state gives each result. Follow these rules whe
 - Show a value as current only when `status` is `current` and `declaration` is the digest of the activated declaration.
 - If `status` is `waiting`, no result exists for the present inputs. The earlier value is not in the state.
 - If `status` is `failed`, `code` gives the reason. With the code `calculation-input-missing`, `field` names the input that the person must give.
+- With the code `calculation-list-not-complete`, `list` names the list that the person must confirm. Show the items, and ask if the list is complete.
 - If `marks` names a field, the last value that the person offered for it was refused. The result belongs to the earlier admitted value.
+
+A calculation can read the items of a fact type with its member `lists` (M-11 and M-12). The request then has `lists` with the items of each type, and `inputs` has the path of each value, for example `borrower.b1.birth_year`. These rules are for your application:
+
+- Declare `"complete": "yes"` for a total, and for each other result that is wrong when an item is not there.
+- Do not read a meaning in the order of the items or in the ID of an item.
 
 After the activation of a new declaration, the first pass starts each calculation again. If no event waits, submit an event, for example a submission with no proposal.
 

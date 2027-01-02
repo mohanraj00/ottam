@@ -36,6 +36,7 @@ type calculation struct {
 	id     string
 	digest string
 	fields []string // In byte order.
+	lists  []calcNeed
 	result *field
 }
 
@@ -279,10 +280,7 @@ func declarationShape(top value) bool {
 		}
 	}
 	for _, c := range top.list("calculations") {
-		fields, _ := c.get("fields")
-		result, _ := c.get("result")
-		if !isObject(c, "id", "digest", "fields", "result") || !isString(c, "id") || !isString(c, "digest") || !isDigest(c.text("digest")) ||
-			!allStrings(fields) || len(fields.items) == 0 || !isObject(result, "type", "range") || !typeShape(result) {
+		if !calcShapeDeclared(c, top.text("ottam") == thirdForm) {
 			return false
 		}
 	}
@@ -334,7 +332,7 @@ func declarationIDs(top value) bool {
 		}
 	}
 	for _, c := range slices.Concat(top.list("calculations"), top.list("services")) {
-		if !isID(c.text("id")) || slices.ContainsFunc(c.list("fields"), func(path value) bool { return !isFieldPath(path.str) }) {
+		if !isID(c.text("id")) || slices.ContainsFunc(c.list("fields"), func(path value) bool { return !isFieldPath(path.str) }) || !neededIDs(c) {
 			return false
 		}
 	}
@@ -519,6 +517,7 @@ func duplicate(top value) *refusal {
 	for _, c := range top.list("calculations") {
 		calcIDs = append(calcIDs, c.text("id"))
 		twice(texts(value{items: c.list("fields")}), &fields)
+		twiceInLists(c, &first, &fields)
 	}
 	for _, s := range top.list("services") {
 		serviceIDs = append(serviceIDs, s.text("id"))
@@ -591,7 +590,7 @@ func inLimits(top value) bool {
 		}
 	}
 	for _, c := range top.list("calculations") {
-		if len(c.list("fields")) > maxCalcFields {
+		if len(c.list("fields"))+weight(neededLists(c)) > maxCalcFields {
 			return false
 		}
 	}
@@ -619,6 +618,7 @@ func (d *declaration) textInLimit(fields []*field) bool {
 		for _, path := range c.fields {
 			total += length[path]
 		}
+		total += d.listText(c)
 	}
 	for _, s := range d.services {
 		for _, path := range s.fields {
@@ -715,7 +715,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		typed, _ := item.get("result")
 		result, ok := readType(typed)
 		numbers = numbers && ok
-		c := calculation{id: item.text("id"), digest: item.text("digest"), fields: texts(value{items: item.list("fields")}), result: result}
+		c := calculation{id: item.text("id"), digest: item.text("digest"), fields: texts(value{items: item.list("fields")}), lists: calcNeeds(item), result: result}
 		slices.Sort(c.fields)
 		d.calcs = append(d.calcs, c)
 	}
@@ -868,6 +868,17 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		for _, path := range c.fields {
 			if d.fields[path] == nil {
 				unknownField.add(path)
+			}
+		}
+		for _, l := range c.lists {
+			typ := d.items[l.typ]
+			if typ == nil {
+				unknownType.add(l.typ)
+			}
+			for i, path := range l.paths() {
+				if typ == nil || typ.fields[l.fields[i]] == nil {
+					unknownField.add(path)
+				}
 			}
 		}
 	}

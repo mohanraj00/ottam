@@ -1084,6 +1084,7 @@ func (h *Host) CheckCalculations(ctx context.Context) ([]string, error) {
 		Calculations []struct {
 			ID, Declaration, Status, Value string
 			Inputs                         []struct{ Field, Revision string }
+			Lists                          []core.CalculationList
 		}
 	}
 	if err := json.Unmarshal(state, &held); err != nil {
@@ -1103,7 +1104,7 @@ func (h *Host) CheckCalculations(ctx context.Context) ([]string, error) {
 				}
 			}
 		}
-		request := core.CalculationRequest(entry.ID, calculation.Digest, inputs)
+		request := core.CalculationRequest(entry.ID, calculation.Digest, inputs, entry.Lists...)
 		stored, err := encode(map[string]string{"value": entry.Value})
 		if err != nil {
 			return nil, err
