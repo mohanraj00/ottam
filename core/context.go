@@ -235,7 +235,7 @@ func (d *declaration) functionsInLimits(top value) bool {
 }
 
 // functionFaults are the checks 27 to 31 of C-2, and the part of check 17 for the functions.
-type functionFaults struct{ field, itemType, text, source, passage, slot, identifier smallest }
+type functionFaults struct{ field, itemType, text, source, passage, slot, slotType, identifier smallest }
 
 func (d *declaration) functionFaults(identifier map[string]bool) (out functionFaults) {
 	known := map[string]bool{}
@@ -256,6 +256,15 @@ func (d *declaration) functionFaults(identifier map[string]bool) (out functionFa
 			for _, path := range r.fields() {
 				if !slices.Contains(t.fields, path) {
 					out.slot.add(path)
+				}
+			}
+			for _, l := range r.itemSlots() {
+				switch {
+				case l.named(t.lists):
+				case l.field == "":
+					out.slotType.add(l.typ)
+				default:
+					out.slot.add(l.name())
 				}
 			}
 			for _, id := range t.passages {
@@ -333,7 +342,7 @@ func (f function) selectReply(plan []replyText, order []passage) (selection, str
 		s.lists = append(s.lists, t.lists...)
 		s.passages = append(s.passages, t.passages...)
 		part := []string{r.kind, "[" + r.id + "]"}
-		for _, path := range slices.Concat(r.fields()[len(r.ask):], r.ask) { // The slots, and then the field of ask.
+		for _, path := range slices.Concat(r.slotNames(), r.ask) { // The slots, and then the field of ask.
 			if !slices.Contains(part, path) {
 				part = append(part, path)
 			}

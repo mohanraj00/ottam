@@ -72,6 +72,8 @@ A declaration of the third form can have reply texts (section 23 of the specific
 2. Send the plan with `Submit`, as an event of a type with the kind `reply`. `after` is the `sequence` of the state that you read.
 3. After `Run`, call `Reply` immediately before the page shows the reply. Show the parts and the card together, as plain text.
 
+A text can show the items of a fact type (Z-10), for example the names of the borrowers. Declare a different text for an empty list, because a plan with an empty list is refused with `reply-list-empty`. If the text needs a confirmed list, the plan gets `reply-list-not-complete` until the person confirms the list.
+
 If the second result of `Reply` is false, show nothing new. The member `reply` of the pass record gives the code. With `stale-reply`, read the state again and make a new plan. Each later event also ends a reply, for example a new message or a withdrawal.
 
 ## Give a model its context and check its output

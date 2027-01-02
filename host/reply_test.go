@@ -107,3 +107,57 @@ func TestReply(t *testing.T) {
 		t.Errorf("the replay gave %s, %v", replay.JSON(), err)
 	}
 }
+
+// Z-10 from end to end: the number and the names of the borrowers in a fixed text, before and after the confirmation of the list and
+// after a withdrawal of one name. Each expected text comes from the declaration and the changes of the person.
+func TestReplyWithItems(t *testing.T) {
+	store := &Memory{}
+	c := replyDesk(t, store)
+	c.Declaration = fixture(t, "desk-3-item-replies.declaration.json")
+	c.Activation = activation("1", c.Declaration)
+	c.DecideGroup = func([]byte) []byte { return []byte(`{"decision": "admit"}`) }
+	h := start(t, c)
+	plans := 0
+	// reply sends a plan for the newest state and compares the text.
+	reply := func(text, want string) {
+		t.Helper()
+		plans++
+		send(t, h, fmt.Sprintf(replyEvent, fmt.Sprintf("plan-%d", plans), sequenceOf(t, h), `"`+text+`"`, ""))
+		if got := shownReply(t, h); got != want {
+			t.Fatalf("the reply is %q, and not %q", got, want)
+		}
+	}
+	change := func(id, changes string) {
+		t.Helper()
+		send(t, h, fmt.Sprintf(`{"id": %q, "source": "desk-app", "type": "member-form", "data": {"group": [%s], "checks": []}}`, id, changes))
+	}
+	const add = `{"id": "p%[1]s", "item": "borrower.b%[1]s", "source": "user", "add": "yes"}, {"id": "q%[1]s", "field": "borrower.b%[1]s.name", "source": "user", "expected_revision": "0", "value": %[2]q}`
+	reply("borrowers-number", "Number of borrowers: 0.")
+	reply("borrowers-question", "none")
+	change("group-1", fmt.Sprintf(add, "1", "Ada")+", "+fmt.Sprintf(add, "2", "Ben")+", "+fmt.Sprintf(add, "3", "Cy"))
+	reply("borrowers-question", "So far I have Ada, Ben and Cy. Is the list complete?")
+	reply("borrowers-saved", "none")
+	change("group-2", `{"id": "p1", "list": "borrower", "source": "user", "complete": "yes", "items": ["borrower.b1", "borrower.b2", "borrower.b3"]}`)
+	reply("borrowers-saved", "Your card has 3 borrowers: Ada, Ben and Cy.")
+	replayEqual(t, h, store, &counter{})
+	withdraw(t, h, "w1", "borrower.b2.name", "queued")
+	if err := h.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	reply("borrowers-saved", "none")
+	reply("borrowers-number", "Number of borrowers: 3.")
+}
+
+// sequenceOf gives the sequence of the state.
+func sequenceOf(t *testing.T, h *Host) string {
+	t.Helper()
+	held, err := h.State(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state struct{ Sequence string }
+	if err := json.Unmarshal(held, &state); err != nil {
+		t.Fatal(err)
+	}
+	return state.Sequence
+}

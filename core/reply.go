@@ -31,8 +31,19 @@ type replyText struct {
 	entries  []entry
 }
 
-// entry is an entry of a reply text (Z-2): the words, or the field of a slot.
-type entry struct{ words, field string }
+// entry is an entry of a reply text (Z-2): the words, the field of a slot, or a slot for the items of a type (Z-10).
+type entry struct {
+	words, field string
+	list         *itemSlot
+}
+
+// name gives the name of a slot (MT-4), or an empty string for words.
+func (e entry) name() string {
+	if e.list != nil {
+		return e.list.name()
+	}
+	return e.field
+}
 
 func asksStep(kind string) bool { return kind == textRequest || kind == textReason }
 
@@ -52,7 +63,7 @@ func textShape(t value) bool {
 	}
 	slots := 0
 	for _, e := range t.list("text") {
-		if isObject(e, "field") && isString(e, "field") {
+		if (isObject(e, "field") && isString(e, "field")) || itemSlotShape(e) {
 			slots++
 		} else if !isObject(e, "words") || !isString(e, "words") || e.text("words") == "" {
 			return false
@@ -74,7 +85,8 @@ func textShape(t value) bool {
 // step and the field of ask only for a known kind.
 func textIDs(t value) bool {
 	r := readText(t)
-	return isID(r.id) && (!asksStep(r.kind) || isID(r.step)) && !slices.ContainsFunc(r.fields(), func(path string) bool { return !isFieldPath(path) })
+	return isID(r.id) && (!asksStep(r.kind) || isID(r.step)) && !slices.ContainsFunc(t.list("text"), func(e value) bool { return !itemSlotIDs(e) }) &&
+		!slices.ContainsFunc(r.fields(), func(path string) bool { return !isFieldPath(path) })
 }
 
 // textInLimits is the part of check 12 of C-2 for a reply text (C-4).
@@ -82,6 +94,9 @@ func textInLimits(t value) bool {
 	words := 0
 	for _, e := range t.list("text") {
 		words += len(e.text("words"))
+		if l := readItemSlot(e); l != nil {
+			words += len(l.between) + len(l.last)
+		}
 	}
 	return len(t.list("text")) <= maxTextEntries && words <= maxTextWords
 }
@@ -92,7 +107,7 @@ func readText(t value) replyText {
 		r.step, r.ask = t.text("step"), texts(value{items: t.list("ask")})
 	}
 	for _, e := range t.list("text") {
-		r.entries = append(r.entries, entry{words: e.text("words"), field: slot(e)})
+		r.entries = append(r.entries, entry{words: e.text("words"), field: slot(e), list: readItemSlot(e)})
 	}
 	return r
 }
@@ -109,12 +124,23 @@ func slot(e value) string {
 	return ""
 }
 
-// fields gives the field of each slot and of ask.
+// fields gives the field of ask and of each slot with field.
 func (r replyText) fields() []string {
 	out := slices.Clone(r.ask)
 	for _, e := range r.entries {
 		if e.field != "" {
 			out = append(out, e.field)
+		}
+	}
+	return out
+}
+
+// slotNames gives the name of each slot in the order of the text (MT-4).
+func (r replyText) slotNames() []string {
+	var out []string
+	for _, e := range r.entries {
+		if name := e.name(); name != "" {
+			out = append(out, name)
 		}
 	}
 	return out
@@ -144,34 +170,26 @@ func planShape(data value) bool {
 }
 
 // filledSize gives the size of the text with the value of each slot, and it builds no text. A value can be in many slots, so the
-// caller checks the limit of Z-4 before fill. The second result is false when a slot has no fact.
-func (s *state) filledSize(r replyText) (int, bool) {
+// caller checks the limit of Z-4 before fill. Each slot has its value, because slotsUnfilled found it.
+func (s *state) filledSize(r replyText) int {
 	size := 0
 	for _, e := range r.entries {
-		size += len(e.words)
-		if e.field == "" {
-			continue
+		for _, piece := range s.pieces(e) {
+			size += len(piece)
 		}
-		at := slices.IndexFunc(s.facts, func(f fact) bool { return f.field == e.field })
-		if at < 0 {
-			return 0, false
-		}
-		size += len(s.facts[at].value)
 	}
-	return size, true
+	return size
 }
 
-// fill gives the text with the value of each slot (Z-7). Each slot has a fact, because filledSize found it.
+// fill gives the text with the value of each slot (Z-7, Z-10).
 func (s *state) fill(r replyText) string {
-	out := ""
+	var out []byte
 	for _, e := range r.entries {
-		out += e.words
-		if e.field == "" {
-			continue
+		for _, piece := range s.pieces(e) {
+			out = append(out, piece...)
 		}
-		out += s.facts[slices.IndexFunc(s.facts, func(f fact) bool { return f.field == e.field })].value
 	}
-	return out
+	return string(out)
 }
 
 // positive tells if a score of a list of vazhi is larger than 0. The score is a decimal with no limit on its digits.
@@ -220,13 +238,12 @@ func (p *pass) plan() (parts []value, card *value, code string) {
 			return nil, nil, "invalid-reply-plan"
 		}
 	}
+	if code := p.s.slotsUnfilled(plan); code != "" {
+		return nil, nil, code
+	}
 	size := 0
 	for _, r := range plan {
-		n, ok := p.s.filledSize(r)
-		if !ok {
-			return nil, nil, "missing-reply-value"
-		}
-		size += n
+		size += p.s.filledSize(r)
 	}
 	if shown != nil {
 		if code := p.offer(*shown); code != "" {
@@ -246,7 +263,7 @@ func (p *pass) plan() (parts []value, card *value, code string) {
 	return parts, card, ""
 }
 
-// offer does the checks 5 to 8 of Z-4 on the text of the card.
+// offer does the checks 7 to 10 of Z-4 on the text of the card.
 func (p *pass) offer(r replyText) string {
 	var list []value
 	if p.s.router != nil {

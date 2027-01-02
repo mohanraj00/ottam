@@ -78,8 +78,8 @@ func (r replyText) slots() string {
 	out := ""
 	for _, e := range r.entries {
 		out += e.words
-		if e.field != "" {
-			out += "[" + e.field + "]"
+		if name := e.name(); name != "" {
+			out += "[" + name + "]"
 		}
 	}
 	return out
@@ -96,6 +96,11 @@ func (p *pass) keepTurn(shown release) {
 	for i, id := range slices.Concat(p.e.data.list("parts"), p.e.data.list("card")) {
 		r := p.d.replies[id.str]
 		used = append(used, r.fields()[len(r.ask):]...)
+		for _, l := range r.itemSlots() {
+			if l.field != "" {
+				used = append(used, p.s.itemPaths([]neededList{{typ: l.typ, fields: []string{l.field}}})...)
+			}
+		}
 		if i >= len(shown.written) {
 			t.reply = append(t.reply, r.slots())
 		}

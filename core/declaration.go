@@ -542,6 +542,7 @@ func duplicate(top value) *refusal {
 	}
 	for _, t := range top.list("replies") {
 		replyIDs = append(replyIDs, t.text("id"))
+		twiceInSlots(t, &first, &fields)
 	}
 	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources smallest
 	twiceInFunctions(top, &first, &fields, &reply, &functions, &passages, &sources)
@@ -911,6 +912,16 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 				unknownField.add(path)
 			}
 		}
+		for _, l := range r.itemSlots() {
+			if typ := d.items[l.typ]; typ == nil {
+				unknownType.add(l.typ)
+				if l.field != "" {
+					unknownField.add(l.name())
+				}
+			} else if l.field != "" && typ.fields[l.field] == nil {
+				unknownField.add(l.name())
+			}
+		}
 		if _, has := steps[r.step]; asksStep(r.kind) && !has {
 			unknownStep.add(r.step)
 		} else if !d.canAsk(r) {
@@ -966,7 +977,7 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
 		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked},
 		{"unknown-reply-text", "text", faults.text}, {"unknown-source", "source", faults.source}, {"unknown-passage", "passage", faults.passage},
-		{"slot-not-declared", "field", faults.slot}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}} {
+		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

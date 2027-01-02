@@ -84,7 +84,7 @@ In this specification, these terms have one meaning:
 | `table-mismatch` | The member `table` of the declaration is not the digest of the table bytes. | | D-2, C-2 |
 | `vazhi-refused` | The vazhi `check` operation refuses the graph or the table. | | C-3, C-2 |
 | `unknown-outcome` | A need rule names an outcome that the graph does not declare. | subject | D-6, C-2 |
-| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need or a list of a view, of a function, of a calculation or of a service names a field that no type with items has. | subject | D-6, A-27, S-4, J-9, M-1, M-11, Q-3, Q-19, J-1, Z-2, CX-2, C-2 |
+| `unknown-field` | A need rule, a calculation, a service, a binding, a reply text or a function names a field that no fact type of the declaration has, or a field of a type with items, or a test of a need or a list of a view, of a function, of a calculation or of a service, or a slot of a reply text names a field that no type with items has. | subject | D-6, A-27, S-4, J-9, M-1, M-11, Q-3, Q-19, J-1, Z-2, Z-10, CX-2, C-2 |
 | `unknown-step` | A task or a reply text names a step that the graph does not declare. | subject | D-7, Z-2, C-2 |
 | `unknown-task` | A listener names a task that the declaration does not have. | subject | D-8, C-2 |
 | `missing-need-rule` | An outcome of the graph has no need rule. | subject | D-6, C-2 |
@@ -97,7 +97,7 @@ In this specification, these terms have one meaning:
 | `unknown-reply-text` | A function names a reply text that the declaration does not have. | subject | CX-2, C-2 |
 | `unknown-source` | A passage names a source that the declaration does not have. | subject | CX-3, C-2 |
 | `unknown-passage` | A function names a passage that the declaration does not have. | subject | CX-2, C-2 |
-| `slot-not-declared` | A function names a reply text and does not name a field of a slot or of `ask` of that text. | subject | CX-2, C-2 |
+| `slot-not-declared` | A function names a reply text and does not name a field or a list of a slot, or the field of `ask`, of that text. | subject | CX-2, C-2 |
 | `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
 | `unknown-item-type` | A test of a need, or a list of a function, of a calculation or of a service names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, Q-19, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
@@ -212,6 +212,8 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `unknown-text` | A plan names a reply text that the declaration does not have. | Z-4, DS-3 |
 | `invalid-reply-plan` | The texts of a plan do not go together. | Z-4, DS-3 |
 | `missing-reply-value` | The state has no fact for a slot of a plan. | Z-4, DS-3 |
+| `reply-list-empty` | A slot of a plan shows the values of the items of a type, and the state has no item of that type. | Z-4, Z-10, DS-3 |
+| `reply-list-not-complete` | A slot of a plan needs a complete list, and the person did not confirm that list. | Z-4, Z-10, DS-3 |
 | `score-not-positive` | The score of the step of a card is 0 or less. | Z-4, DS-3 |
 | `field-known` | A card asks for a field that has a fact. | Z-4, DS-3 |
 | `reply-too-long` | The texts of a reply, with their values, are above the limit. | Z-4, DS-3 |
@@ -370,19 +372,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, CX-1 to CX-3, CX-12, M-11, Q-19). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the first form defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, CX-1 to CX-3, CX-12, M-11, Q-19). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9), of each list of a function (CX-12), of each list of a calculation (M-11) and of each list of a service (Q-19). | `declaration` | `unknown-field` |
+| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19) and of each slot with `items` (Z-10). | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -395,15 +397,15 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 27 | The declaration has each reply text that a function names (CX-2). | `declaration` | `unknown-reply-text` |
 | 28 | The declaration has the source of each passage (CX-3). | `declaration` | `unknown-source` |
 | 29 | The declaration has each passage that a function names (CX-2). | `declaration` | `unknown-passage` |
-| 30 | For each reply text of a function, `fields` has the field of each slot and the field of `ask` (CX-2). | `declaration` | `slot-not-declared` |
+| 30 | For each reply text of a function, `fields` has the field of each slot with `field` and the field of `ask`, and `lists` has the type and the field of each slot with `items` and the type of each slot with `count` (CX-2). | `declaration` | `slot-not-declared` |
 | 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2, CX-12). | `declaration` | `remote-identifier` |
-| 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11) and of each list of a service (Q-19). | `declaration` | `unknown-item-type` |
+| 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19) and of each slot with `items` or `count` (Z-10). | `declaration` | `unknown-item-type` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, the fact type, with the kind `fact-type`, or the outcome of the need rule, with the kind `outcome`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types or for two lists of one type in a view, in a function, in a calculation or in a service, `field` for two fields of one fact type or for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, for two lists of one type in a view, in a function, in a calculation or in a service, or for two slots with `count` of one type in a reply text, `field` for two fields of one fact type, for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, or for two slots with `items` of one field in a reply text, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, and `source` for two sources with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -418,10 +420,11 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 27: the unknown ID of a reply text, with the kind `text`.
 - Check 28: the unknown source ID, with the kind `source`.
 - Check 29: the unknown passage ID, with the kind `passage`.
-- Checks 30 and 31: the field path, with the kind `field`.
+- Check 30: the field path, with the kind `field`. If each field is there and a type of a slot with `count` is not, the ID of the type, with the kind `fact-type`.
+- Check 31: the field path, with the kind `field`.
 - Check 32: the ID of the type, with the kind `fact-type`.
 
-For a test of a need and for a list of a view, of a function, of a calculation or of a service, the field path is the ID of the type, the character `.` and the field name.
+For a test of a need, for a list of a view, of a function, of a calculation or of a service, and for a slot with `items`, the field path is the ID of the type, the character `.` and the field name.
 
 **C-3.** For check 15, the core MUST call the vazhi `check` operation with the graph bytes and the table bytes (vazhi C-5). If vazhi refuses, the refusal of ottam MUST have the input of the vazhi refusal, `graph` or `table`, and the member `vazhi`, which is the full result of vazhi. The core MUST NOT change that result.
 
@@ -446,7 +449,7 @@ For a test of a need and for a list of a view, of a function, of a calculation o
 | Views | 256 |
 | Reply texts | 1024 |
 | Entries of `text` in a reply text | 32 |
-| Sum of the bytes of `words` in a reply text | 2,048 |
+| Sum of the bytes of `words`, `between` and `last` in a reply text (Z-2, Z-10) | 2,048 |
 | Functions | 64 |
 | Reply texts of a function | 256 |
 | Fields of a reply text of a function, and `fields` of a function that selects, each one with its lists (CX-12) | 16 |
@@ -902,7 +905,7 @@ Example: the field `loan.fine` of the library desk has the range from `0` to `50
 - The application gives each item an ID (N-2) that does not change. The ID MUST NOT have a value of the person (V-11) and MUST NOT be a position in a list: after a removal, a position names a different item.
 - The address of an item is the ID of the fact type, the character `.` and the ID of the item, for example `borrower.b1`.
 - The path of a field of an item is the address, the character `.` and the field name, for example `borrower.b1.birth_year`. Each clause about a field path of an event, of a state, of a set (V-3), of a record or of a withdrawal (G-2) also permits this form. A field of a type with items has no other path. The gate refuses each other path with `unknown-field`, also `borrower.birth_year`, and also a path with three parts for a type with no items.
-- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4, a view uses them with the lists of J-9, a function uses them with the lists of CX-12, a calculation uses them with the lists of M-11, and a service uses them with the lists of Q-19. The other uses of items are for a later form.
+- In a declaration, a field path has two parts (N-3). The member `fields` of a need rule, a calculation, a service, a binding, a reply text and a function cannot name a field of a type with items, and check 17 of C-2 refuses it. A need rule uses items with the tests of S-4, a view uses them with the lists of J-9, a function uses them with the lists of CX-12, a calculation uses them with the lists of M-11, a service uses them with the lists of Q-19, and a reply text uses them with the slots of Z-10. The other uses of items are for a later form.
 - Each field of the type counts `max_items` times for the number of the fields in a declaration (C-4).
 
 An item cannot have items. A fact type of the first form or of the second form does not have the member `max_items`.
@@ -2079,7 +2082,7 @@ The ranked list says which steps are best. It does not say what the person sees 
 | `request` | A part: the question or the offer for the step of the card |
 | `reason` | The card: why the step is useful to the person |
 
-**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, or `field`, a field path. An entry with `field` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that is a fact. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, a field of the service of that rule, or a field of the calculation of that rule.
+**Z-2.** `text` MUST be an array of 1 or more entries. An entry MUST be an object with exactly one member: `words`, a string with 1 byte or more, `field`, a field path, `items` or `count` (Z-10). An entry with `field`, `items` or `count` is a slot. A text of the kind `correction` or `saved` MUST have a slot. Thus it can only tell a value that the state has. The field of `ask` MUST be a field that the step needs: a field of the need rule of the outcome that the step meets, a field of the service of that rule, or a field of the calculation of that rule.
 
 **Z-3.** An event of the kind `reply` gives the plan of one reply. The third form adds this kind to D-8. The members of `data` are:
 
@@ -2096,18 +2099,20 @@ A plan with no part and no card is a plan with no reply, for example after the p
 | 1 | `after` is the sequence of the state. With a card, also: no `rank` effect of the state has a larger sequence than the effect of `router`, or than 0 if the state has no `router` (R-5). | `stale-reply` |
 | 2 | The declaration has each text of `parts` and of `card`. | `unknown-text` |
 | 3 | The text of `card` has the kind `reason`, and no text of `parts` has it. No text is in `parts` two times. Only the last part can have the kind `clarification` or `request`. With a `request`, the plan has a card, and `step` and `ask` of the two texts are equal. | `invalid-reply-plan` |
-| 4 | The state has a fact for each slot of each text. | `missing-reply-value` |
-| 5 | With a card: the step is in `list` of `router` (R-7). | `not-in-list` |
-| 6 | With a card: the score of the step in that list is larger than 0. | `score-not-positive` |
-| 7 | With a card: the task of the step has no `active` instance. | `task-active` |
-| 8 | With a card: the state has no fact for the field of `ask`. | `field-known` |
-| 9 | The texts of the plan, each with the values of Z-7, have 16,384 bytes together maximum. | `reply-too-long` |
+| 4 | The state has a fact for the field of each slot with `field`, and for the field of each slot with `items` for each item of the type. | `missing-reply-value` |
+| 5 | The state has an item of the type of each slot with `items`. | `reply-list-empty` |
+| 6 | The state has the confirmation (A-31) of the list of each slot with `complete` `yes`. | `reply-list-not-complete` |
+| 7 | With a card: the step is in `list` of `router` (R-7). | `not-in-list` |
+| 8 | With a card: the score of the step in that list is larger than 0. | `score-not-positive` |
+| 9 | With a card: the task of the step has no `active` instance. | `task-active` |
+| 10 | With a card: the state has no fact for the field of `ask`. | `field-known` |
+| 11 | The texts of the plan, each with the values of Z-7, have 16,384 bytes together maximum. | `reply-too-long` |
 
 Thus a reply has one question maximum, and the question is its last part.
 
 **Z-5.** If each check passes, the plan is accepted, and the pass gives the event to the listeners of its type (P-10). The checks change no state and make no effect. A refused plan gives no part of a reply: the application MUST NOT show some of its texts, because a correction that is not shown can change the meaning.
 
-The record of the pass MUST have the member `reply`, an object with the members `parts` and `card` of the event and `result`, `accepted` or `refused`. A refused plan also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs` and the member `period` of Q-18. The record has no text and no value: the IDs, the declaration and the revisions in `facts` give the exact text again. It shows that ottam accepted the plan. It does not show that the person saw it.
+The record of the pass MUST have the member `reply`, an object with the members `parts` and `card` of the event and `result`, `accepted` or `refused`. A refused plan also has `code`. No other record has this member. Its place in the order of Y-7 is directly after `proofs` and the member `period` of Q-18. The record has no text and no value: the IDs, the declaration and the revisions in `facts` give the exact text again. For a slot with `items` or `count`, the state of a replay also gives the items. It shows that ottam accepted the plan. It does not show that the person saw it.
 
 **Z-6.** The operation `reply` gives the text of the last reply. It is a pure function of the inputs `declaration`, `graph`, `table`, `state` and `event`, an event of the queue with its envelope. The core MUST do these checks in this order:
 
@@ -2121,7 +2126,7 @@ The record of the pass MUST have the member `reply`, an object with the members 
 
 Thus a reply is current only until the next event: a new message, an edit, a stop and a withdrawal each end it. The application then makes a new plan. A listener can also end it: when its task starts for the step of the card, or when its effect gives a result event.
 
-**Z-7.** The result of `reply` MUST be `ok` with exactly these members: `status`, `reply`, the ID of the event, `sequence`, the sequence of the state, `parts`, and `card` only when the plan has a card. `parts` has one object for each part, in the order of the plan, with exactly the members `id`, `kind` and `text`. `card` is an object with exactly the members `id`, `step`, `ask` and `text`. `text` is a string: each `words` and each value of a slot, in the order of the entries, with nothing between them. The value of a slot is the value of the fact, with no change. The result has no score and no other step.
+**Z-7.** The result of `reply` MUST be `ok` with exactly these members: `status`, `reply`, the ID of the event, `sequence`, the sequence of the state, `parts`, and `card` only when the plan has a card. `parts` has one object for each part, in the order of the plan, with exactly the members `id`, `kind` and `text`. `card` is an object with exactly the members `id`, `step`, `ask` and `text`. `text` is a string: each `words` and each value of a slot, in the order of the entries, with nothing between them. The value of a slot with `field` is the value of the fact, with no change. Z-10 gives the value of the two other slots. The result has no score and no other step.
 
 **Z-8.** A withdrawal erases the event and the record of a reply when the state before its pass had the field in a set (V-5, G-6).
 
@@ -2133,6 +2138,34 @@ Thus a reply is current only until the next event: a new message, an edit, a sto
 - It MUST show a text as plain text, because a value of a person is in it.
 - It MUST NOT put a value of a user in the ID of a reply text.
 - A person MUST accept the texts with the declaration. Ottam checks the values of the slots. It cannot check that the words are true.
+
+**Z-10.** A reply text can show the items of a fact type (A-27), for example the name of each borrower of a card. A slot MAY have the member `items` or `count` in place of `field`.
+
+`items` MUST be an object with exactly these members. There is no default.
+
+| Member | Value |
+|---|---|
+| `type` | The ID of a fact type with items |
+| `field` | A field name of that type |
+| `complete` | The string `yes` or `no` |
+| `between` | The text between two values, a string with 1 byte or more, for example `", "` |
+| `last` | The text between the last two values, a string with 1 byte or more, for example `" and "` |
+
+`count` MUST be an object with exactly the members `type` and `complete`, with the same values.
+
+- The value of a slot with `items` is the value of the field of each item of the type in the state, with no change, in the byte order of the addresses. `last` is between the last two values, and `between` is between each other two. Thus one item gives only its value, and two items have only `last` between them.
+- The value of a slot with `count` is the number of the items of the type in the state, as a count (N-5). It is `0` for no item. An item with no value counts.
+- `complete` with the value `yes` needs the confirmation of the list (A-31). Use it for each text that says that the list is all there is. With `no`, the plan also passes with a list that has no confirmation. Use it for example for the question if the list is complete.
+
+A slot with `items` has no text for an empty list, and the core MUST refuse the plan. The application then selects a different reply text, for example one that says that the card has no borrower. The core MUST NOT leave out an item with no value: the plan gets `missing-reply-value`. An unknown answer is not a value.
+
+Two slots with `items` of one text MUST NOT have the same type and the same field, and two slots with `count` of one text MUST NOT have the same type. Thus a slot of a model text (MT-4) names one of them. The same type can be in slots of the two kinds and in slots with different fields.
+
+**Z-11.** These are duties of the application:
+
+- The words near a slot with `count` MUST be correct for each number. Ottam does not change "borrowers" to "borrower" for the number 1.
+- The order of the items tells nothing (A-27). The words MUST NOT say that it does, for example with "first".
+- A value can have the characters of `between` or `last`. An application that must show each value apart uses a view (J-9).
 
 Example: the library desk declares these reply texts.
 
@@ -2164,6 +2197,20 @@ The plan has no request, so the reply asks nothing. The card shows the step and 
 ```
 
 The member presses the card. The next plan has the part `title-request` and the same card. If the member changes the branch before the application shows a reply, the state has a later sequence, and the operation gives `no-reply`.
+
+Example: the library desk also declares these texts with items.
+
+```json
+[{"id": "borrowers-saved", "kind": "saved", "text": [
+   {"words": "Your card has "}, {"count": {"type": "borrower", "complete": "yes"}}, {"words": " borrowers: "},
+   {"items": {"type": "borrower", "field": "name", "complete": "yes", "between": ", ", "last": " and "}}, {"words": "."}]},
+ {"id": "borrowers-question", "kind": "clarification", "text": [
+   {"words": "So far I have "}, {"items": {"type": "borrower", "field": "name", "complete": "no", "between": ", ", "last": " and "}},
+   {"words": ". Is the list complete?"}]},
+ {"id": "no-borrower", "kind": "answer", "text": [{"words": "Your card has no borrower."}]}]
+```
+
+The card has the borrowers Ada, Ben and Cy. The member did not confirm the list, so a plan with `borrowers-saved` gets the code `reply-list-not-complete`. A plan with `borrowers-question` passes, and its text is "So far I have Ada, Ben and Cy. Is the list complete?". After the member confirms the list, the text of `borrowers-saved` is "Your card has 3 borrowers: Ada, Ben and Cy.". If the member removes each borrower, the two texts get `reply-list-empty`, and the application uses `no-borrower`.
 
 ## 24. Screen of a free text
 
@@ -2277,7 +2324,7 @@ This form is for a model on the device. It gives no context to a function with t
 | `texts` | Only for the use `reply`: an array of 1 or more texts |
 | `fields` | Only for the use `select`: an array of field paths. It can be empty. |
 
-An entry of `texts` MUST be an object with exactly three members: `id`, the ID of a reply text (Z-1), `fields`, an array of field paths, and `passages`, an array of passage IDs. The two arrays can be empty. They name what the model needs to write this text. `fields` MUST have the field of each slot and the field of `ask` of the reply text. An entry of `texts`, and a function with the use `select`, MAY also have the member `lists` (CX-12). A text MUST NOT be in one function two times, and a path or a passage MUST NOT be in one array two times.
+An entry of `texts` MUST be an object with exactly three members: `id`, the ID of a reply text (Z-1), `fields`, an array of field paths, and `passages`, an array of passage IDs. The two arrays can be empty. They name what the model needs to write this text. `fields` MUST have the field of each slot with `field` and the field of `ask` of the reply text. An entry of `texts`, and a function with the use `select`, MAY also have the member `lists` (CX-12). For each slot with `items` or `count` (Z-10), `lists` MUST have a list with the type of the slot. For a slot with `items`, `fields` of that list MUST have the field of the slot. A text MUST NOT be in one function two times, and a path or a passage MUST NOT be in one array two times.
 
 A function with the route `remote` MUST NOT name a field that is a direct identifier (D-5).
 
@@ -2341,7 +2388,7 @@ Thus each rule of Z-4 also holds for the plan that a model gets: a request names
 | `passages` | An array with one entry for each selected passage, in the order of the declaration. An entry is `[id, source, version, start, end, text]`. |
 | `history` | `[turns, message]`, with the array `message` of the call. `turns` is an array with one entry for each selected turn (HT-6). It is empty for a function with no member `turns`. |
 
-`kind` of a plan is `clarify` when the last part is a clarification, `request` when the only part is a request, `answer-and-request` when a request comes after another part, and `answer` in each other case. `parts` has one array for each part, in the order of the plan: the kind of the text, its ID between square brackets, the field of each slot in the order of the text, the field of `ask`, and then the ID of each of its passages in the order of the declaration. A field occurs one time in a part. A part has no words of the reply text and no value. A field path has a full stop and a passage ID has none, so the two are different.
+`kind` of a plan is `clarify` when the last part is a clarification, `request` when the only part is a request, `answer-and-request` when a request comes after another part, and `answer` in each other case. `parts` has one array for each part, in the order of the plan: the kind of the text, its ID between square brackets, the name of each slot (MT-4) in the order of the text, the field of `ask`, and then the ID of each of its passages in the order of the declaration. A name or a field occurs one time in a part. A part has no words of the reply text and no value. A field path has a full stop, the name of a slot with `count` has the character `#`, and a passage ID has none of the two, so they are different.
 
 The encoding MUST be JSON in UTF-8 with no white space outside a string, no byte order mark and no line end. In a string, `"` and `\` MUST have the character `\` before them, each character from U+0000 to U+001F MUST be `\u00` with two lowercase hex digits, and each other character MUST be its own bytes.
 
@@ -2383,7 +2430,7 @@ If a plan selects two lists of one type, they give one entry with the field name
 
 The context MUST NOT have the address or the ID of an item. The core MUST NOT leave out an item to hold a limit: it refuses the context with `context-part-too-large`, and the application shows the fixed text. A list with no item and the status `not-complete` says that the person gave no item until now.
 
-A model text has no slot for a field of an item (MT-4). If a model tells a value of an item, it writes the value in its own words, and ottam does not compare it with the fact. An application that needs the exact value shows it in a view (J-10).
+A model text has a slot for the items only when its reply text has that slot (Z-10, MT-4). If a model tells a value of an item in a different place, it writes the value in its own words, and ottam does not compare it with the fact. An application that needs the exact value uses a slot or a view (J-10).
 
 Example: a text has `"lists": [{"type": "borrower", "fields": ["name", "birth_year"]}]`. The card has two borrowers. The second one has no birth year, and the list is not complete. The entry is:
 
@@ -2454,7 +2501,7 @@ These checks find a wrong form. They do not find a wrong fact. A model can write
 
 The subject of the checks 10, 11 and 12 has the kind `text`. It is the first text in the order of the plan that fails the check. A refusal MUST NOT have a part of the output, apart from this ID of the plan.
 
-**MT-4.** A slot of a model text is `[`, the field path of a slot of the reply text (Z-2), and `]`, for example `[member.branch]`. A model text MUST have each slot of its reply text one time or more, and it MUST NOT have a `[` or a `]` that is not a part of such a slot. The field of `ask` is not a slot, because it has no value. The core MUST put the value of the fact in the place of each slot, with no change, and it MUST NOT look for a slot in a value.
+**MT-4.** A slot of a model text is `[`, the name of a slot of the reply text (Z-2), and `]`, for example `[member.branch]`. The name of a slot with `field` is its field path. The name of a slot with `items` is the ID of the type, the character `.` and the field name, for example `[borrower.name]`. The name of a slot with `count` is the character `#` and the ID of the type, for example `[#borrower]`. A model text MUST have each slot of its reply text one time or more, and it MUST NOT have a `[` or a `]` that is not a part of such a slot. The field of `ask` is not a slot, because it has no value. The core MUST put the value of the slot (Z-7, Z-10) in the place of each slot, with no change, and it MUST NOT look for a slot in a value. For `items`, the values have `between` and `last` of the reply text.
 
 **MT-5.** The question marks are the characters U+003F, U+037E, U+055E, U+061F, U+2047, U+2048, U+2049, U+FE56 and U+FF1F. A model text for the kind `clarification` or `request` MUST NOT have more than one. A model text for a different kind MUST NOT have one. A question mark in the value of a slot does not count. The check finds no question without a question mark.
 
@@ -2594,18 +2641,18 @@ A turn is one message of the person and the reply that ottam released for it. A 
 | `reply` | An array with one string for each part, and then one for the card if there is one (HT-4) |
 | `facts` | An array of the fields that the reply used and their revisions, in the byte order of the paths, as in the member `facts` of a record (L-1). It can be empty. |
 
-The fields of `facts` are the field of each slot of the texts of the plan, also of the card, and for the text of a model also the fields that CX-6 selects, with each selected field of each item (CX-12). Only a field that has a fact in the state is in `facts`.
+The fields of `facts` are the field of each slot of the texts of the plan, also of the card, for a slot with `items` that field of each item of the state, and for the text of a model also the fields that CX-6 selects, with each selected field of each item (CX-12). Only a field that has a fact in the state is in `facts`.
 
 In `turns`, the sequences MUST become larger from entry to entry, and no sequence is above the sequence of the state. Each string has 1 byte or more, and `reply` has 1 to 9 strings. A state with a different form is refused with `invalid-state`.
 
-**HT-4.** The reply of a turn has its slots and not the values. A slot is the field path between square brackets, as in MT-1. For the text of a model, the string is `text` of the output. For a fixed text, the string has the words and the slots of the reply text in the order of `text` (Z-2). The card always has its fixed text. Thus a turn never repeats a value that the core put into a reply. The words of a model and of the person can have a value.
+**HT-4.** The reply of a turn has its slots and not the values. A slot is its name between square brackets, as in MT-4. For the text of a model, the string is `text` of the output. For a fixed text, the string has the words and the slots of the reply text in the order of `text` (Z-2). The card always has its fixed text. Thus a turn never repeats a value or a number that the core put into a reply. The words of a model and of the person can have a value.
 
 **HT-5.** For a function with `turns`, `call` names the chat. The core MUST select the turns in two steps:
 
 1. Take the last turns of the state with this chat, as many as `turns` of the function permits.
 2. Leave out each turn that is not current. A turn is current if the state has a fact with the same revision for each entry of `facts` of the turn.
 
-The core MUST NOT take an older turn in place of a turn that step 2 left out. Thus a reply that used an earlier value of a field does not go to a model after the value changed. A new fact for a field that had no fact leaves the turn current.
+The core MUST NOT take an older turn in place of a turn that step 2 left out. Thus a reply that used an earlier value of a field does not go to a model after the value changed. A new fact for a field that had no fact leaves the turn current. An item that the person adds, and a confirmation of a list, also leave it current: the turn has the name of a slot and not its value.
 
 **HT-6.** The entry of a turn in the part `history` is `[message, reply]` with the two values of the turn. The entries are in the order of their sequences. The limits of CX-4 apply to the part with these entries. The core MUST NOT make a message shorter or leave out a turn to hold a limit: it refuses the context.
 
