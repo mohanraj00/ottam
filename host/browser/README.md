@@ -70,6 +70,11 @@ Each method of a host gives a promise:
 
 `close()` gives nothing. It removes the host and its store from the program. The browser decides when it uses the memory again.
 
+A browser can keep a page that a person left. The Back button then shows that page again with its values and its store, also on a shared computer. Thus a page that promises to end the data when the person leaves must do two things, as [example/page.html](example/page.html) does:
+
+- On `pagehide`, call `close()` and remove the values from the page.
+- On `pageshow` with `persisted`, load the page again.
+
 ## Faults
 
 - A refusal of the core that stops an operation throws `ottamBrowser.Refused`, with `operation`, `reason`, `input`, `subject` and `result`.
@@ -86,7 +91,7 @@ Each method of a host gives a promise:
 1. Two builds of the same source have the same bytes.
 2. The command `ottam-conform` as WebAssembly passes each conformance vector.
 3. The tests of the caller, in Node.js. They passed with Node.js 22.
-4. The page test, in a headless browser with no network. It does a refused submission, an admitted submission, an accepted action and a refused action. Then it checks that the page made no request and that the local storage, the session storage, the cookies and the indexed databases have no entry.
+4. The page test, in a headless browser with no network. It does a refused submission, an admitted submission, an accepted action and a refused action. Then it checks that the page made no request and that the local storage, the session storage, the cookies and the indexed databases have no entry. Two more tests use an HTTPS address that the test itself answers. After a reload and after the Back button, the page is new, and no value of the person is there. There is also no entry in Cache Storage and no service worker.
 
 The tests of the Go host can also run as WebAssembly. They take approximately two minutes, so `make check` does not do it. All of them passed on 2027-01-01.
 

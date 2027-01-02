@@ -1,10 +1,10 @@
 // The example page in a headless browser with no network, in real time. OTTAM_PAGE names the output of make_page.py, and
 // OTTAM_BROWSER can name Chrome or Chromium.
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {delimiter, join} from 'node:path';
 import {test} from 'node:test';
-import {evaluatePage} from './browser.mjs';
+import {evaluatePage, withPage} from './browser.mjs';
 
 function findBrowser() {
   const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
@@ -66,4 +66,47 @@ test('the library desk page does four turns, makes no request and stores nothing
   ]);
   assert.deepEqual(value.stored, {local: 0, session: 0, cookie: '', databases: 0, address: ''});
   assert.deepEqual([value.requests, value.entries], [[], 0]);
+});
+
+// What the page shows, and each place where a browser can keep data for a page. Cache Storage and the service workers need an
+// HTTPS address.
+const KEPT = `(async () => ({
+  message: document.getElementById('message').textContent, steps: document.getElementById('steps').textContent,
+  card: document.getElementById('card').value, branch: document.getElementById('branch').value,
+  stored: [localStorage.length, sessionStorage.length, document.cookie, (await indexedDB.databases()).length, (await caches.keys()).length,
+    (await navigator.serviceWorker.getRegistrations()).length, location.search + location.hash, JSON.stringify(history.state)],
+}))()`;
+const EMPTY = {message: 'Ready.', steps: 'None', card: '', branch: 'North', stored: [0, 0, '', 0, 0, 0, '', 'null']};
+const READY = "document.readyState === 'complete' && document.getElementById('message').textContent === 'Ready.'";
+
+// Opens the page, saves a card number and a branch, and gives the page to use.
+async function withMember(use) {
+  const address = 'https://desk.example/';
+  const files = {[address]: readFileSync(process.env.OTTAM_PAGE, 'utf8'), [address + 'other']: '<!DOCTYPE html><title>Other</title><p id="table">Other'};
+  await withPage(findBrowser(), async (page) => {
+    await page.open(address);
+    await page.until(READY, 'the start');
+    await page.evaluate("document.getElementById('card').value = 'LIB0042'; document.getElementById('branch').value = 'West'; document.getElementById('save').click()");
+    await page.until("document.querySelectorAll('#steps button').length === 2", 'the steps');
+    const kept = await page.evaluate(KEPT);
+    assert.deepEqual([kept.message, kept.card, kept.branch, kept.stored], ['Saved.', 'LIB0042', 'West', EMPTY.stored]);
+    await use(page, address);
+  }, files);
+}
+
+test('a reload ends the session: the new page has no data', async () => {
+  await withMember(async (page) => {
+    await page.evaluate('window.before = true; location.reload()');
+    await page.until('!window.before && ' + READY, 'the reload');
+    assert.deepEqual(await page.evaluate(KEPT), EMPTY);
+  });
+});
+
+test('the Back button gives no data of the session before', async () => {
+  await withMember(async (page, address) => {
+    await page.open(address + 'other');
+    await page.evaluate('history.back()');
+    await page.until("location.pathname === '/' && " + READY, 'the page after Back');
+    assert.deepEqual(await page.evaluate(KEPT), EMPTY);
+  });
 });

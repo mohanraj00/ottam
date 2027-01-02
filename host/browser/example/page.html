@@ -15,10 +15,10 @@ button { margin: 0.75rem 0.5rem 0 0; }
 </head>
 <body>
 <h1>Library desk</h1>
-<p>This page keeps your data in its memory only. It sends nothing, and a reload removes all data.</p>
-<form id="member">
+<p>This page keeps your data in its memory only. It sends nothing. When you reload or leave the page, your data is gone.</p>
+<form id="member" autocomplete="off">
   <label for="card">Card number</label>
-  <input id="card" autocomplete="off">
+  <input id="card">
   <label for="branch">Branch</label>
   <select id="branch"><option>North</option><option>South</option><option>West</option></select>
   <div><button id="save">Save</button></div>
@@ -83,6 +83,16 @@ button { margin: 0.75rem 0.5rem 0 0; }
       say('The desk stopped: ' + error.message);
     }
   }
+
+  // A browser can keep a page that a person left, and the Back button then shows it again with its data. Thus the page
+  // removes its content and its host when the person leaves, and it starts again when the browser shows it again.
+  addEventListener('pagehide', () => {
+    document.body.replaceChildren();
+    if (host) {
+      host.close();
+    }
+  });
+  addEventListener('pageshow', (event) => { if (event.persisted) { location.reload(); } });
 
   at('member').onsubmit = (event) => {
     event.preventDefault();
