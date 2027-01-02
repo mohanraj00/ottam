@@ -101,7 +101,9 @@ In this specification, these terms have one meaning:
 | `remote-identifier` | A function with the route `remote` names a field that is a direct identifier. | subject | D-5, CX-2, C-2 |
 | `unknown-item-type` | A test of a need, a list of a function, of a calculation or of a service, or the range of a field names a fact type that the declaration does not have as a type with items. | subject | S-4, CX-12, M-11, Q-19, D-4, C-2 |
 | `slot-not-possible` | A reply text has a slot with a field of the type `item`. | subject | Z-2, A-32, C-2 |
-| `unknown-destination` | An agreement names a destination that the declaration does not have. | subject | AG-2, C-2 |
+| `unknown-destination` | An agreement or a function names a destination that the declaration does not have. | subject | AG-2, DG-1, C-2 |
+| `unknown-agreement` | A function names an agreement that the declaration does not have. | subject | DG-1, C-2 |
+| `destination-not-agreed` | No agreement of a function names the destination of that function. | subject | DG-1, C-2 |
 | `activation-missing` | The host has no activation record. | | H-2 |
 | `invalid-activation` | An activation record is not JSON that N-1 permits, or its marker or its shape is not correct. | | H-1, H-3 |
 | `declaration-mismatch` | The version or the digest of the declaration is not the version or the digest that the activation record names. | | H-3 |
@@ -140,7 +142,7 @@ In this specification, these terms have one meaning:
 | `invalid-context-call` | The input `call` does not have the shape of CX-5. | | CX-5 |
 | `invalid-context-sources` | The input `sources` does not have the shape of CX-5. | | CX-5 |
 | `unknown-function` | The declaration does not have the function of the call. | | CX-5, MT-3 |
-| `context-disclosure` | The function has the route `remote`, and this form has no disclosure gate. | | CX-5, MT-3 |
+| `context-disclosure` | The function has the route `remote`, and this form sends no request. | | CX-5, MT-3 |
 | `context-stopped` | The plan has no part, so the model has nothing to write. | | CX-5, MT-3 |
 | `context-undeclared` | The plan has a reply text that the function does not declare. | subject | CX-5, MT-3 |
 | `context-stale` | The ranked list is not current. | | CX-5, MT-3 |
@@ -235,6 +237,17 @@ The rows `file-too-large`, `invalid-json` and `invalid-id` also apply to an even
 | `agreement-text-changed` | The person read a text that is not the text of the agreement in the declaration. | AG-4 |
 | `agreement-limit` | The state would have more than 256 agreements. | AG-4 |
 | `agreement-not-given` | A person withdraws an agreement that the state does not have. | AG-4 |
+| `stale-disclosure` | The application made the request from an earlier state. | DG-3 |
+| `unknown-function` | A request names a function that the declaration does not have. | DG-3 |
+| `function-not-remote` | A request names a function with the route `device`. | DG-3 |
+| `agreement-chat` | A request has no chat, and its function needs an agreement for one chat, or it has a chat that no agreement needs. | DG-3 |
+| `agreement-missing` | The state has no agreement with the present terms for a request. | DG-3 |
+| `invalid-reply-plan` | A request of a function with the use `select` has a plan. | DG-3 |
+| `context-stopped` | A request of a function with the use `reply` has no part. | DG-3 |
+| `context-undeclared` | A request has a reply text that its function does not declare. | DG-3 |
+| `context-stale` | A newer call of the router is not complete, so the list is not current. | DG-3 |
+| `context-step` | The list has no step. | DG-3 |
+| `disclosure-undeclared` | A request can tell a field that its function does not declare. | DG-3 |
 
 ## 3. Names, values and JSON
 
@@ -289,6 +302,7 @@ A-32 gives the rules of the type `item`. The length of a text value is the numbe
 | `display` | The display of one reply. Only in the third form (DS-1). |
 | `period` | The start of a new period for an outcome. Only in the third form (Q-17). |
 | `agreement` | An agreement that the person gives or withdraws. Only in the third form (AG-3). |
+| `disclosure` | The question if one request to a remote model is permitted. Only in the third form (DG-2). |
 
 A listener is a task that reads each event of the type.
 
@@ -298,10 +312,10 @@ A listener is a task that reads each event of the type.
 
 **D-11.** The first form has only the parts of D-1. These parts are for a later form, and the first form refuses each one as an unknown part, with the code `unknown-part`:
 
-- the models and the disclosure gate;
+- the call of a model and the sending of a request;
 - the policies of notifications and of telemetry.
 
-The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages`, `passage_sources`, `destinations` and `agreements`, and the event kinds `reply`, `display`, `period` and `agreement` with the code `unknown-kind`.
+The second form and the third form refuse the same parts. The first form also refuses the member `calculations`. The first form and the second form also refuse the members `services`, `views`, `replies`, `functions`, `passages`, `passage_sources`, `destinations` and `agreements`, and the event kinds `reply`, `display`, `period`, `agreement` and `disclosure` with the code `unknown-kind`.
 
 These values are also for a later form, and the first form refuses each one with the code `unknown-kind`: the sub flow task, and the sources `document` and `import`. The applicability rule that puts an outcome in the vazhi set `ruled_out` is also for a later form. The approval workflow of a declaration and an adapter for a store with approval and activation are not a part of the declaration.
 
@@ -382,19 +396,19 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 2 | The declaration is JSON that N-1 permits. | `declaration` | `invalid-json` |
 | 3 | The top value is an object, and its member `ottam` is the string `declaration/1`, `declaration/2` or `declaration/3`. | `declaration` | `unknown-format` |
 | 4 | Each member of the top object is a part of D-1 for its form. | `declaration` | `unknown-part` |
-| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
+| 5 | The shape is correct (D-1 to D-9, A-24, A-26, A-27, M-1, Q-2, S-4, Q-3, J-1, J-9, Z-1, Z-2, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2, DG-1). These faults fail this check: a missing member, an unknown member below the top object, a value of a wrong type, an empty `fields` array (D-3, D-6, M-1), but not in a calculation or a service with `lists` (M-11, Q-19), an empty `bindings` array in a view with no `lists` (J-1), an empty `lists` array or an empty `fields` array of a list of a view (J-9), an empty `lists` array of a function (CX-12), of a calculation (M-11) or of a service (Q-19), an empty `agreements` array of a function (DG-1), a `sources` array with 0 entries or with more than 2 entries, a source that is in `sources` two times, an event type with the type `effect-result` (E-2), and a digest that is not in the form of N-6. The count of `values` is a part of the range check. | `declaration` | `invalid-shape` |
 | 6 | Each string in the position of an ID, a field name or a field path is a full match of its grammar (N-2, N-3). | `declaration` | `invalid-id` |
 | 7 | Each `type`, each entry of `sources`, each task `kind` and each event `kind` is a value that the form of the declaration defines (D-4, D-5, D-7, D-8, M-1). Each proof has a kind and a period of Q-2, each test of a need has a kind of S-4, and each reply text has a kind of Z-1. | `declaration` | `unknown-kind` |
 | 8 | Each string in the position of a decimal or a count is a full match of its grammar (N-4, N-5). | `declaration` | `invalid-number` |
 | 9 | The list limit is 1, 2 or 3 (D-9). | `declaration` | `list-limit-out-of-range` |
 | 10 | The range of each field and of the result of each calculation is valid for its type (D-4, M-1), the limits of a field with `scale` agree with it (A-26), `max_items` is from 1 to 64 (A-27), the limits of each test `count` agree (S-4), and `start` of each passage is smaller than `end` (CX-3). | `declaration` | `invalid-range` |
-| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2). | `declaration` | `duplicate-id` |
+| 11 | No list has an ID, a name or a path two times (D-3, D-6, D-7, D-8, M-1, S-4, Q-3, J-1, J-9, Z-1, Z-10, CX-1 to CX-3, CX-12, M-11, Q-19, AG-1, AG-2, DG-1). | `declaration` | `duplicate-id` |
 | 12 | The declaration is in the limits of C-4. | `declaration` | `too-many-items` |
 | 13 | `graph` is the digest of the graph bytes. | `graph` | `graph-mismatch` |
 | 14 | `table` is the digest of the table bytes. | `table` | `table-mismatch` |
 | 15 | The vazhi `check` operation accepts the graph and the table (C-3). | `graph` or `table` | `vazhi-refused` |
 | 16 | The graph declares the outcome of each need rule. | `declaration` | `unknown-outcome` |
-| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19) and of each slot with `items` (Z-10). | `declaration` | `unknown-field` |
+| 17 | A fact type with no `max_items` has each field of each need rule, of each calculation, of each service, of each binding, of each reply text and of each function. A fact type with `max_items` has each field of each test of a need (S-4), of each list of a view (J-9), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19) and of each slot with `items` (Z-10). A fact type of each of the two kinds has each field of `derived` of a function (DG-1). | `declaration` | `unknown-field` |
 | 18 | The graph declares the step of each task and of each reply text. | `declaration` | `unknown-step` |
 | 19 | The declaration has each task that a listener names. | `declaration` | `unknown-task` |
 | 20 | Each outcome of the graph has a need rule. | `declaration` | `missing-need-rule` |
@@ -411,13 +425,15 @@ The field `member.card_number` is a direct identifier. The field `member.branch`
 | 31 | A function with the route `remote` names no field with `identifier` `yes` (CX-2, CX-12). | `declaration` | `remote-identifier` |
 | 32 | The declaration has the type with items of each test of a need (S-4), of each list of a function (CX-12), of each list of a calculation (M-11), of each list of a service (Q-19), of each slot with `items` or `count` (Z-10) and of the range of each field of the type `item` (D-4). | `declaration` | `unknown-item-type` |
 | 33 | The field of each slot with `field` of a reply text does not have the type `item` (Z-2, A-32). | `declaration` | `slot-not-possible` |
-| 34 | The declaration has each destination that an agreement names (AG-2). | `declaration` | `unknown-destination` |
+| 34 | The declaration has each destination that an agreement or a function names (AG-2, DG-1). | `declaration` | `unknown-destination` |
+| 35 | The declaration has each agreement that a function names (DG-1). | `declaration` | `unknown-agreement` |
+| 36 | For each function with the route `remote`, one of its agreements names its destination (DG-1). | `declaration` | `destination-not-agreed` |
 
 The grammar check (check 6) comes before each check with a subject, so each subject is a full match of its grammar (X-3). The subject of each check with a subject (X-6) is as follows:
 
 - Check 7: the field with the fault (kind `field`), the task (kind `task`), the event type (kind `event-type`), the calculation (kind `calculation`), the outcome of the need rule (kind `outcome`) or the reply text (kind `text`).
 - Check 10: the field, with the kind `field`, the calculation, with the kind `calculation`, the passage, with the kind `passage`, the fact type, with the kind `fact-type`, or the outcome of the need rule, with the kind `outcome`.
-- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, for two lists of one type in a view, in a function, in a calculation or in a service, or for two slots with `count` of one type in a reply text, `field` for two fields of one fact type, for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, or for two slots with `items` of one field in a reply text, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, `source` for two sources with one ID, `destination` for two destinations with one ID or for one destination two times in an agreement, and `agreement` for two agreements with one ID. The kind is also `field` for one path two times in one array `fields` of a function.
+- Check 11: the ID that occurs two times. Its kind is `fact-type` for two fact types, for two lists of one type in a view, in a function, in a calculation or in a service, or for two slots with `count` of one type in a reply text, `field` for two fields of one fact type, for one path two times in a rule, in a test of a need, in a calculation, in a service or in a view, or for two slots with `items` of one field in a reply text, `outcome` for two need rules of one outcome, `task` for two tasks with one ID or for one listener two times, `step` for two tasks of one step, `event-type` for two event types, `calculation` for two calculations with one ID, `service` for two services with one ID, `view` for two views with one ID, `text` for two reply texts with one ID or for one text two times in a function, `function` for two functions with one ID, `passage` for two passages with one ID or for one passage two times in a text of a function, `source` for two sources with one ID, `destination` for two destinations with one ID or for one destination two times in an agreement, and `agreement` for two agreements with one ID or for one agreement two times in a function. The kind is also `field` for one path two times in one array `fields` or `derived` of a function.
 - Check 16: the unknown outcome ID, with the kind `outcome`.
 - Check 17: the unknown field path, with the kind `field`.
 - Check 18: the unknown step ID, with the kind `step`.
@@ -437,6 +453,8 @@ The grammar check (check 6) comes before each check with a subject, so each subj
 - Check 32: the ID of the type, with the kind `fact-type`.
 - Check 33: the field path, with the kind `field`.
 - Check 34: the unknown ID of a destination, with the kind `destination`.
+- Check 35: the unknown ID of an agreement, with the kind `agreement`.
+- Check 36: the ID of the function, with the kind `function`.
 
 For a test of a need, for a list of a view, of a function, of a calculation or of a service, and for a slot with `items`, the field path is the ID of the type, the character `.` and the field name.
 
@@ -536,6 +554,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | `display` | The application, for the display of one reply | `after`, `parts`, `card`, `function`, `output`, `chat` and `message` | E-6, DS-1 |
 | `period` | The application, for a new period of an outcome | `outcome` and `proof` | E-6, Q-17 |
 | `agreement` | The application, for an agreement that the person gives or withdraws | `agreement`, `chat`, and `text` or `withdraw` | E-6, AG-3 |
+| `disclosure` | The application, before one request to a remote model | `after`, `function`, `parts`, `card` and `chat` | E-6, DG-2 |
 | `timer` | The host, for a due timer | `timer` and `set` | E-6, T-3 |
 | `result` | The host, for the result of an effect | `effect` and `result` | E-6, F-6 |
 
@@ -549,7 +568,7 @@ Example: a record names the digest of version `1` of the library desk declaratio
 | 4 | `id`, `source` and `type` are IDs (N-2). | `invalid-id` |
 | 5 | `id` does not start with `timer-`, `result-` or `withdraw-`. Only the host makes an event ID with these prefixes (E-5). | `reserved-event-id` |
 | 6 | The declaration names the type. | `unknown-event-type` |
-| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply`, `display`, `period` or `agreement`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
+| 7 | The kind of the type is `submission`, `action`, `suggestion`, `reply`, `display`, `period`, `agreement` or `disclosure`. Only the host makes an event of the kind `timer` or `result`. | `host-event-type` |
 | 8 | `data` has the shape of its kind (E-6). | `invalid-event` |
 
 A refusal of `intake` has the input of C-2 for a check of C-2, and the input `event` for each other check. If each check passes, the result MUST be `ok` with these members and no other: `status` and `kind`, the kind of the event.
@@ -569,6 +588,7 @@ A refusal of `intake` has the input of C-2 for a check of C-2, and the input `ev
 | `display` | The members of `reply`, and `function`, an array with 0 or 1 ID, and `output`, an array with 0 or 1 object in the shape of MT-1. The two arrays have the same number of entries. `chat` is an array with 0 or 1 ID, and `message` is an array with 0 or 1 string of 1 to 4,096 bytes. With a message, `chat` has an ID. |
 | `period` | `outcome` and `proof`, each an ID |
 | `agreement` | `agreement`, an ID, `chat`, an array with 0 or 1 ID, and one of these two members: `text`, a digest in the form of N-6, or `withdraw`, the string `yes` |
+| `disclosure` | The members of `reply`, and `function`, an ID, and `chat`, an array with 0 or 1 ID |
 | `timer` | `timer`, the ID of the timer, and `set`, a count: `set` of the timer (T-1) |
 | `result` | `effect`, an ID, and `result`, an object |
 
@@ -649,7 +669,7 @@ Later sections add members to this table.
 
 **P-9.** The host MUST commit one transition in one transaction of the store: the new state, the effect records and the pass record. If the transaction fails, nothing of the transition is in the store, and the host does the pass again from the same state.
 
-**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply, of a refused display, of a refused agreement or of a refused group to a listener (U-2, U-6, Z-5, DS-4, AG-4, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
+**P-10.** A pass gives the event to each listener of its type, in the order of the array `listeners` (D-8), with the script call of T-6. The pass MUST NOT give the event of a refused action, of a refused suggestion, of a refused reply, of a refused display, of a refused agreement, of a refused disclosure or of a refused group to a listener (U-2, U-6, Z-5, DS-4, AG-4, DG-5, A-19). A pass for a `deliver` result gives the event to the task instance of the effect record (T-5, K-6). K-5 says which task instance gets the event.
 
 **P-11.** Each pass has one pass record. Section 13 gives its members (L-1).
 
@@ -1548,6 +1568,7 @@ The set of each fact, of each open proposal and of each entry of `unknown_answer
 | `display` | With an output or a message: `all`, because ottam does not know which fields the words tell. With neither: the set of `reply`. |
 | `period` | The set of the entry of `proofs` with the outcome and the key of the event. If the state has no such entry, `all`. |
 | `agreement` | The empty set. The agreement is a new input of the person, and it has no value of a field (AG-7). |
+| `disclosure` | With a part or a card: the set of `reply`. With neither: the set of the request (DG-4) when the declaration has the function with the route `remote` and the use `select`. In each other case, the empty set. |
 | `timer` | The set of the timer with the ID and the `set` of the event (T-3). If the state has no such timer, `all`. |
 | `result` | The set of the effect record with the ID in `effect`. If the state has no such effect record, `all`. |
 
@@ -1666,12 +1687,12 @@ Each other item stays with its value, its revision and its set. An effect that s
 
 **G-6.** The operation MUST find the sequences that the store erases: the sequence of the withdrawal event, the sequence of each affected pass record, and the sequence of each affected start record. A `record/3` is affected if its `from` has the field or is `all`. A `record/1` and a `record/2` have no `from`, so each of them is affected. A start record is affected if `fields` of `sources` of its state has the field.
 
-The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply` or `display` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
+The operation MUST also replace each affected event of `queued`. The form of `data` gives the kind of the event (E-6). An event of the kind `result`, `suggestion`, `period` or `timer` is affected if its set of V-5, from the state before G-5, has the field or is `all`. An event of the kind `reply`, `display` or `disclosure` is always affected: the application made its plan from a state before the withdrawal. The other kinds have no value from the state, so they stay. The new event keeps `id` and `sequence`:
 
 | Kind | New values |
 |---|---|
 | `suggestion` | `suggested` is an empty array. The other members stay. |
-| `reply` | `parts` and `card` are empty arrays. The other members stay. |
+| `reply`, `disclosure` | `parts` and `card` are empty arrays. The other members stay. |
 | `display` | `parts`, `card`, `function`, `output`, `chat` and `message` are empty arrays. The other members stay. |
 | `period` | `proof` is `e0-1`. The other members stay. No entry has that key (F-3), so its pass gives `period-not-current`. |
 | `result`, `timer` | `source` is `host`, `type` is `effect-result`, `time` is the time of the withdrawal event, and `data` is `{"effect": "e0-1", "result": {"call": "none"}}`. No effect has that ID (F-3), so its pass gives `unknown-effect`. |
@@ -1700,7 +1721,7 @@ The start record MUST NOT have a member that names the field of the withdrawal, 
 
 After an error of the transaction, the host MUST read the sequence of the last commit again. If the store does not have the withdrawal, the host does it again from a new read with a new key. After the transaction, the host MUST NOT put a result in the queue for an effect that is not in the state. A host MUST NOT keep a result of a call after it returned or lost the role of the writer. It MUST NOT keep a copy of a record after the operation that read the record. The store keeps the ID of each erased event, so a second copy of it gets `duplicate` (E-5).
 
-The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass. The host MUST do the same for each reply and each display that is the next event and whose `after` is not the sequence of the state. Its plan is stale, and it can tell a value that a withdrawal erased.
+The application can put a suggestion in the queue during the withdrawal or after it, and that suggestion can name a list that the withdrawal erased. For each suggestion that is the next event, the host MUST look for its `rank` in `router` and in the effects of the state. If the state has no such effect, the host MUST give the pass the new event of G-6, and it writes that event in place of the earlier one in the transaction of the pass. The host MUST do the same for each reply, each display and each disclosure that is the next event and whose `after` is not the sequence of the state. Its plan is stale, and it can tell a value that a withdrawal erased.
 
 **G-9.** The host MUST use the operation `replay-4` for a store that has a start record. Each pass record of such a store is a `record/3` (G-6). The operation takes these inputs: `files` of Y-2, `last`, the sequence of the last commit (P-15), `events`, each event of the store that has a pass, `records`, the pass records, `keys`, the key of each pass, `starts`, the start records, and `start_keys`, the key of each start record. Each array is in the order of the sequences. The operation MUST do these checks in this order, and each one gives the reason code `invalid-replay-input`:
 
@@ -1858,7 +1879,7 @@ These are duties of the application:
 - A service MUST end its wait for an answer with a time limit, because the loop of the user waits for the call.
 - The service MUST NOT put a value of a user in a reference or in a code.
 
-A service of this form operates on the same machine as the host. It MUST NOT send data of a user through a network connection, because the disclosure gate is for a later form.
+A service of this form operates on the same machine as the host. It MUST NOT send data of a user through a network connection, because the disclosure gate of this form has no request of a service (section 30).
 
 **Q-9.** For check 4 of F-7, the result of a `service` effect MUST be an object of Q-8. After the checks of F-7, the pass MUST check that `key` of a `confirmed` or a `refused` result is the key of the request. Then it applies the row of the result:
 
@@ -2353,7 +2374,7 @@ With the mode `refuse`, the result of the second text is a refusal, and the memb
 
 A model gets one text for each call: the context. In this section, the core makes the exact bytes of that text from the activated declaration, the state, the last event, the current message and the pinned sources. The core selects, and nothing else adds or removes a part. The core calls no model, and this form sends nothing.
 
-This form is for a model on the device. It gives no context to a function with the route `remote`, because the disclosure gate is for a later form. Section 28 adds the earlier turns of a chat.
+This form is for a model on the device. It gives no context to a function with the route `remote`, because this form sends no request. Section 30 has the gate that decides about such a request. Section 28 adds the earlier turns of a chat.
 
 **CX-1.** The third form MAY have the members `functions`, `passages` and `passage_sources`. Each one MUST be an array of objects: the functions (CX-2), the passages and the sources (CX-3). If the declaration does not have a member, it has no such object. Two objects of one array MUST NOT have the same ID.
 
@@ -2372,7 +2393,7 @@ This form is for a model on the device. It gives no context to a function with t
 
 An entry of `texts` MUST be an object with exactly three members: `id`, the ID of a reply text (Z-1), `fields`, an array of field paths, and `passages`, an array of passage IDs. The two arrays can be empty. They name what the model needs to write this text. `fields` MUST have the field of each slot with `field` and the field of `ask` of the reply text. An entry of `texts`, and a function with the use `select`, MAY also have the member `lists` (CX-12). For each slot with `items` or `count` (Z-10), `lists` MUST have a list with the type of the slot. For a slot with `items`, `fields` of that list MUST have the field of the slot. A text MUST NOT be in one function two times, and a path or a passage MUST NOT be in one array two times.
 
-A function with the route `remote` MUST NOT name a field that is a direct identifier (D-5).
+A function with the route `remote` MUST NOT name a field that is a direct identifier (D-5). It has the three more members of DG-1.
 
 **CX-3.** A source is a text that does not change, for example the opening hours of a library. It MUST be an object with exactly three members: `id`, an ID, `version`, an ID, and `digest`, the digest (N-6) of the bytes of the text in UTF-8. A passage is a part of one source. It MUST be an object with exactly four members: `id`, an ID, `source`, the ID of a source, `start` and `end`. `start` and `end` are counts of bytes. The passage includes the byte at `start` and excludes the byte at `end`, and `start` MUST be smaller than `end`.
 
@@ -2730,7 +2751,7 @@ If the member changes the branch first, the part is `[[],["And tomorrow?"]]`.
 
 ## 29. Destinations and agreements
 
-Some uses of the data of a person need the agreement of that person, for example a chat with a model of a provider (constitution, principle 4). The declaration names each such use, and the state keeps each agreement. This form sends nothing: a function with the route `remote` stays refused (CX-5, MT-3, DS-3). The disclosure gate of a later form reads the agreements.
+Some uses of the data of a person need the agreement of that person, for example a chat with a model of a provider (constitution, principle 4). The declaration names each such use, and the state keeps each agreement. This form sends nothing: a function with the route `remote` stays refused (CX-5, MT-3, DS-3). The disclosure gate reads the agreements (section 30).
 
 **AG-1.** The third form MAY have the member `destinations`, an array of the places outside the store that can get data of a person. A destination MUST be an object with these members and no other. There is no default.
 
@@ -2818,3 +2839,105 @@ The member reads the text in the chat `chat-1` and agrees. The application gives
 The record has the member `{"agreement": "cloud-chat", "chat": ["chat-1"], "answer": "given", "result": "accepted"}`. In the chat `chat-2`, the person agrees again, because this agreement is for one chat.
 
 The owner then changes the retention to 60 days and writes a new text. A page that is older sends the digest of the earlier text, and the code is `agreement-text-changed`. The member withdraws the agreement for `chat-1` with `{"agreement": "cloud-chat", "chat": ["chat-1"], "withdraw": "yes"}`. This event is accepted, and the state has no agreement.
+
+## 30. The disclosure gate
+
+Before the data of a person can go to a remote model, one place decides if the request is permitted, and a record shows why (constitution, principle 3). The application asks with an event, and the pass gives the decision. In this form the decision opens no path: the operations `context` and `model-output` and a display refuse a function with the route `remote` as before (CX-5, MT-3, DS-3), and no operation gives the bytes of the request. This form of the gate has no message of the person and no earlier turn. The screen of a message (section 24) and a check immediately before the sending are for a later form.
+
+**DG-1.** A function with the route `remote` MUST have these three more members. A function with the route `device` MUST NOT have one of them. There is no default.
+
+| Member | Value |
+|---|---|
+| `destination` | The ID of the destination that gets the request (AG-1) |
+| `agreements` | An array of 1 or more IDs of agreements (AG-2). A request needs each of them. |
+| `derived` | An array of field paths: the fields that a request can tell without their value (DG-4). It can be empty. |
+
+One or more of the agreements MUST name the destination of the function in its `destinations`. Thus the person reads about this destination before a request is permitted. An agreement or a path MUST NOT be in one array two times.
+
+A path of `derived` is a field of a fact type, also of a fact type with items, for example `borrower.name`. It names the field for each item. It can be a direct identifier, because its value does not go out. It can also be a field that the function names in `fields` or in a list.
+
+**DG-2.** An event of the kind `disclosure` asks if one request is permitted. The third form adds this kind to D-8. The members of `data` are:
+
+- `after`, the sequence of the state from which the application makes the request;
+- `function`, the ID of the function;
+- `parts` and `card`, with the values of the plan (Z-3) for a function with the use `reply`. They are empty arrays for the use `select`;
+- `chat`, the ID of the chat, or an empty array.
+
+**DG-3.** The pass MUST do these checks in this order, with the state before the pass. The first check that fails refuses the request and gives the code.
+
+| Order | Check | Code |
+|---|---|---|
+| 1 | `after` is the sequence of the state. | `stale-disclosure` |
+| 2 | The declaration has the function. | `unknown-function` |
+| 3 | Its route is `remote`. | `function-not-remote` |
+| 4 | `chat` has an ID when an agreement of the function has the span `chat`, and it is empty when no agreement of the function has it. | `agreement-chat` |
+| 5 | Each agreement of the function is valid. The state has an entry (AG-5) with the agreement. Its `chat` is the chat of the event for the span `chat`, and it is empty for the span `store`. Its `text` is the text of the agreement in the declaration. Its `destinations` have the same destinations with the same members as the declaration. | `agreement-missing` |
+| 6 | For `reply`: the checks of Z-4 pass for `parts` and `card`. For `select`: the two arrays are empty. | The code of the check, or `invalid-reply-plan` for `select` |
+| 7 | For `reply`: the plan has a part. | `context-stopped` |
+| 8 | For `reply`: the function has each text of `parts`. | `context-undeclared` |
+| 9 | For `select`: the check 14 of CX-5 passes. | `context-stale` |
+| 10 | For `select`: the check 15 of CX-5 passes. | `context-step` |
+| 11 | The set of the request is declared (DG-4). | `disclosure-undeclared` |
+
+The gate does not do the checks 16 to 19 of CX-5, because the pass does not have the text of a source. They are about the form of the context and not about the permission.
+
+**DG-4.** A request can tell a fact without its value. For example, a list with a step that needs a known member tells that the person gave a card number. Thus the gate uses the sets of section 18. The set of the request MUST be the union of these sets:
+
+- for `reply`, the set of V-5 for an event of the kind `reply`, because the application can read the full state before it makes the plan;
+- for `select`, the set of `router`;
+- for each field that CX-6 selects, also for each field of each item of a selected list, the set of each entry with this field in `facts`, `proposals`, `unknown_answers` and `removed`.
+
+The set is declared when it is not `all` and each of its paths is declared. A path of a fact type with no items is declared when the path is in `fields` of the function, in `fields` of one of its texts or in `derived`. A path of an item, for example `borrower.b1.name`, is declared when its field is in a list of the function or of one of its texts, or when `derived` has the path with no item, for example `borrower.name`. A path of an earlier declaration that the present one does not have is not declared.
+
+The gate does not remove a part of a request. When a field is not declared, it refuses the full request. The owner of the application then adds the field to `derived`, or changes the function, in a new version of the declaration. A fact has the fields that the application read for its decision (V-6), so `derived` can need more fields than the steps of the list do.
+
+For a function with the use `reply`, the set is `all` when the state has `turns` (V-5, HT-7). This form then refuses each such request.
+
+**DG-5.** If each check passes, the request is accepted, and the pass gives the event to the listeners of its type (P-10). The pass changes no other part of the state, and it makes no effect. If a check fails, the pass changes only the sequence, and no listener gets the event.
+
+**DG-6.** The record of the pass MUST have the member `disclosure`, an object with these members and no other. It is the receipt of the decision.
+
+| Member | Value | Present |
+|---|---|---|
+| `function`, `parts`, `card` and `chat` | The values of the event | Always |
+| `destination` | The ID of the destination of the function | Only for an accepted request |
+| `fields` | The paths of the fields that CX-6 selects, in the order of CX-7 | Only for an accepted request |
+| `lists` | The selected lists, in the form of DS-5 | Only for an accepted request, and only when there is one |
+| `passages` | The IDs of the passages that CX-6 selects, in the order of CX-7 | Only for an accepted request |
+| `derived` | Each path of the set of the request that is not in `fields` or in `lists` of this record, with no item, in byte order and one time | Only for an accepted request |
+| `agreements` | An array with one object for each agreement of the function, in the order of the function, with exactly the members `agreement` and `event`, the ID of the event of its entry | Only for an accepted request |
+| `result` | `accepted` or `refused` | Always |
+| `code` | The code of DG-3 | Only for a refused request |
+| `subject` | An object with the members `kind` and `id`. For `agreement-missing`: `agreement` and the first agreement of the function that is not valid. For `disclosure-undeclared`: `field` and the first path, with no item, that is not declared, in byte order. | Only for these two codes, and not for a set `all` |
+
+No other record has this member. Its place in the order of Y-7 is directly after `agreement`. The record has no value and no text. The member `reads` has the revision of each fact before the pass, so the record shows the revision of each field of the request. A replay makes the same decision again from the state and the event.
+
+**DG-7.** The event of a request has the set of V-5, so the record has each field of the request in `from`. The withdrawal of such a field erases the event and the record (G-6). A withdrawal does not bring back data that went out.
+
+**DG-8.** These are duties of the application:
+
+- It MUST NOT send a request to a remote model in this form, also after an accepted disclosure. The receipt shows a decision. It does not show that a request went out.
+- A person MUST read `derived` of each function before the activation of the declaration. Each path in it is a statement that a remote model can find out something about this field.
+- After `agreement-missing`, it MUST show the present text of the agreement and ask the person (AG-8). It MUST NOT use a different function without the person to get around the refusal.
+
+Example: a library desk has the function `next-step`. It selects a step with a model of a provider, and it declares the branch. The list has the step `renew-loan`, because the member is known, so the request can tell that the member gave a card number. The function declares this:
+
+```json
+{"id": "next-step", "use": "select", "route": "remote", "destination": "cloud-model", "agreements": ["cloud-chat"],
+ "derived": ["member.card_number"], "instructions": "Select one step.", "limits": {}, "fields": ["member.branch"]}
+```
+
+The member agreed in the chat `chat-1` with the event `agree-1`. The application gives the event `ask-7` with this `data`:
+
+```json
+{"after": "6", "function": "next-step", "parts": [], "card": [], "chat": ["chat-1"]}
+```
+
+The record of the pass has this member:
+
+```json
+{"function": "next-step", "parts": [], "card": [], "chat": ["chat-1"], "destination": "cloud-model", "fields": ["member.branch"],
+ "passages": [], "derived": ["member.card_number"], "agreements": [{"agreement": "cloud-chat", "event": "agree-1"}], "result": "accepted"}
+```
+
+With an empty array `derived` in the declaration, the code is `disclosure-undeclared`, and `subject` is `{"kind": "field", "id": "member.card_number"}`. After the member withdraws the agreement, the code is `agreement-missing`, and `subject` is `{"kind": "agreement", "id": "cloud-chat"}`.

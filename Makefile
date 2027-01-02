@@ -56,8 +56,10 @@ check-browser:
 	cmp .build/ottam.wasm .build/ottam-2.wasm
 	@# The core must also pass each vector as WebAssembly. Go puts the environment in the memory of the program, which has a limit for it.
 	cd core && $(WASM_BUILD) -o ../.build/ottam-conform.wasm ./cmd/ottam-conform
+	@# Each vector starts one process. --liftoff-only stops the optimizer of V8, which takes most of the time of a short process.
+	@# The two browser tests below use the WebAssembly module with the optimizer.
 	$(PYTHON) -B conformance/run.py --jobs 4 --out /dev/null \
-		--command "env -i $(shell command -v $(NODE)) $(WASM)/wasm_exec_node.js .build/ottam-conform.wasm"
+		--command "env -i $(shell command -v $(NODE)) --liftoff-only $(WASM)/wasm_exec_node.js .build/ottam-conform.wasm"
 	OTTAM_WASM=.build/ottam.wasm OTTAM_WASM_EXEC=$(WASM)/wasm_exec.js $(NODE) --test --test-force-exit host/browser/host.test.mjs
 	$(PYTHON) -B host/browser/make_page.py .build/ottam.wasm $(WASM)/wasm_exec.js .build/page.html
 	OTTAM_PAGE=.build/page.html $(NODE) --test host/browser/page.test.mjs

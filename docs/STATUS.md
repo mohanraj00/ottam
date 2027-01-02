@@ -31,7 +31,7 @@
 
 [conformance/](../conformance/README.md) has the vectors, the runner, the check of the set and the null implementation (#10). The vectors cover the declaration check, the start, the event intake, the pass, the admission gate, the needs, the router call, the action check, the suggested step, the timers, the notifications, the replay, the tag of the event, the effects after a stop, the local calculations, the groups, the sources, the withdrawal, the proof of an outcome, the plan of a reply, the screen of a text, the context of a model call and the output of a model. Each reason code has a refusal vector with a positive pair. `make check` shows that the null implementation fails each vector and that the core passes each vector.
 
-The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 319 clauses, only vectors cite 220, 83 have a test entry, and 3 are exceptions for a later form. 25 clauses have a duty of the application, and 13 of them have no other rule.
+The [requirement map](../conformance/README.md#requirement-map) has an entry for each clause that the vectors do not show in full (#81). Of 327 clauses, only vectors cite 227, 83 have a test entry, and 3 are exceptions for a later form. 26 clauses have a duty of the application, and 14 of them have no other rule.
 
 ## Core
 
@@ -53,7 +53,7 @@ The core has the link between the facts and the UI (J-1 to J-8, #14). `core.View
 
 The core has the plan of a reply (Z-1 to Z-9, #55). The application sends a plan of text IDs, and the pass checks it. `core.Reply` and `Host.Reply` give the text and the card until the next event. The example `examples/library-desk/reply/` shows it. A model that selects a text and citations are not in this form.
 
-The core has the screen of a free text (I-1 to I-12, #57). `core.Screen` finds a long number, a declared form of an identifier, an `@` and a hidden character. It is not connected to a pass or to a request. The link with the disclosure gate is a part of #15. It cannot find a name or a number in words.
+The core has the screen of a free text (I-1 to I-12, #57). `core.Screen` finds a long number, a declared form of an identifier, an `@` and a hidden character. It is not connected to a pass or to a request. The link with the disclosure gate is a later part of #125. It cannot find a name or a number in words.
 
 The core has the first part of the context of a model call (CX-1 to CX-11, #58). `core.Context` and `Host.Context` give the exact bytes for a model on the device, from the accepted plan or from the ranked list. The example `examples/library-desk/context/` shows it with fixed text and no model.
 
@@ -63,7 +63,9 @@ The core has the display of a reply (DS-1 to DS-9, #58). The application asks ot
 
 The core keeps the last 4 turns of the chats in the state (HT-1 to HT-9, #58). A turn is a message of the person and the released reply with its slots. A function can get 1 to 4 turns of one chat. A turn that used an earlier value of a field does not go to the model, and each withdrawal removes all turns. Ottam does not know which values the words of a message tell.
 
-The core has the agreements of the person (AG-1 to AG-8, #125). The declaration names the destinations and the agreements, and an event gives or withdraws one. This is the first part of the disclosure gate (#15). No rule reads the agreements at this time, and each remote route stays refused. No example shows an agreement.
+The core has the agreements of the person (AG-1 to AG-8, #125). The declaration names the destinations and the agreements, and an event gives or withdraws one. No example shows an agreement.
+
+The core has the disclosure gate for a request with no message of the person (DG-1 to DG-8, #125). The pass decides if the request is permitted and writes a receipt with no value. The decision opens no path: each remote route stays refused, and no operation gives the bytes of a request. A request of a function with the use `reply` is refused when the state has an earlier turn. These parts are not done: the screen and the message of a chat, the check immediately before the sending, and an example.
 
 These parts of #58 are not done: the states of a field for a field that does not apply and for a value that can still come (#46), a keyed digest of the context, the model call as an effect, the remote routes with the disclosure gate (#15), and the function in the JavaScript interface of the browser host.
 

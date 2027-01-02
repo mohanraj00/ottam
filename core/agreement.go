@@ -106,6 +106,11 @@ func (d *declaration) unknownDestination() (id smallest) {
 			}
 		}
 	}
+	for _, f := range d.functions {
+		if _, has := d.destinations[f.destination]; f.route == routeRemote && !has {
+			id.add(f.destination)
+		}
+	}
 	return id
 }
 
@@ -145,11 +150,7 @@ func (p *pass) agree() bool {
 		case !held && len(p.s.agreements) >= maxAgreed:
 			code = "agreement-limit"
 		default:
-			entry := agreed{agreement: id, chat: chat, text: declared.text, event: p.e.id, time: p.e.full.text("time")}
-			for _, name := range declared.destinations {
-				entry.destinations = append(entry.destinations, p.d.destinations[name])
-			}
-			slices.SortFunc(entry.destinations, func(a, b destination) int { return compare(a.id, b.id) })
+			entry := agreed{agreement: id, chat: chat, text: declared.text, event: p.e.id, time: p.e.full.text("time"), destinations: p.d.terms(declared)}
 			if held {
 				p.s.agreements[at] = entry
 			} else {
@@ -163,6 +164,15 @@ func (p *pass) agree() bool {
 	}
 	p.agreed = &result
 	return code == ""
+}
+
+// terms gives the destinations of an agreement in the byte order of their IDs (AG-5).
+func (d *declaration) terms(a agreement) (out []destination) {
+	for _, name := range a.destinations {
+		out = append(out, d.destinations[name])
+	}
+	slices.SortFunc(out, func(a, b destination) int { return compare(a.id, b.id) })
+	return out
 }
 
 // readAgreed reads the member agreements of a state with the form of AG-5.

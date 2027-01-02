@@ -3,8 +3,8 @@
   "clauses": ["HT-1"],
   "title": "Two functions have the member turns.",
   "operation": "check",
-  "declaration": {"file": "fixtures/desk-3-chat.declaration.json", "sha256": "f427460d2b9d8f40a491eeda34fc651865c79e019b4d0bc5c5d2b7d8666bdef6"},
+  "declaration": {"file": "fixtures/desk-3-chat.declaration.json", "sha256": "9338c96c2d08ec3353eddd934398e6a3b9620b8775ade08b15fc0436327053bc"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
   "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
-  "expected": {"status": "ok", "version": "1", "digest": "sha256:f427460d2b9d8f40a491eeda34fc651865c79e019b4d0bc5c5d2b7d8666bdef6", "list_limit": "2", "warnings": []}
+  "expected": {"status": "ok", "version": "1", "digest": "sha256:9338c96c2d08ec3353eddd934398e6a3b9620b8775ade08b15fc0436327053bc", "list_limit": "2", "warnings": []}
 }

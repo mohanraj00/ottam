@@ -44,6 +44,7 @@ Each expected outcome comes from the specification or from a calculation by hand
 | `desk-3-item-replies.declaration.json` | The declaration `desk-3-item-context` with five more reply texts, which show the names, the birth years and the number of the borrowers. One more function names three of these texts. |
 | `desk-3-item-selection.declaration.json` | The declaration `desk-3-item-context` with the field `reservation.collector`, which selects one borrower. It also has a view, a reply text and a function for this field. |
 | `desk-3-agreements.declaration.json` | The declaration `desk-3-repeated` with two destinations, three agreements and an event type of the kind `agreement`. |
+| `desk-3-disclosure.declaration.json` | The declaration `desk-3-item-context` with two destinations, two agreements, three functions with the route `remote` and an event type of the kind `disclosure`. |
 | `desk-3-decided.declaration.json` | The declaration `desk-3`, in which `member-known` has the proof `decided` with the calculation `membership`. The calculation reads the branch and the card number. Its digest is the SHA-256 value of the text `membership 1` with no line end. |
 | `desk-3-decided-version-2.declaration.json` | The version 2 of that declaration, with no other change. |
 | `desk-3-repeated.declaration.json` | The declaration `desk-3`, in which `loan-renewed` has the period `repeated`, with an event type of the kind `period`. |
@@ -66,9 +67,9 @@ These digests occur in the vectors:
 | `desk-3.declaration.json` | `sha256:ca125e0c0197d5a16b2f039e0550bfec5479b4762cfa802e5d3304e545610bcd` |
 | `desk-3-version-2.declaration.json` | `sha256:d146e630d0b164054494d62ab1f5aa99586a525c15d6014eec3ddf68d1706707` |
 | `desk-3-replies.declaration.json` | `sha256:1018e365e4675578c8bcfddae0c1d125eef4b7c846b5d35d9ab8f31fbca34e54` |
-| `desk-3-functions.declaration.json` | `sha256:977ecfde99427377cabddb1efa711c314f549cd9f5a8d63299ab7c7f0a6d7b82` |
-| `desk-3-display.declaration.json` | `sha256:c6a77b790f503dcbf7420d579ff4fa22679c6b6f39760aeebb2eaf60e2aac166` |
-| `desk-3-chat.declaration.json` | `sha256:f427460d2b9d8f40a491eeda34fc651865c79e019b4d0bc5c5d2b7d8666bdef6` |
+| `desk-3-functions.declaration.json` | `sha256:91b1b21b349e2ce44cd54f782b68d55d2f201a4ab5e402823b83e581b9d56268` |
+| `desk-3-display.declaration.json` | `sha256:1de3b9eea86c9d041050043ed632c14cdd5651b0d331546539b3a0ef17009720` |
+| `desk-3-chat.declaration.json` | `sha256:9338c96c2d08ec3353eddd934398e6a3b9620b8775ade08b15fc0436327053bc` |
 | `desk-3-unknown.declaration.json` | `sha256:89bd92d9acf9257bfb9dc55a56d6dacb8a5f8d6aaf206b0121b352c5d3413a92` |
 | `desk-3-scale.declaration.json` | `sha256:4bb42257213178915cf296cf5026d51816fb9198d10113ea40bbf35eff3b6882` |
 | `desk-3-items.declaration.json` | `sha256:0baacd7fc09ca52b19a900b41e17556cdef9fc649091f011545cca1adea8bdcd` |
@@ -76,10 +77,11 @@ These digests occur in the vectors:
 | `desk-3-item-calculations.declaration.json` | `sha256:aaa5695216f764046df7ba0ce37db8f99dd5c6d5b01e2ee35ae94b19510d6aef` |
 | `desk-3-item-services.declaration.json` | `sha256:1f85dd5de352505efd0e11e1a3b751d6e51dfb63160f53375b26cf0f34f0e59f` |
 | `desk-3-item-views.declaration.json` | `sha256:655a381d892305ba01a33d41b1ab540b843e38dbc2ccb0f1164269db5d713086` |
-| `desk-3-item-context.declaration.json` | `sha256:71d607ec8577df7743f668e43b5bc8c8a60feb88a9c5e5fddebf7d2009d390a7` |
-| `desk-3-item-replies.declaration.json` | `sha256:cbbd0cae6b7ce29ff4f8e0fc6cf08ea4d05bf18d525b9fd616f1f37a7a776790` |
-| `desk-3-item-selection.declaration.json` | `sha256:fe47540c4b9495939bbfb723032c1f61c4f714f626d2be53cc3d0b5c530be27a` |
+| `desk-3-item-context.declaration.json` | `sha256:7f3ef1e3752fad416ecc8dab4120aa125b6d63b0eaf84905018b9cf5337ce4d3` |
+| `desk-3-item-replies.declaration.json` | `sha256:67c5501ea17be8f9c353b98f8febd6df240bbfe64b2b1a5a3d1e85e849c94b8d` |
+| `desk-3-item-selection.declaration.json` | `sha256:a340181dab4c54c960294f3381b52546d3ba8dfebf77a9cd28089cc807e18afe` |
 | `desk-3-agreements.declaration.json` | `sha256:b661bb02f0969e4728219f858bc128e3b314f183771477fca9f07bd610618652` |
+| `desk-3-disclosure.declaration.json` | `sha256:a33d6b8bb1ae39588831029a3907301ad23e87dfe6344bf54f97583c6b8be0cc` |
 | `desk-3-decided.declaration.json` | `sha256:a316fa21e67f72188769ffc0e7e56dbf1906746412556289677f1088d6c380a1` |
 | `desk-3-decided-version-2.declaration.json` | `sha256:e16f6f437fcfbc0146278886d9b3cdf96437c05a4ae2a21559a596ebb9d3ae0b` |
 | `desk-3-repeated.declaration.json` | `sha256:4f87f05532750f384207c400aac089aed09d9df1b1a47aa7b16cdd5e20da6194` |
@@ -128,7 +130,7 @@ The inputs of each operation have these names. The specification uses the same n
 
 A `start` vector with no member `activation` is a start with no activation record (H-2). A `start` vector with no member `calculations` is a start with no registered calculation (H-6), and one with no member `services` is a start with no registered service (Q-13). The inputs `scripts`, `calculations`, `services` and `calls` are JSON texts: the array of H-5, the array of H-6, the array of Q-13 and the array of P-8.
 
-The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action`, of `suggestion`, of `period`, of `reply`, of `display` and of `agreement`, and each entry of `codes`.
+The codes of X-7 of a vector of `pass`, `pass-2` or `pass-3` are the codes of its expected pass record: `code` of each entry of `admission`, `code` of `action`, of `suggestion`, of `period`, of `reply`, of `display`, of `agreement` and of `disclosure`, and each entry of `codes`.
 
 ## Input
 

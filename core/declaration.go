@@ -395,7 +395,7 @@ func unknownKind(top value) *refusal {
 		return refuseSubject("unknown-kind", "declaration", "task", id.id)
 	}
 	for _, e := range top.list("events") {
-		if !eventKinds[e.text("kind")] && !(slices.Contains([]string{"reply", "display", "period", "agreement"}, e.text("kind")) && top.text("ottam") == thirdForm) {
+		if !eventKinds[e.text("kind")] && !(slices.Contains([]string{"reply", "display", "period", "agreement", "disclosure"}, e.text("kind")) && top.text("ottam") == thirdForm) {
 			id.add(e.text("type"))
 		}
 	}
@@ -559,7 +559,7 @@ func duplicate(top value) *refusal {
 	}
 	var outcome, step, eventType, calc, served, shown, reply, functions, passages, sources, destinations, agreements smallest
 	twiceInAgreements(top, &destinations, &agreements)
-	twiceInFunctions(top, &first, &fields, &reply, &functions, &passages, &sources)
+	twiceInFunctions(top, &first, &fields, &reply, &functions, &passages, &sources, &agreements)
 	twice(replyIDs, &reply)
 	twice(viewIDs, &shown)
 	twice(calcIDs, &calc)
@@ -963,6 +963,11 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 	if faults.field.found {
 		unknownField.add(faults.field.id)
 	}
+	remoteField, noAgreement, notAgreed := d.remoteFaults()
+	if remoteField.found {
+		unknownField.add(remoteField.id)
+	}
+
 	if faults.itemType.found {
 		unknownType.add(faults.itemType.id)
 	}
@@ -1002,7 +1007,8 @@ func checkForm(data, graph, table []byte, f form) (*declaration, *refusal) {
 		{"unknown-task", "task", unknownTask}, {"missing-need-rule", "outcome", noRule}, {"missing-task", "step", noTask}, {"unknown-service", "service", unknownService},
 		{"unknown-calculation", "calculation", unknownCalculation}, {"decision-not-possible", "calculation", notDecision}, {"edit-not-possible", "field", notEditable}, {"ask-not-possible", "text", notAsked},
 		{"unknown-reply-text", "text", faults.text}, {"unknown-source", "source", faults.source}, {"unknown-passage", "passage", faults.passage},
-		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}, {"slot-not-possible", "field", notSlot}, {"unknown-destination", "destination", d.unknownDestination()}} {
+		{"slot-not-declared", "field", faults.slot}, {"slot-not-declared", "fact-type", faults.slotType}, {"remote-identifier", "field", faults.identifier}, {"unknown-item-type", "fact-type", unknownType}, {"slot-not-possible", "field", notSlot}, {"unknown-destination", "destination", d.unknownDestination()},
+		{"unknown-agreement", "agreement", noAgreement}, {"destination-not-agreed", "function", notAgreed}} {
 		if found.id.found {
 			return nil, refuseSubject(found.reason, in, found.kind, found.id.id)
 		}

@@ -312,22 +312,26 @@ func noStep(v value) value {
 	return v.with("data", data.with("suggested", arr()))
 }
 
-// plans tells if data is the data of a reply or of a display. Each one has a plan (G-6).
-func plans(data value) bool { return dataShape("reply", data) || dataShape("display", data) }
+// plans tells if data is the data of a reply, of a display or of a disclosure. Each one can have a plan (G-6).
+func plans(data value) bool {
+	return dataShape("reply", data) || dataShape("display", data) || dataShape("disclosure", data)
+}
 
-// noPlan gives a reply or a display with no content: each array of its data is empty (G-6).
+// noPlan gives an event with no plan: each array of its data is empty, apart from the chat of a disclosure (G-6).
 func noPlan(v value) value {
 	data, _ := v.get("data")
-	for _, name := range []string{"parts", "card", "function", "output", "chat", "message"} {
-		if _, has := data.get(name); has {
-			data = data.with(name, arr())
-		}
+	names := []string{"parts", "card"}
+	if dataShape("display", data) {
+		names = append(names, "function", "output", "chat", "message")
+	}
+	for _, name := range names {
+		data = data.with(name, arr())
 	}
 	return v.with("data", data)
 }
 
 // LateSuggestion gives the event that the host uses in place of a suggestion for a rank effect that the state does not
-// have, and in place of a reply or a display whose plan is stale (G-8). The second result is false for each other event.
+// have, and in place of a reply, a display or a disclosure whose plan is stale (G-8). The second result is false for each other event.
 func LateSuggestion(state, event []byte) ([]byte, bool) {
 	v, err := readJSON(event)
 	data, _ := v.get("data")

@@ -56,6 +56,8 @@ func dataShape(kind string, data value) bool {
 		return isObject(data, "outcome", "proof") && isIDMember(data, "outcome") && isIDMember(data, "proof")
 	case "agreement":
 		return agreementEventShape(data)
+	case "disclosure":
+		return disclosureShape(data)
 	case "timer":
 		_, ok := count(data.text("set"))
 		return isObject(data, "timer", "set") && isIDMember(data, "timer") && isString(data, "set") && ok

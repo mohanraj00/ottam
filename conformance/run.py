@@ -133,7 +133,7 @@ def record_codes(expected):
     if not isinstance(record, dict):
         return []
     codes = [entry.get('code') for entry in record.get('admission', []) if isinstance(entry, dict)]
-    codes += [record[name].get('code') for name in ('action', 'suggestion', 'period', 'reply', 'display', 'agreement') if isinstance(record.get(name), dict)]
+    codes += [record[name].get('code') for name in ('action', 'suggestion', 'period', 'reply', 'display', 'agreement', 'disclosure') if isinstance(record.get(name), dict)]
     codes += record.get('codes', []) if isinstance(record.get('codes'), list) else []
     return [code for code in codes if code is not None]
 

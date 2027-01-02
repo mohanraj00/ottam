@@ -3,7 +3,7 @@
   "clauses": ["MT-3", "CX-5"],
   "title": "The state has no ranked list.",
   "operation": "model-output",
-  "declaration": {"file": "fixtures/desk-3-functions.declaration.json", "sha256": "977ecfde99427377cabddb1efa711c314f549cd9f5a8d63299ab7c7f0a6d7b82"},
+  "declaration": {"file": "fixtures/desk-3-functions.declaration.json", "sha256": "91b1b21b349e2ce44cd54f782b68d55d2f201a4ab5e402823b83e581b9d56268"},
   "graph": {"file": "fixtures/desk.graph.json", "sha256": "d696f33e53f66fc6d959bcda0725212374120f08ff4070ffb2cdfe558a5407db"},
   "table": {"file": "fixtures/desk.table.json", "sha256": "1ae524dbe817a2bf08bb46110b72e3a8afeae1f25d93788c625bec89e41431c4"},
   "state": {"json": {"ottam": "state/2", "sequence": "5", "timers": [], "notifications": [], "effects": [], "facts": [{"field": "loan.fine", "value": "0", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.branch", "value": "North", "revision": "1", "source": "user", "event": "form-1"}, {"field": "member.card_number", "value": "LIB0042", "revision": "1", "source": "user", "event": "form-1"}], "proposals": [], "tasks": [], "calculations": [], "sources": {"fields": ["loan.fine", "member.branch", "member.card_number"], "facts": ["8", "4", "2"], "proposals": [], "tasks": [], "timers": [], "notifications": [], "effects": [], "calculations": []}}},
